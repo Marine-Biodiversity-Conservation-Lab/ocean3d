@@ -5,20 +5,21 @@ general contribution process and SPEC.md for the package design; this file
 covers conventions agents tend to get wrong. When the workflow changes, update
 this file in the same PR.
 
-## Data models
+## Data model
 
-ocean3d currently has two data models for gridded data (see SPEC.md, "Data
-model"): netCDF data described by a `SpatProxy` from `as_proxy()`, read with
-ncdf4 (the `extract_to_*()` functions take netCDF paths or a proxy), and
-`SpatVoxel` / `SpatEnvelope` objects built on terra (everything else).
-`as_voxel()` reads one time step of a proxy as a voxel. #99 plans to unify
-them.
+ocean3d has one data model (see SPEC.md, "Data model"). Gridded values are a
+`SpatProxy` from `as_proxy()`, which describes a netCDF file or a series of
+files on disk (or a voxel in memory) without reading its values, and its
+`SpatVoxel` views, one time step read into memory with `as_voxel()`. Shapes are
+`SpatVector3D` (points, lines and polygons, not on a grid) or `SpatEnvelope`
+(a shape on a grid). netCDF files are read with ncdf4 only through
+`as_proxy()`; terra works on what is in memory.
 
-- Check which model a function takes before passing data to it or adding to
-  it, and say which one in its `@param` docs.
-- Don't add a third representation or a new conversion between the two without
-  checking SPEC.md and #99 first. New work should fit the planned model, not
-  widen the split.
+- Check which class a function takes before passing data to it or adding to
+  it, and say which class in its `@param` docs.
+- Gridded values are a `SpatProxy` or its `SpatVoxel` views; shapes are
+  `SpatVector3D` or `SpatEnvelope`. Don't add another class for either
+  without checking SPEC.md first.
 - Each analysis function belongs to one step: build, intersect or summarise
   (SPEC.md, "Package design"). Add new features to one step; don't add another
   function that does all three in one call.
