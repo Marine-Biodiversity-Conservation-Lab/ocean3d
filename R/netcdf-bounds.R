@@ -272,6 +272,19 @@
 
   if (axis == "lon") {
     centres <- .unwrap_longitude(raw)
+    # Unwrapping turns a step over 180 degrees into a shorter step the other
+    # way, so a sorted axis with such a step would fail .check_axis_order()
+    # with an error telling the user to sort it. Longitude axes with steps
+    # over 180 degrees aren't supported (#95).
+    raw_steps <- diff(raw)
+    if (length(raw_steps) && (all(raw_steps > 0) || all(raw_steps < 0)) &&
+          !(all(diff(centres) > 0) || all(diff(centres) < 0))) {
+      rlang::abort(glue::glue(
+        "Coordinate `{coordinate}` in {basename(nc$filename)} has a step of ",
+        "more than 180 degrees between neighbouring longitudes. ocean3d ",
+        "doesn't support such coarse longitude axes; regrid the data first."
+      ), class = "ocean3d_error_longitude_step", call = NULL)
+    }
     if (!is.null(bounds)) {
       # Each column is one cell: its edges as offsets from the stored centre,
       # wrapped to [-180, 180) and moved to the unwrapped centre.
