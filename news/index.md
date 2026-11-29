@@ -910,6 +910,14 @@ match, pass `max_time_diff` in days (no cap by default).
 
 ### Bug fixes
 
+- [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
+  of two sets of `SpatVector3D` polygons no longer stops with
+  “replacement has 2 rows, data has 1” when, with sf’s spherical
+  geometry, the only pair that meets shares a polygon and a line. It now
+  gives that pair’s polygon, and
+  [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md)
+  lists the pair
+  ([\#179](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/179)).
 - `woa_download(resolution = 5)` looked for the files in a `5deg`
   directory that NCEI doesn’t have, so every 5-degree download failed
   with a “not found” (404) error. It now uses NCEI’s `5.00` directory.
@@ -1001,6 +1009,18 @@ match, pass `max_time_diff` in days (no cap by default).
   ([\#93](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/93)).
 
 ### Minor improvements
+
+- [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
+  and
+  [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md)
+  are faster for two sets of `SpatVector3D` polygons and give the same
+  pairs and shapes as before
+  ([\#179](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/179)).
+  In one run of 2000 buffers against 200 areas,
+  [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md)
+  took 2.6 s instead of 17 minutes with sf’s spherical geometry (the
+  default), and 0.4 s instead of 0.7 s with planar geometry
+  (`sf::sf_use_s2(FALSE)`).
 
 - [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md)
   now projects polygons in another CRS onto the CRS of `template`, as
