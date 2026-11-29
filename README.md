@@ -113,29 +113,31 @@ below are grouped by step (see the [package design in SPEC.md](SPEC.md#package-d
 
 ### Which input each function takes
 
-`ocean3d` currently has two data models for gridded data: netCDF data
-described by a `SpatProxy` from `as_proxy()`, read with ncdf4, and
-`SpatVoxel` / `SpatEnvelope` objects in memory. `as_voxel()` reads one time
-step of a proxy as a voxel. Each function takes one or both:
+`ocean3d` has one data model. Gridded values, such as temperature by
+longitude, latitude, depth and time, are described on disk by a `SpatProxy`
+(experimental) and read into memory one time step at a time as a
+`SpatVoxel`. Shapes are `SpatVector3D` points, lines or polygons, with exact
+outlines, or a `SpatEnvelope`, a shape on a grid:
 
-| Input | Functions | Reads with |
+| | Values | Shape |
 |---|---|---|
-| `SpatVoxel` / `SpatEnvelope` (3D classes built on `terra::SpatRaster`) | the build, intersect and volume functions and `mask()` | terra; one time step per voxel |
-| netCDF paths, an open `ncdf4` connection or a `SpatProxy` from `as_proxy()` | `extract_to_point()`, `extract_to_track()` | `as_proxy()` and `terra::extract()`, each time step once for its points |
+| **On a grid** | `SpatProxy` (on disk), `SpatVoxel` (one step in memory) | `SpatEnvelope` |
+| **Continuous** | — | `SpatVector3D` |
 
-A voxel can't be passed to `extract_to_point()` or `extract_to_track()`.
-`extract_to_point()` takes netCDF paths, a connection or a `SpatProxy`, and
-reads paths and connections through `as_proxy()`. `extract_to_buffer()`
-takes those or a voxel. `extract_to_area()` and `volume()` take a voxel or a
-`SpatProxy` from `as_proxy()`.
-Merging the two into one model with time is planned in
-[#99](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/99).
-Its first, experimental part is `as_proxy()`, which describes a netCDF file
-(such as a World Ocean Atlas file from `woa_download()`), a series of files
-or a voxel in memory as a `SpatProxy` without reading its values. To use a
-netCDF file with the voxel functions, describe it with `as_proxy()`, crop it
-to your area with `terra::crop()`, and read one time step with
-`as_voxel()`; only the cropped cells are read.
+`as_proxy()` describes a netCDF file (such as a World Ocean Atlas file from
+`woa_download()`), a series of files on one grid, or a voxel in memory,
+without reading its values. Crop it to your area or shape with
+`terra::crop()`, then read a time step with `as_voxel()`, or the steps a
+shape covers with `as_voxel(proxy, time = shape)`; only the cropped cells
+are read. `terra::extract()` takes the values at many `SpatVector3D` points
+straight from a proxy. The build, intersect and volume functions and
+`mask()` work on voxels, envelopes and `SpatVector3D` shapes in memory, and
+`volume()` also measures each time step of a proxy. `extract_to_point()`,
+`extract_to_buffer()` and `extract_to_track()` take netCDF paths, an open
+connection or a `SpatProxy`, and read paths through `as_proxy()`;
+`extract_to_buffer()` also takes a voxel. `extract_to_area()` takes a voxel
+or a `SpatProxy`. See the
+[data model in SPEC.md](SPEC.md#data-model) for how the classes connect.
 
 ### Build: 3D objects
 
@@ -216,8 +218,9 @@ range polygon through to a vertical profile of the values inside it.
 ### Summarise: environmental extraction from netCDF files
 
 Input: observations (data frame, tibble, `sf` POINT, matrix, or named list)
-and one or more netCDF files. These functions read the files directly, only
-the cells each observation needs, and match time as well as depth.
+and one or more netCDF files. These functions read the files through
+`as_proxy()`, only the cells each observation needs, and match time as well
+as depth.
 `extract_to_track()` doesn't take a `SpatVoxel`.
 
 - `extract_to_point()` — values at observation points, from one netCDF file,
