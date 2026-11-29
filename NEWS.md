@@ -17,7 +17,14 @@ warning. It stops when:
 `as_proxy()` on each netCDF file, so they stop on the same files. To read
 such a file, set `grid_mapping` to the name of the mapping variable (for
 example with NCO's `ncatted`), or delete it if the grid is plain WGS84
-longitude and latitude.
+longitude and latitude. For a remote file such as an OPeNDAP URL, download a
+copy first (for example with `nccopy <url> local.nc` or `curl`) and fix that.
+
+In grouped netCDF-4 files, the names in `bounds`, `coordinates` and
+`grid_mapping` now resolve from the variable's own group up to the root, and
+absolute paths such as `bounds = "/lon_bnds"` are read. A bounds variable in
+the coordinate's own group is now used before a root variable of the same
+name; before, the root one was.
 
 `extract_to_track()` is now a shortcut for `as_vector3d()`, `sample_3d()`
 and `terra::extract()` (#116). With the new `horizontal_radius_km` and

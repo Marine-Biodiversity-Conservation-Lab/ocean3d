@@ -66,7 +66,7 @@
   known <- c(names(nc$var), names(nc$dim))
   groups <- character()
   group <- dirname(var)
-  while (group != ".") {
+  while (!group %in% c(".", "/")) {
     groups <- c(groups, group)
     group <- dirname(group)
   }

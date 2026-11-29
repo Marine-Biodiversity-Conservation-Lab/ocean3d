@@ -339,23 +339,27 @@ as_proxy <- function(x, var = NULL, lon_dim = NULL, lat_dim = NULL,
   value <- .read_attribute(nc, var, "grid_mapping")
   if (is.null(value)) return("EPSG:4326")
   value <- trimws(as.character(value)[1L])
+  if (!nzchar(value)) return("EPSG:4326")
+  fix <- paste(
+    "Set the variable's `grid_mapping` attribute to the mapping variable's",
+    "name (for example with NCO's `ncatted`), or delete it if the grid is",
+    "plain WGS84 longitude and latitude. For a remote file such as an",
+    "OPeNDAP URL, download a copy first (for example with",
+    "`nccopy <url> local.nc`) and fix that."
+  )
   # CF's extended form, such as "crs: lat lon", isn't read: regular
   # longitude-latitude grids need only one mapping.
   if (grepl("[:[:space:]]", value)) {
     rlang::abort(glue::glue(
       "Variable `{var}` has the grid mapping \"{value}\", in CF's extended ",
-      "form, which isn't supported. Set the variable's `grid_mapping` ",
-      "attribute to the mapping variable's name (for example with NCO's ",
-      "`ncatted`), or delete it if the grid is plain WGS84 longitude and ",
-      "latitude."
+      "form, which isn't supported. {fix}"
     ), class = "ocean3d_error_grid_mapping", call = NULL)
   }
   mapping <- .resolve_group_name(nc, var, value)
   if (!mapping %in% names(nc$var)) {
     rlang::abort(glue::glue(
       "Variable `{var}` uses the grid mapping `{mapping}`, but the file has ",
-      "no variable of that name, so its CRS isn't known. Fix or delete the ",
-      "variable's `grid_mapping` attribute, for example with NCO's `ncatted`."
+      "no variable of that name, so its CRS isn't known. {fix}"
     ), class = "ocean3d_error_grid_mapping", call = NULL)
   }
   read <- function(name) {
