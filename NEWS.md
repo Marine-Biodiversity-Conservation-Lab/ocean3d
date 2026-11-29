@@ -41,11 +41,11 @@ samples with a value. What changes:
   * `interpolate_depth` and `interpolate_time`: no longer needed.
   * `time_step_seconds`: use `time_step` with `time_unit = "seconds"`.
   * `sampling = "cells"`: no replacement yet; one sample per grid cell is
-    planned for `sample_3d()` (#105). Use a `spacing_km` smaller than the
+    planned for `sample_3d()` (#189). Use a `spacing_km` smaller than the
     cells.
   * `land_mask`, `marine_values`, `mask_type`, `mask_domain`, `land_policy`
     and `mask_step_km`: no replacement yet; checking whether segments cross
-    land is planned for `sample_3d()` (#105). Check the samples against a
+    land is planned for `sample_3d()` (#189). Check the samples against a
     land polygon before summarising them.
   * `max_segment_km` and `max_gap_hours`: check the vertex table before the
     call, and split long gaps into separate tracks with `track_col`.
