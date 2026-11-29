@@ -99,13 +99,10 @@
       atts <- c("bounds", "climatology", "coordinates", "grid_mapping")
       unlist(lapply(atts, function(att) {
         value <- .read_attribute(nc, name, att)
-        refs <- if (identical(att, "grid_mapping")) {
-          mappings <- .grid_mappings(value)
-          c(names(mappings), unlist(mappings))
-        } else if (is.character(value)) {
-          unlist(strsplit(value, "[[:space:]]+"))
+        if (is.character(value)) {
+          refs <- sub(":$", "", unlist(strsplit(value, "[[:space:]]+")))
+          .resolve_group_name(nc, name, refs)
         }
-        .resolve_group_name(nc, name, as.character(refs))
       }))
     }
   ))

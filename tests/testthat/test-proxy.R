@@ -254,62 +254,38 @@ test_that("the CRS comes from a geographic grid mapping", {
     }
   }
 
-  h <- make_grid_file(depth = NULL, time = NULL)
-  on.exit(unlink(h), add = TRUE)
-  # Point extraction detects the variable the same way, also with CF's
-  # extended form of the attribute.
-  add_mapping(h, wkt = etrs89, grid_mapping = "crs: lat lon")
-  expect_equal(
-    extract_to_point(nc = h, lon = 1.5, lat = 10.5, method = "2d"), 2
-  )
 })
 
-test_that("CF's extended grid_mapping form is read", {
-  etrs89 <- terra::crs("EPSG:4258")
+test_that("a missing or extended-form grid mapping stops", {
   osgb <- terra::crs("EPSG:27700")
-  mapped <- function(grid_mapping, mappings) {
-    f <- make_grid_file()
-    for (m in names(mappings)) {
-      add_mapping(f, wkt = mappings[[m]], grid_mapping = grid_mapping,
-                  mapping = m)
-    }
-    f
-  }
-
-  f <- mapped("crs: lat lon", list(crs = etrs89))
-  on.exit(unlink(f), add = TRUE)
-  expect_identical(as_proxy(f)@crs, etrs89)
-  # A space before the colon is read the same way.
-  set_atts(f, "temp", grid_mapping = "crs : lat lon")
-  expect_identical(as_proxy(f)@crs, etrs89)
-
-  # With two mappings, the one listing the grid's lon and lat is used.
-  g <- mapped("crs_osgb: x y crs_etrs89: lat lon",
-              list(crs_osgb = osgb, crs_etrs89 = etrs89))
-  on.exit(unlink(g), add = TRUE)
-  expect_identical(as_proxy(g)@crs, etrs89)
-
+  etrs89 <- terra::crs("EPSG:4258")
   cases <- list(
-    list(label = "projected mapping", grid_mapping = "crs: lon lat",
-         mappings = list(crs = osgb), message = "isn't a geographic"),
-    list(label = "no mapping for lon and lat",
-         grid_mapping = "crs_osgb: x y crs_etrs89: x y",
-         mappings = list(crs_osgb = osgb, crs_etrs89 = etrs89),
-         message = "none of them applies to .*`lon` and `lat`"),
     list(label = "missing mapping variable", grid_mapping = "crs",
          mappings = list(), message = "no variable of that name"),
-    list(label = "missing mapping variable, extended form",
-         grid_mapping = "crs: lat lon", mappings = list(),
-         message = "no variable of that name")
+    list(label = "extended form, one mapping", grid_mapping = "crs: lat lon",
+         mappings = list(crs = etrs89), message = "extended form"),
+    list(label = "extended form, two mappings",
+         grid_mapping = "crs_osgb: x y crs_etrs89: lat lon",
+         mappings = list(crs_osgb = osgb, crs_etrs89 = etrs89),
+         message = "extended form")
   )
   for (case in cases) {
-    h <- mapped(case$grid_mapping, case$mappings)
-    on.exit(unlink(h), add = TRUE)
-    if (!length(case$mappings)) set_atts(h, "temp",
-                                         grid_mapping = case$grid_mapping)
-    expect_error(as_proxy(h, var = "temp"), case$message,
+    f <- make_grid_file()
+    on.exit(unlink(f), add = TRUE)
+    for (m in names(case$mappings)) add_mapping(f, wkt = case$mappings[[m]],
+                                                mapping = m)
+    set_atts(f, "temp", grid_mapping = case$grid_mapping)
+    # `var` is detected: the mapping variables aren't taken for data.
+    expect_error(as_proxy(f), case$message,
                  class = "ocean3d_error_grid_mapping", label = case$label)
   }
+
+  # Point extraction reads the file through as_proxy(), so it stops too.
+  h <- make_grid_file(depth = NULL, time = NULL)
+  on.exit(unlink(h), add = TRUE)
+  add_mapping(h, wkt = etrs89, grid_mapping = "crs: lat lon")
+  expect_error(extract_to_point(nc = h, lon = 1.5, lat = 10.5, method = "2d"),
+               "extended form", class = "ocean3d_error_grid_mapping")
 })
 
 test_that("a grid mapping is found in the variable's group", {
@@ -326,10 +302,7 @@ test_that("a grid mapping is found in the variable's group", {
   ncdf4::ncatt_put(nc, "grp/crs", "crs_wkt", etrs89)
   ncdf4::nc_close(nc)
 
-  # The last lists a mapping in another group with the same coordinate
-  # names first.
-  for (grid_mapping in c("crs", "crs: lat lon", "other: x y crs: lon lat",
-                         "/crs: /lon /lat /grp/crs: /grp/lon /grp/lat")) {
+  for (grid_mapping in c("crs", "/grp/crs")) {
     set_atts(f, "grp/temp", grid_mapping = grid_mapping)
     # `grp/crs` isn't data, so `grp/temp` is detected.
     expect_identical(as_proxy(f)@crs, etrs89, label = grid_mapping)
