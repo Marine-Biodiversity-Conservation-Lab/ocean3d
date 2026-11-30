@@ -100,7 +100,9 @@
       unlist(lapply(atts, function(att) {
         value <- .read_attribute(nc, name, att)
         if (is.character(value)) {
-          sub(":$", "", unlist(strsplit(value, "[[:space:]]+")))
+          # Keep the name before a colon, so "crs:lat lon" gives `crs`.
+          refs <- sub(":.*$", "", unlist(strsplit(value, "[[:space:]]+")))
+          .resolve_group_name(nc, name, refs)
         }
       }))
     }

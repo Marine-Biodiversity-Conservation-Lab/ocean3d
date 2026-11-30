@@ -16,16 +16,17 @@ proxy_error <- function(...) {
   )
 }
 
-# Adds a `crs` grid-mapping variable to `temp`, with the mapping name and WKT
-# given.
-add_mapping <- function(f, name = NULL, wkt = NULL, grid_mapping = "crs") {
+# Adds a grid-mapping variable (`crs` by default) with the mapping name and
+# WKT given, and sets `temp`'s `grid_mapping` attribute.
+add_mapping <- function(f, name = NULL, wkt = NULL, grid_mapping = "crs",
+                        mapping = "crs") {
   nc <- ncdf4::nc_open(f, write = TRUE)
-  nc <- ncdf4::ncvar_add(nc, ncdf4::ncvar_def("crs", "", list(),
+  nc <- ncdf4::ncvar_add(nc, ncdf4::ncvar_def(mapping, "", list(),
                                               prec = "integer"))
   ncdf4::nc_close(nc)
   atts <- Filter(Negate(is.null), list(grid_mapping_name = name,
                                        crs_wkt = wkt))
-  do.call(set_atts, c(list(f, "crs"), atts))
+  do.call(set_atts, c(list(f, mapping), atts))
   set_atts(f, "temp", grid_mapping = grid_mapping)
 }
 
@@ -252,15 +253,115 @@ test_that("the CRS comes from a geographic grid mapping", {
       expect_identical(as_proxy(f)@crs, case$crs, label = case$label)
     }
   }
+  # A padded name is read, and a blank attribute is treated as absent.
+  f <- make_grid_file()
+  on.exit(unlink(f), add = TRUE)
+  add_mapping(f, wkt = etrs89, grid_mapping = "crs ")
+  expect_identical(as_proxy(f)@crs, etrs89)
+  for (blank in c("", " ")) {
+    set_atts(f, "temp", grid_mapping = blank)
+    expect_identical(as_proxy(f, var = "temp")@crs, "EPSG:4326")
+  }
+})
 
+test_that("a missing or extended-form grid mapping stops", {
+  osgb <- terra::crs("EPSG:27700")
+  etrs89 <- terra::crs("EPSG:4258")
+  cases <- list(
+    list(label = "missing mapping variable", grid_mapping = "crs",
+         mappings = list(), message = "no variable of that name"),
+    list(label = "extended form, one mapping", grid_mapping = "crs: lat lon",
+         mappings = list(crs = etrs89), message = "extended form"),
+    list(label = "extended form, no space", grid_mapping = "crs:lat lon",
+         mappings = list(crs = etrs89), message = "extended form"),
+    list(label = "extended form, two mappings",
+         grid_mapping = "crs_osgb: x y crs_etrs89: lat lon",
+         mappings = list(crs_osgb = osgb, crs_etrs89 = etrs89),
+         message = "extended form")
+  )
+  for (case in cases) {
+    f <- make_grid_file()
+    on.exit(unlink(f), add = TRUE)
+    for (m in names(case$mappings)) add_mapping(f, wkt = case$mappings[[m]],
+                                                mapping = m)
+    set_atts(f, "temp", grid_mapping = case$grid_mapping)
+    # `var` is detected: the mapping variables aren't taken for data.
+    expect_error(as_proxy(f), case$message,
+                 class = "ocean3d_error_grid_mapping", label = case$label)
+  }
+
+  # Point extraction reads the file through as_proxy(), so it stops too.
   h <- make_grid_file(depth = NULL, time = NULL)
   on.exit(unlink(h), add = TRUE)
-  # Point extraction detects the variable the same way, also with CF's
-  # extended form of the attribute.
   add_mapping(h, wkt = etrs89, grid_mapping = "crs: lat lon")
-  expect_equal(
-    extract_to_point(nc = h, lon = 1.5, lat = 10.5, method = "2d"), 2
-  )
+  expect_error(extract_to_point(nc = h, lon = 1.5, lat = 10.5, method = "2d"),
+               "extended form", class = "ocean3d_error_grid_mapping")
+})
+
+test_that("bounds are found in the coordinate's group first", {
+  # `grp/lon_bnds` holds the grid's edges. A root `lon_bnds` on root
+  # dimensions can't be bounds for `grp/lon`, so reading it would stop.
+  f <- tempfile(fileext = ".nc")
+  on.exit(unlink(f), add = TRUE)
+  lon <- ncdf4::ncdim_def("grp/lon", "degrees_east", c(0.5, 1.5))
+  lat <- ncdf4::ncdim_def("grp/lat", "degrees_north", c(10.5, 11.5))
+  nv <- ncdf4::ncdim_def("grp/nv", "", 1:2, create_dimvar = FALSE)
+  root_nv <- ncdf4::ncdim_def("nv", "", 1:2, create_dimvar = FALSE)
+  root_x <- ncdf4::ncdim_def("x", "", 1:2, create_dimvar = FALSE)
+  nc <- ncdf4::nc_create(f, list(
+    ncdf4::ncvar_def("grp/temp", "degC", list(lon, lat), -9999),
+    ncdf4::ncvar_def("grp/lon_bnds", "degrees_east", list(nv, lon)),
+    ncdf4::ncvar_def("lon_bnds", "degrees_east", list(root_nv, root_x))
+  ), force_v4 = TRUE)
+  ncdf4::ncvar_put(nc, "grp/temp", matrix(1:4, 2))
+  ncdf4::ncvar_put(nc, "grp/lon_bnds", rbind(c(0, 1), c(1, 2.5)))
+  ncdf4::ncvar_put(nc, "lon_bnds", rbind(c(9, 9), c(9, 9)))
+  ncdf4::nc_close(nc)
+
+  # A relative name and an absolute path to the group's variable.
+  for (bounds in c("lon_bnds", "/grp/lon_bnds")) {
+    set_atts(f, "grp/lon", bounds = bounds)
+    x <- as_proxy(f, var = "grp/temp")
+    expect_identical(x@axes$lon$upper, c(1, 2.5), label = bounds)
+  }
+})
+
+test_that("a grid mapping is found in the variable's group", {
+  etrs89 <- terra::crs("EPSG:4258")
+  f <- tempfile(fileext = ".nc")
+  on.exit(unlink(f), add = TRUE)
+  lon <- ncdf4::ncdim_def("grp/lon", "degrees_east", c(0.5, 1.5))
+  lat <- ncdf4::ncdim_def("grp/lat", "degrees_north", c(10.5, 11.5))
+  nc <- ncdf4::nc_create(f, list(
+    ncdf4::ncvar_def("grp/temp", "degC", list(lon, lat), -9999),
+    ncdf4::ncvar_def("grp/crs", "", list(), prec = "integer")
+  ), force_v4 = TRUE)
+  ncdf4::ncvar_put(nc, "grp/temp", matrix(1:4, 2))
+  ncdf4::ncatt_put(nc, "grp/crs", "crs_wkt", etrs89)
+  ncdf4::nc_close(nc)
+
+  for (grid_mapping in c("crs", "/grp/crs")) {
+    set_atts(f, "grp/temp", grid_mapping = grid_mapping)
+    # `grp/crs` isn't data, so `grp/temp` is detected.
+    expect_identical(as_proxy(f)@crs, etrs89, label = grid_mapping)
+  }
+})
+
+test_that("a grid mapping is found in an ancestor group", {
+  etrs89 <- terra::crs("EPSG:4258")
+  f <- tempfile(fileext = ".nc")
+  on.exit(unlink(f), add = TRUE)
+  lon <- ncdf4::ncdim_def("a/b/lon", "degrees_east", c(0.5, 1.5))
+  lat <- ncdf4::ncdim_def("a/b/lat", "degrees_north", c(10.5, 11.5))
+  nc <- ncdf4::nc_create(f, list(
+    ncdf4::ncvar_def("a/b/temp", "degC", list(lon, lat), -9999),
+    ncdf4::ncvar_def("a/crs", "", list(), prec = "integer")
+  ), force_v4 = TRUE)
+  ncdf4::ncvar_put(nc, "a/b/temp", matrix(1:4, 2))
+  ncdf4::ncatt_put(nc, "a/crs", "crs_wkt", etrs89)
+  ncdf4::ncatt_put(nc, "a/b/temp", "grid_mapping", "crs")
+  ncdf4::nc_close(nc)
+  expect_identical(as_proxy(f)@crs, etrs89)
 })
 
 test_that("an open connection is read and left open", {

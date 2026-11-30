@@ -144,7 +144,10 @@ setValidity("SpatProxy", function(object) {
 #'   climatology without a date; climatologies with more steps aren't
 #'   supported yet.
 #' * **CRS:** EPSG:4326, unless the variable's `grid_mapping` gives another
-#'   geographic CRS as WKT (`crs_wkt` or `spatial_ref`).
+#'   geographic CRS as WKT (`crs_wkt` or `spatial_ref`). `as_proxy()` stops
+#'   with an error if the mapping isn't geographic, if the mapping variable
+#'   is missing from the file, or if `grid_mapping` uses CF's extended form
+#'   (such as `"crs: lat lon"`), which isn't supported.
 #'
 #' Regular longitude-latitude grids with coordinate values are supported;
 #' curvilinear, projected and rotated-pole grids are rejected. Bad cell bounds
@@ -331,9 +334,34 @@ as_proxy <- function(x, var = NULL, lon_dim = NULL, lat_dim = NULL,
 }
 
 # EPSG:4326, or the geographic CRS the variable's grid mapping gives as WKT.
+# The name in the attribute is relative to the variable's group (#93).
 .proxy_crs <- function(nc, var) {
-  mapping <- .read_attribute(nc, var, "grid_mapping")
-  if (is.null(mapping) || !mapping %in% names(nc$var)) return("EPSG:4326")
+  value <- .read_attribute(nc, var, "grid_mapping")
+  if (is.null(value)) return("EPSG:4326")
+  value <- trimws(as.character(value)[1L])
+  if (!nzchar(value)) return("EPSG:4326")
+  fix <- paste(
+    "Set the variable's `grid_mapping` attribute to the mapping variable's",
+    "name (for example with NCO's `ncatted`), or delete it if the grid is",
+    "plain WGS84 longitude and latitude. For a remote file such as an",
+    "OPeNDAP URL, download a copy first (for example with",
+    "`nccopy <url> local.nc`) and fix that."
+  )
+  # CF's extended form, such as "crs: lat lon", isn't read: regular
+  # longitude-latitude grids need only one mapping.
+  if (grepl("[:[:space:]]", value)) {
+    rlang::abort(glue::glue(
+      "Variable `{var}` has the grid mapping \"{value}\", in CF's extended ",
+      "form, which isn't supported. {fix}"
+    ), class = "ocean3d_error_grid_mapping", call = NULL)
+  }
+  mapping <- .resolve_group_name(nc, var, value)
+  if (!mapping %in% names(nc$var)) {
+    rlang::abort(glue::glue(
+      "Variable `{var}` uses the grid mapping `{mapping}`, but the file has ",
+      "no variable of that name, so its CRS isn't known. {fix}"
+    ), class = "ocean3d_error_grid_mapping", call = NULL)
+  }
   read <- function(name) {
     att <- ncdf4::ncatt_get(nc, mapping, name)
     if (isTRUE(att$hasatt)) att$value
