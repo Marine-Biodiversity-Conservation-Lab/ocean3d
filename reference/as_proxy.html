@@ -138,7 +138,10 @@ axis with one step, such as a World Ocean Atlas period, is recorded as a
 climatology without a date; climatologies with more steps aren't
 supported yet.</p></li>
 <li><p><strong>CRS:</strong> EPSG:4326, unless the variable's <code>grid_mapping</code> gives another
-geographic CRS as WKT (<code>crs_wkt</code> or <code>spatial_ref</code>).</p></li>
+geographic CRS as WKT (<code>crs_wkt</code> or <code>spatial_ref</code>). <code>as_proxy()</code> stops
+with an error if the mapping isn't geographic, if the mapping variable
+is missing from the file, or if <code>grid_mapping</code> uses CF's extended form
+(such as <code>"crs: lat lon"</code>), which isn't supported.</p></li>
 </ul><p>Regular longitude-latitude grids with coordinate values are supported;
 curvilinear, projected and rotated-pole grids are rejected. Bad cell bounds
 (cells that don't contain their centre, have no width or overlap) stop with

@@ -4,6 +4,38 @@
 
 ### Breaking changes
 
+[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+now stops with an error when a variable’s `grid_mapping` attribute can’t
+be read
+([\#137](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/137)).
+Before, it recorded EPSG:4326 without a warning. It stops when:
+
+- `grid_mapping` names a variable the file doesn’t have. A common way to
+  get such a file is to save one variable with xarray
+  (`ds[["temp"]].to_netcdf()`), which keeps `grid_mapping = "crs"` but
+  drops the `crs` variable.
+- `grid_mapping` uses the extended form of the CF (Climate and Forecast)
+  conventions, such as `"crs: lat lon"`, which isn’t supported.
+
+[`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md),
+[`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md)
+and
+[`extract_to_track()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_track.md)
+call
+[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+on each netCDF file, so they stop on the same files. To read such a
+file, set `grid_mapping` to the name of the mapping variable (for
+example with NCO’s `ncatted`), or delete it if the grid is plain WGS84
+longitude and latitude. For a remote file such as an OPeNDAP URL,
+download a copy first (for example with `nccopy <url> local.nc` or
+`curl`) and fix that.
+
+In grouped netCDF-4 files, the names in `bounds`, `coordinates` and
+`grid_mapping` now resolve from the variable’s own group up to the root,
+and absolute paths such as `bounds = "/lon_bnds"` are read. A bounds
+variable in the coordinate’s own group is now used before a root
+variable of the same name; before, the root one was.
+
 [`extract_to_track()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_track.md)
 is now a shortcut for
 [`as_vector3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_vector3d.md),

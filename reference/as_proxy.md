@@ -99,7 +99,10 @@ For netCDF files, each axis is put in a fixed form:
   supported yet.
 
 - **CRS:** EPSG:4326, unless the variable's `grid_mapping` gives another
-  geographic CRS as WKT (`crs_wkt` or `spatial_ref`).
+  geographic CRS as WKT (`crs_wkt` or `spatial_ref`). `as_proxy()` stops
+  with an error if the mapping isn't geographic, if the mapping variable
+  is missing from the file, or if `grid_mapping` uses CF's extended form
+  (such as `"crs: lat lon"`), which isn't supported.
 
 Regular longitude-latitude grids with coordinate values are supported;
 curvilinear, projected and rotated-pole grids are rejected. Bad cell
