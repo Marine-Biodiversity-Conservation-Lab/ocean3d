@@ -14,7 +14,7 @@ NULL
 # `terra::set.*()` calls on the result change the original too. Calls that
 # remove the class are marked "remove the 3D class".
 
-#' 3D voxel model: one layer per standard depth level
+#' 3D voxel: one layer per standard depth level
 #'
 #' A `SpatVoxel` is a [terra::SpatRaster] in which **depth is the layer index**
 #' and the cell values are the variable (temperature, oxygen, presence, ...).

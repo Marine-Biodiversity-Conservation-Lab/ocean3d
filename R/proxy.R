@@ -14,7 +14,7 @@ setOldClass(c("CFTime", "R6"))
 #' form. In terra, "proxy" means the same thing: a `SpatVectorProxy`
 #' describes vector data on disk. Build one with [as_proxy()].
 #'
-#' A `SpatProxy` is the planned core data object of ocean3d (SPEC.md, "Data
+#' A `SpatProxy` is the core data object of ocean3d (SPEC.md, "Data
 #' model"). [as_voxel()] reads one time step of it into memory as a
 #' [SpatVoxel-class], with the proxy's depths, depth edges, CRS and date.
 #'
@@ -708,7 +708,7 @@ as_proxy <- function(x, var = NULL, lon_dim = NULL, lat_dim = NULL,
   values
 }
 
-# The step reader (SPEC.md, "SpatVoxel / SpatEnvelope", Builder): the time
+# The step reader (SPEC.md, "Direction: a hybrid", Builder): the time
 # steps `time` selects from a SpatProxy, read into memory. Each raster's
 # extent comes from the cell edges and its CRS from the proxy, and the date
 # of the step goes in terra::time(). Each kind of variable has one reader:

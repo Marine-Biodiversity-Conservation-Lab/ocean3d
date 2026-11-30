@@ -43,7 +43,7 @@ form. In terra, "proxy" means the same thing: a \code{SpatVectorProxy}
 describes vector data on disk. Build one with \code{\link[=as_proxy]{as_proxy()}}.
 }
 \details{
-A \code{SpatProxy} is the planned core data object of ocean3d (SPEC.md, "Data
+A \code{SpatProxy} is the core data object of ocean3d (SPEC.md, "Data
 model"). \code{\link[=as_voxel]{as_voxel()}} reads one time step of it into memory as a
 \link[=SpatVoxel-class]{SpatVoxel}, with the proxy's depths, depth edges, CRS and date.
 }

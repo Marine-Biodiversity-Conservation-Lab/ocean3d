@@ -18,8 +18,8 @@ as_voxel(
 \item{x}{A \link[=SpatProxy-class]{SpatProxy}, a SpatRaster, a list of SpatRasters (one per
 depth, combined with \code{\link[terra:rast]{terra::rast()}}, which keeps their depths only when
 each has them set; otherwise pass \code{depths}), or an existing
-\link[=SpatVoxel-class]{SpatVoxel}. This is how gridded data
-enter the \code{SpatVoxel} model: describe a netCDF file with \code{\link[=as_proxy]{as_proxy()}} and
+\link[=SpatVoxel-class]{SpatVoxel}. This is how gridded data are read into memory as a
+\code{SpatVoxel}: describe a netCDF file with \code{\link[=as_proxy]{as_proxy()}} and
 pass the proxy here, which reads the time steps you choose with \code{time}.
 Crop the proxy first with \code{terra::crop()} to read only part of the grid.
 netCDF paths aren't accepted directly.}
