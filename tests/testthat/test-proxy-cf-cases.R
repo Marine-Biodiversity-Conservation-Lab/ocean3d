@@ -1,9 +1,10 @@
-# CF cases from the data model trial (#112, dev/data-model-trial/cases.R) that
-# no other test checks against a fixed result, read with as_proxy() and the
-# exported steps (#99). Cases already covered elsewhere are listed in the PR
-# that added this file. Files are built with make_grid_file()
-# (helper-netcdf-grid.R) on a 2 x 2 grid; the value at a cell is its index
-# along the axis the case tests, so a wrong cell gives a wrong value.
+# CF cases from the data model trial (#112), read with as_proxy() and the
+# exported steps (#99). Each row is labelled with its case id in
+# dev/data-model-trial/cases.R; cases whose CF feature another test already
+# checks against a fixed result aren't repeated here. Files are built with
+# make_grid_file() (helper-netcdf-grid.R), on a 2 x 2 grid unless a row
+# gives other longitudes. Each row's values identify the cell the case
+# tests, so a wrong cell gives a wrong value.
 
 utc <- function(x) as.POSIXct(x, tz = "UTC")
 
@@ -28,6 +29,17 @@ test_that("trial cases read the value at the right cell", {
   by_step <- function(n) rep(seq_len(n), each = 4)
   days <- utc("2020-01-03")
   cases <- list(
+    # One dated step is the nearest to any date, however far.
+    list(id = "T05 months since 1955, one step (WOA23)",
+         args = list(depth = NULL, time = 0, values = by_step(1),
+                     time_units = "months since 1955-01-01 00:00:00"),
+         at = list(time = days), time_match = "nearest", expected = 1),
+    # Monthly means: 1 February is the first day of the second month.
+    list(id = "T14 monthly means with time bounds",
+         args = list(depth = NULL, time = c(15.5, 45), values = by_step(2),
+                     time_bounds = matrix(c(0, 31, 31, 60), 2)),
+         at = list(time = utc("2020-02-01")), time_match = "nearest",
+         expected = 2),
     list(id = "T02 origin at 06:00",
          args = list(depth = NULL, time = c(0, 24, 48), values = by_step(3),
                      time_units = "hours since 2020-01-01 06:00:00"),
@@ -77,7 +89,8 @@ test_that("trial cases read the value at the right cell", {
                      values = by_step(3),
                      depth_atts = list(standard_name = "depth", axis = "Z")),
          at = list(depth = 60), expected = 2),
-    # Horizontal: the value at lon cell i is i in both latitude rows.
+    # Horizontal: H02's value at lon cell i is i in both latitude rows;
+    # H07's values are 1, 2 in the northern row and 3, 4 in the southern.
     list(id = "H02 -180 to 180 grid, point at 270",
          args = list(lon = c(-180, -90, 0, 90), depth = NULL, time = NULL,
                      values = 1:4),
@@ -88,8 +101,9 @@ test_that("trial cases read the value at the right cell", {
          at = list(lat = 40), expected = 3)
   )
   for (case in cases) {
-    expect_identical(value_at(case$args, case$at), case$expected,
-                     label = case$id)
+    expect_identical(value_at(case$args, case$at,
+                              case$time_match %||% "exact"),
+                     case$expected, label = case$id)
   }
 })
 
@@ -109,6 +123,19 @@ test_that("trial cases decided against stop with a clear error", {
          args = list(lon = c(0, 200, 300), depth = NULL, time = NULL),
          class = "ocean3d_error_longitude_step",
          pattern = "step of more than 180 degrees"),
+    # Unwrapped, every step turns, so these would read as reversed grids.
+    list(id = "H06 two cells 200 degrees apart",
+         args = list(lon = c(0, 200), depth = NULL, time = NULL),
+         class = "ocean3d_error_longitude_step",
+         pattern = "step of more than 180 degrees"),
+    list(id = "H06 steps of 190 degrees",
+         args = list(lon = c(0, 190, 380), depth = NULL, time = NULL),
+         class = "ocean3d_error_longitude_step",
+         pattern = "step of more than 180 degrees"),
+    list(id = "H06 descending, steps of 200 and 100 degrees",
+         args = list(lon = c(300, 100, 0), depth = NULL, time = NULL),
+         class = "ocean3d_error_longitude_step",
+         pattern = "step of more than 180 degrees"),
     # Only regular grids become voxels (SPEC.md, "Builder"); here the
     # bounds, not the centres, make the cells differ in width.
     list(id = "H03 irregular cells from explicit bounds",
@@ -123,11 +150,17 @@ test_that("trial cases decided against stop with a clear error", {
                  fixed = TRUE, class = case$class, label = case$id)
   }
 
-  # Steps under 180 degrees either side of the antimeridian still read.
+  # Steps under 180 degrees either side of the antimeridian still read,
+  # and so does a sorted axis that crosses the edge of its convention.
   expect_identical(
     value_at(list(lon = c(90, 180, 270), depth = NULL, time = NULL,
                   values = 1:3), list(lon = -90)),
     3
+  )
+  expect_identical(
+    value_at(list(lon = c(179, -179), depth = NULL, time = NULL,
+                  values = 1:2), list(lon = -179)),
+    2
   )
 })
 
