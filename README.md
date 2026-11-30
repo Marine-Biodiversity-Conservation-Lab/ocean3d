@@ -57,10 +57,11 @@ In order to represent the 3D space in the ocean, we use a stacked-raster approac
   of occurrence, and can hold interior gaps and overhangs, because it has a
   value at every depth rather than one depth range.
 
-![The same example as a SpatVector3D, a polygon with a top and bottom surface (A); a SpatEnvelope, its depth_min and depth_max on a grid above the seafloor (B); and a SpatVoxel, presence at depth levels from 50 to 500 m (C). The curved top and bottom surfaces and vector3d_to_envelope() are planned: a SpatVector3D polygon currently has one depth range.](vignettes/figures/Comparison_SpatVector3D_SpatEnvelope_SpatVoxel.png)
+![The same example as a SpatVector3D, a polygon with a top and bottom surface (A); a SpatEnvelope, its depth_min and depth_max on a grid above the seafloor (B); and a SpatVoxel, presence at depth levels from 50 to 500 m (C). Curved top and bottom surfaces are planned as function surfaces (#117): a SpatVector3D polygon currently has one depth range.](vignettes/figures/Comparison_SpatVector3D_SpatEnvelope_SpatVoxel.png)
 
-*`vector3d_to_envelope()` and the curved top and bottom surfaces in panel A
-are planned. Today each `SpatVector3D` polygon has one depth range.*
+*The curved top and bottom surfaces in panel A are planned as function
+surfaces (#117, low priority). Today each `SpatVector3D` polygon has one
+depth range.*
 
 Functions convert between these representations. `vect_to_envelope()` turns
 a species range polygon and its observed depth range into a `SpatEnvelope`
@@ -121,23 +122,34 @@ outlines, or a `SpatEnvelope`, a shape on a grid:
 
 | | Values | Shape |
 |---|---|---|
-| **On a grid** | `SpatProxy` (on disk), `SpatVoxel` (one step in memory) | `SpatEnvelope` |
-| **Continuous** | — | `SpatVector3D` |
+| **On a grid** | `SpatProxy` (on disk), `SpatVoxel` (one time step in memory) | `SpatEnvelope`, or a presence `SpatVoxel` |
+| **Exact outline, not on a grid** | — | `SpatVector3D` |
 
 `as_proxy()` describes a netCDF file (such as a World Ocean Atlas file from
-`woa_download()`), a series of files on one grid, or a voxel in memory,
-without reading its values. Crop it to your area or shape with
-`terra::crop()`, then read a time step with `as_voxel()`, or the steps a
-shape covers with `as_voxel(proxy, time = shape)`; only the cropped cells
-are read. `terra::extract()` takes the values at many `SpatVector3D` points
-straight from a proxy. The build, intersect and volume functions and
-`mask()` work on voxels, envelopes and `SpatVector3D` shapes in memory, and
-`volume()` also measures each time step of a proxy. `extract_to_point()`,
-`extract_to_buffer()` and `extract_to_track()` take netCDF paths, an open
-connection or a `SpatProxy`, and read paths through `as_proxy()`;
-`extract_to_buffer()` also takes a voxel. `extract_to_area()` takes a voxel
-or a `SpatProxy`. See the
-[data model in SPEC.md](SPEC.md#data-model) for how the classes connect.
+`woa_download()`), a series of files on one grid, or a voxel already in
+memory, so files and voxels are read the same way. It reads no values.
+Crop it to your area or shape with `terra::crop()`, then read one time step
+with `as_voxel()`, or the steps a shape covers with
+`as_voxel(proxy, time = shape)`; only the cropped cells are read. For many
+`SpatVector3D` points, `terra::extract()` takes the values straight from a
+proxy. netCDF files with depth or time are read only through `as_proxy()`;
+terra reads 2D netCDF files without time, such as GEBCO bathymetry
+(`load_gebco_bathymetry()`).
+
+Use a `SpatEnvelope` for a shape built on a grid, such as a species range
+bounded by bathymetry. Use `SpatVector3D` when outlines have to stay exact,
+when shapes have their own times, or when overlapping shapes have to stay
+separate.
+
+- The build, intersect and volume functions and `mask()` take voxels,
+  envelopes and `SpatVector3D` shapes in memory. `volume()` also measures
+  each time step of a proxy.
+- `extract_to_point()`, `extract_to_buffer()` and `extract_to_track()` take
+  netCDF paths, an open connection, a `SpatProxy` or a voxel.
+- `extract_to_area()` takes a voxel or a `SpatProxy`.
+
+See the [data model in SPEC.md](SPEC.md#data-model) for how the classes
+connect and which shape to use.
 
 ### Build: 3D objects
 
@@ -150,7 +162,7 @@ Input: `SpatRaster` layers, tables of points or lines, and polygons (`sf`,
   single-depth ones) as a validated `SpatVoxel`, ordered shallow to deep,
   with each layer's depth in `terra::depth()`. This is how gridded data,
   including netCDF files described with `as_proxy()` or loaded with terra,
-  enter the voxel model.
+  are read into memory as a `SpatVoxel`.
 - `as_envelope()` — define a 3D envelope with two rasters, with `depth_min` 
   and `depth_max` corresponding to the minimum and maximum depths present in 
   given cell. 
@@ -218,10 +230,8 @@ range polygon through to a vertical profile of the values inside it.
 ### Summarise: environmental extraction from netCDF files
 
 Input: observations (data frame, tibble, `sf` POINT, matrix, or named list)
-and one or more netCDF files. These functions read the files through
-`as_proxy()`, only the cells each observation needs, and match time as well
-as depth.
-`extract_to_track()` doesn't take a `SpatVoxel`.
+and one or more netCDF files (or a `SpatProxy` or voxel). These functions
+read only the cells each observation needs, and match time as well as depth.
 
 - `extract_to_point()` — values at observation points, from one netCDF file,
   a series of files on one grid, an open connection or a `SpatProxy`. Each
