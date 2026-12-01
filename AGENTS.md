@@ -5,20 +5,22 @@ general contribution process and SPEC.md for the package design; this file
 covers conventions agents tend to get wrong. When the workflow changes, update
 this file in the same PR.
 
-## Data models
+## Data model
 
-ocean3d currently has two data models for gridded data (see SPEC.md, "Data
-model"): netCDF data described by a `SpatProxy` from `as_proxy()`, read with
-ncdf4 (the `extract_to_*()` functions take netCDF paths or a proxy), and
-`SpatVoxel` / `SpatEnvelope` objects built on terra (everything else).
-`as_voxel()` reads one time step of a proxy as a voxel. #99 plans to unify
-them.
+ocean3d has one data model (see SPEC.md, "Data model"). Gridded values are a
+`SpatProxy` from `as_proxy()`, which describes a netCDF file or a series of
+files on disk (or a voxel in memory) without reading its values, and its
+`SpatVoxel` views, one time step read into memory with `as_voxel()`. Shapes are
+`SpatVector3D` (points, lines and polygons, not on a grid) or `SpatEnvelope`
+(a shape on a grid). netCDF files with depth or time are read with ncdf4,
+only through `as_proxy()`. terra works on what is in memory and reads 2D
+netCDF files without time, such as GEBCO bathymetry
+(`load_gebco_bathymetry()`).
 
-- Check which model a function takes before passing data to it or adding to
-  it, and say which one in its `@param` docs.
-- Don't add a third representation or a new conversion between the two without
-  checking SPEC.md and #99 first. New work should fit the planned model, not
-  widen the split.
+- Check which class a function takes before passing data to it or adding to
+  it, and say which class in its `@param` docs.
+- Don't add another class for gridded values or shapes without checking
+  SPEC.md first.
 - Each analysis function belongs to one step: build, intersect or summarise
   (SPEC.md, "Package design"). Add new features to one step; don't add another
   function that does all three in one call.
@@ -36,10 +38,11 @@ before adding new ones.
   and update its callers, rather than copying it under a new name. #83 did
   this with a second bounds reader for buffers, which then had to be merged
   back.
-- Use the existing classes (`SpatVoxel`, `SpatEnvelope`, `SpatVolume`) and
-  their constructors and converters (`as_voxel()`, `as_envelope()`,
-  `vect_to_envelope()`, `envelope_to_voxel()`) instead of new structures for
-  the same data.
+- Use the existing classes (`SpatProxy`, `SpatVoxel`, `SpatEnvelope`,
+  `SpatVector3D`, and the `SpatVolume` union) and their constructors and
+  converters (`as_proxy()`, `as_voxel()`, `as_envelope()`, `as_vector3d()`,
+  `vect_to_envelope()`, `envelope_to_voxel()`, `vector3d_to_envelope()`)
+  instead of new structures for the same data.
 - Prefer existing dependencies (terra, sf, ncdf4) to hand-written geometry or
   file reading. Check the package does what you need before writing your own.
 - A new exported function, class or data representation needs a reason the
@@ -112,11 +115,11 @@ exported function rather than deleting them.
   - Test exported functions that are staying, such as the build, intersect
     and summarise steps and the constructors (`as_voxel()`,
     `as_envelope()`), through their exported interface.
-  - Test the shared internals the core object will reuse (#113) directly:
-    time decoding and matching, the netCDF readers and similar helpers.
-    Tests through the combined extraction functions (`extract_to_point()`,
-    `extract2d()` and the like) would need rewriting if those functions are
-    retired (#116).
+  - Test the shared internals of the core object (#113) directly: time
+    decoding and matching, the netCDF readers and similar helpers. Test
+    behaviour through the step functions rather than the extraction
+    wrappers (`extract_to_point()` and the like), which only combine them
+    (#116).
   - Don't flag a direct test of one of these helpers as a convention
     breach.
 - Check conditions with `expect_error()` / `expect_warning()` using `class =`,

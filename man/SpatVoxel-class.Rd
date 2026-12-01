@@ -9,7 +9,7 @@
 \alias{[[<-,SpatVoxel,numeric-method}
 \alias{[[<-,SpatVoxel,character-method}
 \alias{show,SpatVoxel-method}
-\title{3D voxel model: one layer per standard depth level}
+\title{3D voxel: one layer per standard depth level}
 \usage{
 \S4method{c}{SpatVoxel}(x, ...)
 

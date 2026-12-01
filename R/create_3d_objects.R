@@ -190,8 +190,8 @@ as_envelope <- function(x, depth_min, depth_max) {
 #' @param x A [SpatProxy-class], a SpatRaster, a list of SpatRasters (one per
 #'   depth, combined with [terra::rast()], which keeps their depths only when
 #'   each has them set; otherwise pass `depths`), or an existing
-#'   [SpatVoxel-class]. This is how gridded data
-#'   enter the `SpatVoxel` model: describe a netCDF file with [as_proxy()] and
+#'   [SpatVoxel-class]. This is how gridded data are read into memory as a
+#'   `SpatVoxel`: describe a netCDF file with [as_proxy()] and
 #'   pass the proxy here, which reads the time steps you choose with `time`.
 #'   Crop the proxy first with `terra::crop()` to read only part of the grid.
 #'   netCDF paths aren't accepted directly.
