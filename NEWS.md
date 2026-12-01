@@ -629,6 +629,10 @@ an exact match and stop otherwise. For the old behaviour, pass
 
 ## Bug fixes
 
+* `as_proxy()` on a sorted longitude axis with a step of more than 180
+  degrees, which isn't supported, stopped with an error asking for the file
+  to be sorted, or read a two-cell axis such as `0, 200` as a reversed grid
+  in the wrong place. It now stops with an error that names the step (#99).
 * `intersect_3d()` of two sets of `SpatVector3D` polygons no longer stops
   with "replacement has 2 rows, data has 1" when, with sf's spherical
   geometry, the only pair that meets shares a polygon and a line. It now
