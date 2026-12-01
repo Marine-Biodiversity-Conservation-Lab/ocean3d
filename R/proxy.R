@@ -1331,8 +1331,11 @@ setMethod("crop", "SpatProxy", function(x, y, ...) {
 #' @export
 setMethod("crs", "SpatProxy",
           function(x, proj = FALSE, describe = FALSE, parse = FALSE) {
-            terra::crs(x@crs, proj = proj, describe = describe,
-                       parse = parse)
+            # terra rewrites some WKT it parses again (Web Mercator's, for
+            # one), so a voxel source gives the voxel's own text.
+            src <- if (identical(x@source$type, "voxel")) x@source$voxel else
+              x@crs
+            terra::crs(src, proj = proj, describe = describe, parse = parse)
           })
 
 #' @rdname SpatProxy-class

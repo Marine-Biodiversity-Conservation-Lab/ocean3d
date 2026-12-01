@@ -700,6 +700,15 @@ test_that("crs() gives the CRS as_proxy() read, from every source", {
     expect_identical(terra::crs(x), etrs89)
     expect_true(terra::same.crs(terra::crs(x), as_voxel(x, time = 1)))
   }
+  # A voxel's proxy gives the voxel's own CRS text, which terra would
+  # rewrite if it were parsed again (Web Mercator's, for one).
+  r <- terra::rast(nrows = 2, ncols = 2, nlyrs = 2, vals = 1,
+                   crs = "EPSG:3857")
+  terra::depth(r) <- c(0, 50)
+  v <- as_voxel(r)
+  expect_identical(terra::crs(as_proxy(v)), terra::crs(v))
+  expect_identical(terra::crs(as_proxy(v), parse = TRUE),
+                   terra::crs(v, parse = TRUE))
 })
 
 test_that("ext() is the extent of the voxels a proxy reads", {
