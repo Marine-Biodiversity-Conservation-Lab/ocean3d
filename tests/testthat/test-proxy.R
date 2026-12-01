@@ -689,14 +689,16 @@ test_that("crs() gives the CRS as_proxy() read, from every source", {
   expect_identical(terra::crs(p, proj = TRUE), terra::crs(p@crs, proj = TRUE))
   expect_identical(terra::crs(p, describe = TRUE)$code, "4326")
 
-  # A series and a voxel in memory give the same CRS as the step they read.
+  # A file, a series and a voxel in memory in another CRS keep it, and
+  # as_voxel() gives the steps it reads the same CRS.
   later <- make_grid_file(time = c(2, 3))
   on.exit(unlink(later), add = TRUE)
-  series <- as_proxy(c(plain, later), var = "temp")
-  v <- as_voxel(p, time = 1)
-  for (x in list(p, series, as_proxy(v))) {
+  add_mapping(later, wkt = etrs89)
+  m <- as_proxy(mapped, var = "temp")
+  series <- as_proxy(c(mapped, later), var = "temp")
+  for (x in list(m, series, as_proxy(as_voxel(m, time = 1)))) {
+    expect_identical(terra::crs(x), etrs89)
     expect_true(terra::same.crs(terra::crs(x), as_voxel(x, time = 1)))
-    expect_identical(terra::crs(x), terra::crs(x@crs))
   }
 })
 
@@ -726,7 +728,8 @@ test_that("ext() is the extent of the voxels a proxy reads", {
   }
   expect_equal(as.vector(terra::ext(across))[c("xmin", "xmax")],
                c(xmin = 179, xmax = 181))
-  expect_error(terra::ext(p, 1), class = "ocean3d_error_unused_argument")
+  expect_error(terra::ext(p, 1), "unused argument\\(s\\): <unnamed>",
+               class = "ocean3d_error_unused_argument")
 })
 
 test_that("time() gives the date-times of the steps, or NULL without any", {
@@ -766,6 +769,6 @@ test_that("time() gives the date-times of the steps, or NULL without any", {
   expect_warning(days <- terra::time(p, format = "days"), "POSIXct",
                  class = "ocean3d_warning_proxy_time_format")
   expect_identical(days, expected)
-  expect_error(terra::time(p, step = 1),
+  expect_error(terra::time(p, step = 1), "unused argument\\(s\\): step",
                class = "ocean3d_error_unused_argument")
 })
