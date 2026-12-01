@@ -942,6 +942,12 @@ match, pass `max_time_diff` in days (no cap by default).
 
 ### Bug fixes
 
+- [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+  on a sorted longitude axis with a step of more than 180 degrees, which
+  isn’t supported, stopped with an error asking for the file to be
+  sorted, or read a two-cell axis such as `0, 200` as a reversed grid in
+  the wrong place. It now stops with an error that names the step
+  ([\#99](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/99)).
 - [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
   of two sets of `SpatVector3D` polygons no longer stops with
   “replacement has 2 rows, data has 1” when, with sf’s spherical
