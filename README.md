@@ -168,7 +168,8 @@ Input: `SpatRaster` layers, tables of points or lines, and polygons (`sf`,
   with depth and time, from a table with one row per vertex or from `sf` or
   `SpatVector` geometry.
 - `vect_to_envelope()` — rasterize a single species range or fishery
-  footprint onto the study grid and attach per-cell `depth_min` /
+  footprint onto the study grid (built with `terra::rast()` from the study
+  area's extent, projected to the grid's CRS) and attach per-cell `depth_min` /
   `depth_max`, returning a `SpatEnvelope`. 
 - `envelope_to_voxel()` — expand an envelope onto a set of depth levels.
   `profile_flat()` and `profile_equal()` set how a cell's value is spread

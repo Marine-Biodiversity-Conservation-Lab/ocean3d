@@ -38,7 +38,8 @@ if \code{layer_by = NULL}). Layer names follow \verb{effort_<level>}.
 \description{
 Turn the long-format apparent-fishing-hours tibble returned by
 \code{gfwr::gfw_ais_fishing_hours()} (formerly \code{gfwr::get_raster()}) into a
-multi-layer SpatRaster on the package's canonical study grid. Each
+multi-layer SpatRaster on \code{grid}, or on a grid taken from the effort
+data when \code{grid = NULL}. Each
 level of \code{layer_by} becomes its own layer, named
 \verb{effort_<level>} (e.g. \code{effort_drifting_longlines}).
 }
