@@ -1607,3 +1607,32 @@ test_that("occupied() keeps a voxel's depth edges", {
   expect_equal(edges_of(kept), edge_bounds)
   expect_equal(volume(kept), volume(v))
 })
+
+test_that("create_study_raster() projects a proxy and a SpatVector3D", {
+  f <- make_grid_file(lon = seq(0.5, 9.5, by = 1), lat = seq(10.5, 14.5, 1))
+  on.exit(unlink(f), add = TRUE)
+  p <- as_proxy(f, var = "temp")
+  pts <- as_vector3d(data.frame(lon = c(0, 10), lat = c(10, 15),
+                                depth = c(0, 10)))
+  # Both cover lon 0 to 10, lat 10 to 15. Projected to Web Mercator, that
+  # box is in metres.
+  box <- terra::ext(terra::project(
+    terra::as.polygons(terra::ext(0, 10, 10, 15), crs = "EPSG:4326"),
+    "EPSG:3857"
+  ))
+  for (x in list(proxy = p, vector3d = pts)) {
+    grid <- create_study_raster(list(x), res = 10000, crs = "EPSG:3857")
+    expect_true(terra::same.crs(grid, "EPSG:3857"))
+    e <- as.vector(terra::ext(grid))
+    expect_equal(e[c("xmin", "ymin")], as.vector(box)[c("xmin", "ymin")])
+    expect_gte(e[["xmax"]], terra::xmax(box))
+    expect_gte(e[["ymax"]], terra::ymax(box))
+  }
+  # In the proxy's own CRS, its extent is kept as it is.
+  expect_equal(as.vector(terra::ext(create_study_raster(list(p), res = 1))),
+               as.vector(terra::ext(p)))
+
+  expect_error(create_study_raster(list(terra::ext(0, 1, 0, 1))),
+               "can't hold a SpatExtent",
+               class = "ocean3d_error_study_raster_layer")
+})

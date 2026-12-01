@@ -1227,8 +1227,11 @@ vect_to_envelope <- function(polygon, template, depth_min, depth_max) {
 #' objects. Useful for defining the common grid before rasterizing species
 #' ranges and fishery footprints.
 #'
-#' @param layers List of sf, sfc, SpatVector, or SpatRaster objects. The output
-#'   extent will cover all objects.
+#' @param layers List of sf, sfc, SpatVector, SpatRaster (including
+#'   [SpatVoxel-class] and [SpatEnvelope-class]), [SpatProxy-class] or
+#'   [SpatVector3D-class] objects. The output extent will cover all objects.
+#'   Each is projected to `crs` first; for a `SpatProxy` or a `SpatVector3D`,
+#'   the outline of its extent is projected, so no values are read.
 #' @param res Numeric vector of length 1 or 2. Cell resolution in units of
 #'   `crs` (degrees for lon/lat). Default `0.01` (~1 km at equator).
 #' @param crs Character. Coordinate reference system. Default `"EPSG:4326"`.
@@ -1251,15 +1254,21 @@ vect_to_envelope <- function(polygon, template, depth_min, depth_max) {
 #' @export
 create_study_raster <- function(layers, res = 0.01, crs = "EPSG:4326") {
   extents <- lapply(layers, function(x) {
-    if (inherits(x, "sf") || inherits(x, "sfc")) {
-      x <- terra::vect(x)
+    if (inherits(x, c("sf", "sfc"))) x <- terra::vect(x)
+    if (inherits(x, c("SpatVector", "SpatRaster"))) {
+      return(terra::ext(terra::project(x, crs)))
     }
-    if (inherits(x, "SpatVector")) {
-      x <- terra::project(x, crs)
-    } else if (inherits(x, "SpatRaster")) {
-      x <- terra::project(x, crs)
+    if (!inherits(x, c("SpatProxy", "SpatVector3D"))) {
+      rlang::abort(glue::glue(
+        "`layers` can't hold a {class(x)[1L]}: use sf, sfc, SpatVector, ",
+        "SpatRaster, SpatProxy or SpatVector3D objects."
+      ), class = "ocean3d_error_study_raster_layer")
     }
-    terra::ext(x)
+    # The extent's outline, projected without reading any values.
+    e <- terra::ext(x)
+    from <- terra::crs(x)
+    if (terra::same.crs(from, crs)) return(e)
+    terra::ext(terra::project(.extent_outline(e, from), crs))
   })
 
   combined <- extents[[1]]

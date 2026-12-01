@@ -26,6 +26,16 @@ absolute paths such as `bounds = "/lon_bnds"` are read. A bounds variable in
 the coordinate's own group is now used before a root variable of the same
 name; before, the root one was.
 
+`create_study_raster()` now stops with an error for a layer that isn't an
+sf, sfc, `SpatVector`, `SpatRaster`, `SpatProxy` or `SpatVector3D` object
+(#193). Before, any object that `terra::ext()` works on, such as a
+`SpatExtent`, was used without being projected to `crs`. A `SpatProxy` and a
+`SpatVector3D` are now projected to `crs` like the other layers, from the
+outline of their extent, so no values are read; before, a `SpatVector3D`'s
+longitudes and latitudes were used as if they were in `crs`. To pass an
+extent, make it a polygon in its CRS first, for example
+`terra::as.polygons(e, crs = "EPSG:4326")`.
+
 `extract_to_track()` is now a shortcut for `as_vector3d()`, `sample_3d()`
 and `terra::extract()` (#116). With the new `horizontal_radius_km` and
 `depth_radius_m`, it gives the mean in a buffer around each sample, with
