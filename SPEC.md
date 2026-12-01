@@ -37,7 +37,7 @@ An analysis in `ocean3d` has three steps, and each analysis function belongs to 
 | Intersect | Where do they meet? | `intersect_3d()`, `intersects_3d()`, `mask()`, each also for `SpatVector3D` polygons and points (lines go through `buffer_3d()` or `sample_3d()`), and `terra::extract()` on a `SpatProxy` at `SpatVector3D` points | |
 | Summarise | How much, and what values? | `volume()` (total, per cell, or per cell and depth level with `volume(x, per_cell = TRUE, per_level = TRUE)`; total only for `SpatVector3D` polygons), `summarise_3d()` for statistics on the values in a voxel, such as one masked to a shape | |
 
-New functions were added alongside the existing ones: every function that existed before the core object stays, and the intersect functions gained methods for `SpatVector3D`. One existing function is removed: `woa_load_nc()`, whose job `as_proxy()` and `as_voxel()` now do for any netCDF file (#157). Voxels store depth in `terra::depth()` rather than in layer names (see [Direction](#direction-a-hybrid)).
+New functions were added alongside the existing ones, and the intersect functions gained methods for `SpatVector3D`. Some functions from before the core object were removed, such as `woa_load_nc()`, whose job `as_proxy()` and `as_voxel()` now do for any netCDF file (#157); NEWS.md lists each removal under "Breaking changes". Voxels store depth in `terra::depth()` rather than in layer names (see [Direction](#direction-a-hybrid)).
 
 The Getting Started vignette follows the three steps: it builds a species' 3D range with `vect_to_envelope()`, keeps the temperatures inside it with `mask()`, and summarises them per depth with `terra::global()`.
 
