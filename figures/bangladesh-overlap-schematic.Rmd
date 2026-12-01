@@ -102,11 +102,9 @@ bangladesh_crs <- "+proj=laea +lat_0=22 +lon_0=90 +datum=WGS84 +units=m"
 # figure self-consistent.
 grid_res <- 10000
 
-study_grid <- create_study_raster(
-  layers = list(bangladesh_eez),
-  res = grid_res,
-  crs = bangladesh_crs
-)
+eez_extent <- terra::ext(terra::project(terra::vect(bangladesh_eez),
+                                         bangladesh_crs))
+study_grid <- terra::rast(eez_extent, res = grid_res, crs = bangladesh_crs)
 
 # Crop before projecting so we never reproject the full global GEBCO grid.
 # terra::project() resamples bilinearly by default, so each cell takes an
@@ -123,7 +121,7 @@ seafloor_eez <- terra::mask(seafloor, terra::vect(eez_proj))
 names(seafloor_eez) <- "depth"
 
 # Read the realised cell size back off the raster rather than trusting
-# `grid_res`: create_study_raster() fits whole cells to the layer extent, so the
+# `grid_res`: terra::rast() fits whole cells to the EEZ's extent, so the
 # result can differ slightly from the requested resolution. These drive the
 # highlighted cell, the inset window, and every "N km" label in the figure.
 cell_dx <- terra::res(seafloor_eez)[1]

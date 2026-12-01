@@ -228,18 +228,18 @@ fisheries <- lapply(names(fishery_footprints), function(ft) {
 
 ### 2a: Create study area raster
 
-`create_study_raster()` computes a combined extent from a list of spatial
-objects and returns an empty raster grid at the desired resolution and CRS.
+The study grid is an empty raster that covers the EEZ at 1 km resolution in
+an equal-area projection. `terra::rast()` builds it from the EEZ's extent once
+the EEZ is projected. terra adjusts the cell size slightly so whole cells
+cover the extent exactly.
 
 ```{r study-raster}
 # Lambert Azimuthal Equal Area centered on Bangladesh waters
 bangladesh_crs <- "+proj=laea +lat_0=22 +lon_0=90 +datum=WGS84 +units=m"
 
-study_grid <- create_study_raster(
-  layers = list(bangladesh_eez),
-  res = 1000,
-  crs = bangladesh_crs
-)
+eez_extent <- terra::ext(terra::project(terra::vect(bangladesh_eez),
+                                         bangladesh_crs))
+study_grid <- terra::rast(eez_extent, res = 1000, crs = bangladesh_crs)
 
 # Crop bathymetry to study area before projecting (avoids re-projecting
 # the full GEBCO raster). Use the WGS84 EEZ polygon directly for cropping

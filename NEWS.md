@@ -2,6 +2,25 @@
 
 ## Breaking changes
 
+`create_study_raster()` is removed. It built an empty grid from the combined
+extent of its layers with `terra::rast()`, which does the same job directly.
+To get the same grid, project the layer to the grid's CRS and pass its
+extent to `terra::rast()`:
+
+```r
+# Before
+grid <- create_study_raster(list(area), res = 1000, crs = laea)
+# Now
+grid <- terra::rast(terra::ext(terra::project(terra::vect(area), laea)),
+                    res = 1000, crs = laea)
+```
+
+For several layers, combine their projected extents with `terra::union()`
+first. Pass the extent, not the vector: `terra::rast()` of a vector keeps
+the cell size exactly and can leave the edge of the area uncovered, while
+`terra::rast()` of an extent adjusts the cell size slightly so whole cells
+cover it, as `create_study_raster()` did.
+
 `as_proxy()` now stops with an error when a variable's `grid_mapping`
 attribute can't be read (#137). Before, it recorded EPSG:4326 without a
 warning. It stops when:

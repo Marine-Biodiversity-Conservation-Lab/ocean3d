@@ -33,7 +33,7 @@ An analysis in `ocean3d` has three steps, and each analysis function belongs to 
 
 | Step | Question | Exists now | Planned additions |
 |---|---|---|---|
-| Build | What is the 3D shape or grid? | `as_voxel()`, `as_envelope()`, `vect_to_envelope()`, `envelope_to_voxel()`, `voxel_to_envelope()`, `occupied()`, `create_study_raster()`, `as_vector3d()`, `buffer_3d()`, `sample_3d()`, `vector3d_to_envelope()`, `vector3d_to_voxel()`, picking out features of a `SpatVector3D` (`x[i]`), `crop()` of a `SpatProxy` by a `SpatVector3D`, time matching in `as_voxel()` for a `SpatProxy`, data loaders (`woa_download()`, `load_gebco_bathymetry()`, `gfw_effort_to_raster()`) | for tracks: checking whether segments cross land and one sample per grid cell (#189); named shapes and function surfaces for polygons (#117, low priority) |
+| Build | What is the 3D shape or grid? | `as_voxel()`, `as_envelope()`, `vect_to_envelope()`, `envelope_to_voxel()`, `voxel_to_envelope()`, `occupied()`, `as_vector3d()`, `buffer_3d()`, `sample_3d()`, `vector3d_to_envelope()`, `vector3d_to_voxel()`, picking out features of a `SpatVector3D` (`x[i]`), `crop()` of a `SpatProxy` by a `SpatVector3D`, time matching in `as_voxel()` for a `SpatProxy`, data loaders (`woa_download()`, `load_gebco_bathymetry()`, `gfw_effort_to_raster()`) | for tracks: checking whether segments cross land and one sample per grid cell (#189); named shapes and function surfaces for polygons (#117, low priority) |
 | Intersect | Where do they meet? | `intersect_3d()`, `intersects_3d()`, `mask()`, each also for `SpatVector3D` polygons and points (lines go through `buffer_3d()` or `sample_3d()`), and `terra::extract()` on a `SpatProxy` at `SpatVector3D` points | |
 | Summarise | How much, and what values? | `volume()` (total, per cell, or per cell and depth level with `volume(x, per_cell = TRUE, per_level = TRUE)`; total only for `SpatVector3D` polygons), `summarise_3d()` for statistics on the values in a voxel, such as one masked to a shape | |
 
@@ -366,7 +366,7 @@ The tests from before the core object, including the buffer and track tests, def
 Grouped by the step each function belongs to ([Package design](#package-design-build-intersect-summarise)).
 
 ### Build: conversions between spatial representations
-- **Create a study grid**. A grid for the study area that other data are converted onto (`create_study_raster()`). 
+- **Create a study grid**. A grid for the study area that other data are converted onto, built with `terra::rast()` from the study area's extent, a resolution and a CRS. ocean3d has no function for this: `create_study_raster()` was removed on 1 December 2026, since it only wrapped `terra::rast()`. 
 - **Convert 2D polygons with depth data to 2.5D.** Combine a 2D polygon with a depth range, bounded by the seafloor (`vect_to_envelope()`), e.g. IUCN Red List species ranges. 
 - **Convert 2D rasters to 2.5D**. Combine a 2D raster with a depth range (`as_envelope()`), e.g. Global Fishing Watch fishing effort by gear type.
 - **Convert between 2.5D and 3D rasters**. `envelope_to_voxel()` places an envelope on a set of standard depths; `voxel_to_envelope()` keeps the shallowest and deepest level per cell where a test on the values holds (by default, not `NA`), filling any gaps in between.

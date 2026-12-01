@@ -21,7 +21,7 @@
 #'   [buffer_3d()].
 #' @param template A `SpatRaster` whose grid (extent, resolution and CRS) the
 #'   envelope uses; its values are ignored. For example, a [SpatVoxel-class]
-#'   or a raster from [create_study_raster()]. Polygons are projected to its
+#'   or an empty grid from [terra::rast()]. Polygons are projected to its
 #'   CRS if it isn't WGS84. Longitudes from 0 to 360 work too.
 #'
 #' @return A [SpatEnvelope-class] on the grid of `template`. Stops with an

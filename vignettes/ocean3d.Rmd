@@ -1154,9 +1154,10 @@ several of these functions earlier in the
 
 **Preparing spatial data for analysis**
 
-- `create_study_raster()` creates a common
-  geographical grid covering the extent
-  of one or more spatial datasets.
+- `terra::rast()` creates a common
+  geographical grid from the extent of
+  your spatial data, for example
+  `terra::rast(terra::ext(area), res = 0.01, crs = "EPSG:4326")`.
   This helps ensure that subsequent
   analyses use a consistent spatial
   framework.
