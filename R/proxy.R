@@ -1361,7 +1361,9 @@ setMethod("ext", "SpatProxy", function(x, ...) {
 #'   second: terra drops fractions of a second, which `time()` keeps. For a
 #'   voxel wrapped with [as_proxy()], they are the voxel's own times in UTC,
 #'   with a date as midnight. A one-step climatology, such as a World Ocean
-#'   Atlas period, and a proxy without a time axis give `NULL`. `time()`
+#'   Atlas period, and a proxy without a time axis give one `NA`, as
+#'   `terra::time()` gives `NA` for a `SpatRaster` without dates. It is a
+#'   `POSIXct` in UTC, so it combines with other proxies' dates. `time()`
 #'   also works as `stats::time()`, so it gives these dates when terra isn't
 #'   attached.
 #' @exportS3Method stats::time
@@ -1375,7 +1377,9 @@ time.SpatProxy <- function(x, format = "", ...) { # nolint
     ), class = "ocean3d_warning_proxy_time_format")
   }
   axis <- x@axes$time
-  if (is.null(axis) || isTRUE(axis$climatology)) return(NULL)
+  if (is.null(axis) || isTRUE(axis$climatology)) {
+    return(as.POSIXct(NA, tz = "UTC"))
+  }
   axis$cftime$as_timestamp(asPOSIX = TRUE)
 }
 

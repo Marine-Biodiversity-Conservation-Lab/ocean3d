@@ -741,7 +741,7 @@ test_that("ext() is the extent of the voxels a proxy reads", {
                class = "ocean3d_error_unused_argument")
 })
 
-test_that("time() gives the date-times of the steps, or NULL without any", {
+test_that("time() gives the date-times of the steps, or NA without any", {
   f <- make_grid_file(time = c(0, 2.25))
   later <- make_grid_file(time = c(5, 6))
   on.exit(unlink(c(f, later)), add = TRUE)
@@ -767,13 +767,14 @@ test_that("time() gives the date-times of the steps, or NULL without any", {
   v <- as_voxel(p, time = 2)
   expect_identical(terra::time(as_proxy(v)), expected[2])
   terra::time(v) <- NULL
-  expect_null(terra::time(as_proxy(v)))
+  no_dates <- as.POSIXct(NA, tz = "UTC")
+  expect_identical(terra::time(as_proxy(v)), no_dates)
 
   # A one-step climatology and a variable without time have no dates.
-  expect_null(terra::time(proxy_of(
+  expect_identical(terra::time(proxy_of(
     time = 6, time_units = "months since 0000-01-01 00:00:00"
-  )))
-  expect_null(terra::time(proxy_of(time = NULL)))
+  )), no_dates)
+  expect_identical(terra::time(proxy_of(time = NULL)), no_dates)
   # terra's `format` warns and still gives full date-times.
   expect_warning(days <- terra::time(p, format = "days"), "POSIXct",
                  class = "ocean3d_warning_proxy_time_format")

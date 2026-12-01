@@ -74,7 +74,9 @@ in time order, without reading values. They match the times
 second: terra drops fractions of a second, which \code{time()} keeps. For a
 voxel wrapped with \code{\link[=as_proxy]{as_proxy()}}, they are the voxel's own times in UTC,
 with a date as midnight. A one-step climatology, such as a World Ocean
-Atlas period, and a proxy without a time axis give \code{NULL}. \code{time()}
+Atlas period, and a proxy without a time axis give one \code{NA}, as
+\code{terra::time()} gives \code{NA} for a \code{SpatRaster} without dates. It is a
+\code{POSIXct} in UTC, so it combines with other proxies' dates. \code{time()}
 also works as \code{stats::time()}, so it gives these dates when terra isn't
 attached.
 }
