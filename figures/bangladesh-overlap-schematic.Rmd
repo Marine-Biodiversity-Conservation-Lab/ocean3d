@@ -103,7 +103,7 @@ bangladesh_crs <- "+proj=laea +lat_0=22 +lon_0=90 +datum=WGS84 +units=m"
 grid_res <- 10000
 
 eez_extent <- terra::ext(terra::project(terra::vect(bangladesh_eez),
-                                         bangladesh_crs))
+                                        bangladesh_crs))
 study_grid <- terra::rast(eez_extent, res = grid_res, crs = bangladesh_crs)
 
 # Crop before projecting so we never reproject the full global GEBCO grid.
@@ -127,9 +127,9 @@ names(seafloor_eez) <- "depth"
 cell_dx <- terra::res(seafloor_eez)[1]
 cell_dy <- terra::res(seafloor_eez)[2]
 
-# Label for the cell size. Written as km when the cells are at least 1 km, and
-# dropped to a whole number when it is one (so "10 km", not "10.0 km").
-cell_label <- paste0(round(cell_dx / 1000, digits = 0), " km")
+# Label for the cell size in km, to two significant figures and without
+# trailing zeros (so "10 km", not "10.0 km", and "1.5 km" for 1500 m cells).
+cell_label <- paste0(format(signif(cell_dx / 1000, 2)), " km")
 cell_area_km2 <- (cell_dx / 1000) * (cell_dy / 1000)
 
 c(cell_dx = cell_dx, cell_dy = cell_dy, cell_area_km2 = cell_area_km2)
