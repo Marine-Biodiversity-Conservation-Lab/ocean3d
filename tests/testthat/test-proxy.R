@@ -737,6 +737,9 @@ test_that("time() gives the date-times of the steps, or NULL without any", {
   expected <- as.POSIXct(c("2020-01-01 00:00:00", "2020-01-03 06:00:00"),
                          tz = "UTC")
   expect_identical(terra::time(p), expected)
+  # stats::time(), which a script without terra attached calls, gives the
+  # same dates.
+  expect_identical(stats::time(p), expected)
   # The same times as_voxel() sets on each step it reads.
   for (i in 1:2) {
     expect_identical(terra::time(p)[i], terra::time(as_voxel(p, time = i))[1])

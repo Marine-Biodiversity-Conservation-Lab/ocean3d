@@ -1361,9 +1361,11 @@ setMethod("ext", "SpatProxy", function(x, ...) {
 #'   second: terra drops fractions of a second, which `time()` keeps. For a
 #'   voxel wrapped with [as_proxy()], they are the voxel's own times in UTC,
 #'   with a date as midnight. A one-step climatology, such as a World Ocean
-#'   Atlas period, and a proxy without a time axis give `NULL`.
-#' @export
-setMethod("time", "SpatProxy", function(x, format = "", ...) {
+#'   Atlas period, and a proxy without a time axis give `NULL`. `time()`
+#'   also works as `stats::time()`, so it gives these dates when terra isn't
+#'   attached.
+#' @exportS3Method stats::time
+time.SpatProxy <- function(x, format = "", ...) { # nolint
   .no_extra_args(...)
   if (!identical(format, "")) {
     rlang::warn(glue::glue(
@@ -1375,7 +1377,11 @@ setMethod("time", "SpatProxy", function(x, format = "", ...) {
   axis <- x@axes$time
   if (is.null(axis) || isTRUE(axis$climatology)) return(NULL)
   axis$cftime$as_timestamp(asPOSIX = TRUE)
-})
+}
+
+#' @rdname SpatProxy-class
+#' @export
+setMethod("time", "SpatProxy", time.SpatProxy)
 
 #' @rdname SpatProxy-class
 #' @param object A `SpatProxy`.

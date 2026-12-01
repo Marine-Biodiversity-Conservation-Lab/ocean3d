@@ -6,6 +6,7 @@
 \alias{crop,SpatProxy-method}
 \alias{crs,SpatProxy-method}
 \alias{ext,SpatProxy-method}
+\alias{time.SpatProxy}
 \alias{time,SpatProxy-method}
 \alias{show,SpatProxy-method}
 \title{A gridded dataset described but not loaded (experimental)}
@@ -15,6 +16,8 @@
 \S4method{crs}{SpatProxy}(x, proj = FALSE, describe = FALSE, parse = FALSE)
 
 \S4method{ext}{SpatProxy}(x, ...)
+
+\method{time}{SpatProxy}(x, format = "", ...)
 
 \S4method{time}{SpatProxy}(x, format = "", ...)
 
@@ -71,7 +74,9 @@ in time order, without reading values. They match the times
 second: terra drops fractions of a second, which \code{time()} keeps. For a
 voxel wrapped with \code{\link[=as_proxy]{as_proxy()}}, they are the voxel's own times in UTC,
 with a date as midnight. A one-step climatology, such as a World Ocean
-Atlas period, and a proxy without a time axis give \code{NULL}.
+Atlas period, and a proxy without a time axis give \code{NULL}. \code{time()}
+also works as \code{stats::time()}, so it gives these dates when terra isn't
+attached.
 }
 \description{
 A \code{SpatProxy} describes one variable of a netCDF file without reading its
