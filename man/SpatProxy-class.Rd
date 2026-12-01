@@ -4,10 +4,19 @@
 \name{SpatProxy-class}
 \alias{SpatProxy-class}
 \alias{crop,SpatProxy-method}
+\alias{crs,SpatProxy-method}
+\alias{ext,SpatProxy-method}
+\alias{time,SpatProxy-method}
 \alias{show,SpatProxy-method}
 \title{A gridded dataset described but not loaded (experimental)}
 \usage{
 \S4method{crop}{SpatProxy}(x, y, ...)
+
+\S4method{crs}{SpatProxy}(x, proj = FALSE, describe = FALSE, parse = FALSE)
+
+\S4method{ext}{SpatProxy}(x, ...)
+
+\S4method{time}{SpatProxy}(x, format = "", ...)
 
 \S4method{show}{SpatProxy}(object)
 }
@@ -34,7 +43,31 @@ no features has no extent, so \code{crop()} stops.}
 
 \item{...}{Not used.}
 
+\item{proj, describe, parse}{For \code{crs()}: as in \code{\link[terra:crs]{terra::crs()}}.}
+
+\item{format}{For \code{time()}: not used. A \code{SpatProxy} always gives full
+date-times; any other \code{format} warns and is ignored.}
+
 \item{object}{A \code{SpatProxy}.}
+}
+\value{
+\code{crs()}: the proxy's coordinate reference system, in the form
+chosen with \code{proj}, \code{describe} or \code{parse}: by default as WKT, like
+\code{\link[terra:crs]{terra::crs()}} of a \link[terra:SpatRaster]{terra::SpatRaster}. A proxy without a CRS gives
+\code{""}.
+
+\code{ext()}: the grid's horizontal extent as a \link[terra:SpatExtent]{terra::SpatExtent},
+from the outer cell edges, without reading values. It is the extent
+\code{\link[=as_voxel]{as_voxel()}} and \code{\link[terra:rast]{terra::rast()}} give the data they read. A proxy
+cropped across the edge of the grid's longitudes keeps its cropped grid
+continuous, so its extent can run past 180 degrees (for example 179 to
+181).
+
+\code{time()}: the date-time of each time step, as a \code{POSIXct} in UTC,
+in time order, without reading values. These are the times
+\code{\link[=as_voxel]{as_voxel()}} and \code{\link[terra:rast]{terra::rast()}} set on the steps they read. A
+one-step climatology, such as a World Ocean Atlas period, and a proxy
+without a time axis have no dates, and give \code{NULL}.
 }
 \description{
 A \code{SpatProxy} describes one variable of a netCDF file without reading its
@@ -72,7 +105,12 @@ them) and \code{edges} (\code{"bounds"} or \code{"none"}). A one-step climatolog
 as a World Ocean Atlas period, has \code{climatology = TRUE}, its \code{units} and
 no \code{cftime}.}
 
-\item{\code{crs}}{The coordinate reference system, as text.}
+\item{\code{crs}}{The coordinate reference system, as text. Read it with
+\code{crs()}.
+
+\code{crs()}, \code{ext()} and \code{time()} describe a proxy the way \code{\link[terra:crs]{terra::crs()}},
+\code{\link[terra:ext]{terra::ext()}} and \code{\link[terra:time]{terra::time()}} describe a \link[terra:SpatRaster]{terra::SpatRaster},
+without reading its values.}
 }}
 
 \section{Experimental}{
@@ -81,6 +119,18 @@ no \code{cftime}.}
 may change without notice while the core object is built.
 }
 
+\examples{
+p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
+p
+
+# The CRS, area and time steps, without reading any values.
+terra::crs(p, describe = TRUE)
+terra::ext(p)
+terra::time(p)
+
+# crop() keeps an area, here one cell, still without reading values.
+terra::ext(terra::crop(p, terra::ext(-0.5, 0.5, 39.5, 40.5)))
+}
 \seealso{
 \code{\link[=as_proxy]{as_proxy()}}
 }
