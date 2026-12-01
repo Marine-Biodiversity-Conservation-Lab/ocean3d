@@ -366,7 +366,7 @@ The tests from before the core object, including the buffer and track tests, def
 Grouped by the step each function belongs to ([Package design](#package-design-build-intersect-summarise)).
 
 ### Build: conversions between spatial representations
-- **Create a study grid**. A grid for the study area that other data are converted onto, built with `terra::rast()` from the study area's extent, a resolution and a CRS. ocean3d has no function for this: `create_study_raster()` was removed on 1 December 2026, since it only wrapped `terra::rast()`. 
+- **Create a study grid**. A grid for the study area that other data are converted onto, built with `terra::rast()` from the study area's extent (projected to the grid's CRS first), a resolution and a CRS. `create_study_raster()`, which only projected the layers and wrapped `terra::rast()`, was removed (decided by Jay Matsushiba, 1 December 2026, #196). 
 - **Convert 2D polygons with depth data to 2.5D.** Combine a 2D polygon with a depth range, bounded by the seafloor (`vect_to_envelope()`), e.g. IUCN Red List species ranges. 
 - **Convert 2D rasters to 2.5D**. Combine a 2D raster with a depth range (`as_envelope()`), e.g. Global Fishing Watch fishing effort by gear type.
 - **Convert between 2.5D and 3D rasters**. `envelope_to_voxel()` places an envelope on a set of standard depths; `voxel_to_envelope()` keeps the shallowest and deepest level per cell where a test on the values holds (by default, not `NA`), filling any gaps in between.

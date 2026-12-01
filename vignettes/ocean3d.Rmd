@@ -1154,13 +1154,14 @@ several of these functions earlier in the
 
 **Preparing spatial data for analysis**
 
-- `terra::rast()` creates a common
-  geographical grid from the extent of
-  your spatial data, for example
-  `terra::rast(terra::ext(area), res = 0.01, crs = "EPSG:4326")`.
-  This helps ensure that subsequent
-  analyses use a consistent spatial
-  framework.
+- terra's `terra::rast()` (ocean3d has no
+  function of its own for this) builds a
+  common grid from the extent of your
+  spatial data, so later steps all use the
+  same cells. Project the data to the
+  grid's CRS first, for example, for a
+  `SpatVector` `area`,
+  `terra::rast(terra::ext(terra::project(area, "EPSG:4326")), res = 0.01, crs = "EPSG:4326")`.
 
 - `as_envelope()` and `as_voxel()` allow
   you to construct the two principal
