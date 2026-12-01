@@ -42,7 +42,7 @@ arithmetic, not a count of occupied depth bins.
   dissects.
 - **Panel B** — that single cell's water column, drawn in isometric projection:
   the species depth interval, the fishery depth interval, and the intersection
-  that `calc_volume_overlap()` returns.
+  that `intersect_3d()` returns.
 
 The three quantities Panel B shows are exactly the ones the analysis computes:
 
@@ -50,7 +50,7 @@ The three quantities Panel B shows are exactly the ones the analysis computes:
 |---|---|
 | Purple slab | `depth_min` / `depth_max` from `vect_to_envelope()` for the species |
 | Yellow slab | Same, for the fishery (after the 3 m tidal correction) |
-| Teal slab | `depth_min_overlap` / `depth_max_overlap` from `calc_volume_overlap()` |
+| Teal slab | `depth_min` / `depth_max` of `intersect_3d(species, fishery)` |
 | Slab footprint | Cell area from `terra::cellSize()` |
 | Blue floor | Seafloor depth, which truncates every slab from below |
 
@@ -380,8 +380,8 @@ species_bot <- min(species_bot_nominal, seafloor_m)   # clamped by vect_to_envel
 fishery_top <- 0
 fishery_bot <- 120
 
-# The intersection calc_volume_overlap() computes: interval arithmetic on the
-# two already-clamped intervals.
+# The intersection intersect_3d() computes: interval arithmetic on the two
+# already-clamped intervals.
 overlap_top <- max(species_top, fishery_top)
 overlap_bot <- min(species_bot, fishery_bot)
 overlap_thickness <- max(0, overlap_bot - overlap_top)
@@ -484,7 +484,7 @@ column_panel <- function(seafloor_m, species_top, species_bot_nominal,
                          fishery_top, fishery_bot, title, cell_label) {
 
   # Clamp exactly as vect_to_envelope() does, then intersect the two clamped
-  # intervals exactly as calc_volume_overlap() does.
+  # intervals exactly as intersect_3d() does.
   species_bot <- min(species_bot_nominal, seafloor_m)
   fishery_bot <- min(fishery_bot, seafloor_m)
   was_clamped <- species_bot_nominal > seafloor_m
@@ -718,8 +718,8 @@ in Inkscape are `label_x` (how far the stack sits from the drawing),
   every interval is truncated at the cell's bed before any overlap is computed.
   Whether that truncation is visible in Panel B depends on the focus cell: it
   bites only when the nominal limit is deeper than that cell's bed.
-- `calc_volume_overlap()` intersects the two clamped intervals and multiplies
-  the resulting thickness by the cell area. Summed over cells, that is the
-  overlap volume the analysis reports.
+- `intersect_3d()` intersects the two clamped intervals, and `volume()`
+  multiplies the resulting thickness by the cell area. Summed over cells, that
+  is the overlap volume the analysis reports.
 - The gap between the teal slab and the seafloor is the **depth refuge**: water
   the species occupies that the fishery does not reach.
