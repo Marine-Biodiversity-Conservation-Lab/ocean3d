@@ -18,6 +18,9 @@ setOldClass(c("CFTime", "R6"))
 #' model"). [as_voxel()] reads one time step of it into memory as a
 #' [SpatVoxel-class], with the proxy's depths, depth edges, CRS and date.
 #'
+#' Like a [terra::SpatRaster], a proxy has `crs()`, `ext()` and `time()`
+#' methods, which describe it without reading its values.
+#'
 #' @section Experimental:
 #' `SpatProxy` and [as_proxy()] are experimental. Their slots and behaviour
 #' may change without notice while the core object is built.
@@ -41,12 +44,9 @@ setOldClass(c("CFTime", "R6"))
 #'   them) and `edges` (`"bounds"` or `"none"`). A one-step climatology, such
 #'   as a World Ocean Atlas period, has `climatology = TRUE`, its `units` and
 #'   no `cftime`.
-#' @slot crs The coordinate reference system, as text. Read it with
-#'   `crs()`.
-#'
-#' `crs()`, `ext()` and `time()` describe a proxy the way [terra::crs()],
-#' [terra::ext()] and [terra::time()] describe a [terra::SpatRaster],
-#' without reading its values.
+#' @slot crs The coordinate reference system, as text: an `EPSG:` code for
+#'   a file without a grid mapping, or WKT (Well-Known Text) from the file's
+#'   grid mapping or from a voxel. Read it with `crs()`.
 #'
 #' @seealso [as_proxy()]
 #' @examples
@@ -1324,10 +1324,10 @@ setMethod("crop", "SpatProxy", function(x, y, ...) {
 
 #' @rdname SpatProxy-class
 #' @param proj,describe,parse For `crs()`: as in [terra::crs()].
-#' @return `crs()`: the proxy's coordinate reference system, in the form
-#'   chosen with `proj`, `describe` or `parse`: by default as WKT, like
-#'   [terra::crs()] of a [terra::SpatRaster]. A proxy without a CRS gives
-#'   `""`.
+#' @return `crs()`: the proxy's coordinate reference system, as WKT
+#'   (Well-Known Text) by default, or in the form chosen with `proj`,
+#'   `describe` or `parse`, as [terra::crs()] gives for a
+#'   [terra::SpatRaster]. A proxy without a CRS gives `""`.
 #' @export
 setMethod("crs", "SpatProxy",
           function(x, proj = FALSE, describe = FALSE, parse = FALSE) {
@@ -1337,11 +1337,13 @@ setMethod("crs", "SpatProxy",
 
 #' @rdname SpatProxy-class
 #' @return `ext()`: the grid's horizontal extent as a [terra::SpatExtent],
-#'   from the outer cell edges, without reading values. It is the extent
-#'   [as_voxel()] and [terra::rast()] give the data they read. A proxy
-#'   cropped across the edge of the grid's longitudes keeps its cropped grid
-#'   continuous, so its extent can run past 180 degrees (for example 179 to
-#'   181).
+#'   from the outer cell edges, without reading values. When [as_voxel()]
+#'   and [terra::rast()] can read the grid, it matches the extent of the
+#'   data they read. An axis with one cell and no bounds has no known width,
+#'   so the extent has none along it, as for a point or a line. After
+#'   `crop()` across the end of the grid's longitude range, the longitudes
+#'   continue past it, so the extent can run past 180 degrees (for example
+#'   179 to 181).
 #' @export
 setMethod("ext", "SpatProxy", function(x, ...) {
   .no_extra_args(...)
@@ -1351,13 +1353,15 @@ setMethod("ext", "SpatProxy", function(x, ...) {
 })
 
 #' @rdname SpatProxy-class
-#' @param format For `time()`: not used. A `SpatProxy` always gives full
-#'   date-times; any other `format` warns and is ignored.
+#' @param format For `time()`: ignored, with a warning if set. `time()`
+#'   gives full date-times; convert them with `as.Date()` or `format()`.
 #' @return `time()`: the date-time of each time step, as a `POSIXct` in UTC,
-#'   in time order, without reading values. These are the times
-#'   [as_voxel()] and [terra::rast()] set on the steps they read. A
-#'   one-step climatology, such as a World Ocean Atlas period, and a proxy
-#'   without a time axis have no dates, and give `NULL`.
+#'   in time order, without reading values. They match the times
+#'   [as_voxel()] and [terra::rast()] set on the steps they read, to the
+#'   second: terra drops fractions of a second, which `time()` keeps. For a
+#'   voxel wrapped with [as_proxy()], they are the voxel's own times in UTC,
+#'   with a date as midnight. A one-step climatology, such as a World Ocean
+#'   Atlas period, and a proxy without a time axis give `NULL`.
 #' @export
 setMethod("time", "SpatProxy", function(x, format = "", ...) {
   .no_extra_args(...)

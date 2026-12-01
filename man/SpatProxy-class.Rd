@@ -45,29 +45,33 @@ no features has no extent, so \code{crop()} stops.}
 
 \item{proj, describe, parse}{For \code{crs()}: as in \code{\link[terra:crs]{terra::crs()}}.}
 
-\item{format}{For \code{time()}: not used. A \code{SpatProxy} always gives full
-date-times; any other \code{format} warns and is ignored.}
+\item{format}{For \code{time()}: ignored, with a warning if set. \code{time()}
+gives full date-times; convert them with \code{as.Date()} or \code{format()}.}
 
 \item{object}{A \code{SpatProxy}.}
 }
 \value{
-\code{crs()}: the proxy's coordinate reference system, in the form
-chosen with \code{proj}, \code{describe} or \code{parse}: by default as WKT, like
-\code{\link[terra:crs]{terra::crs()}} of a \link[terra:SpatRaster]{terra::SpatRaster}. A proxy without a CRS gives
-\code{""}.
+\code{crs()}: the proxy's coordinate reference system, as WKT
+(Well-Known Text) by default, or in the form chosen with \code{proj},
+\code{describe} or \code{parse}, as \code{\link[terra:crs]{terra::crs()}} gives for a
+\link[terra:SpatRaster]{terra::SpatRaster}. A proxy without a CRS gives \code{""}.
 
 \code{ext()}: the grid's horizontal extent as a \link[terra:SpatExtent]{terra::SpatExtent},
-from the outer cell edges, without reading values. It is the extent
-\code{\link[=as_voxel]{as_voxel()}} and \code{\link[terra:rast]{terra::rast()}} give the data they read. A proxy
-cropped across the edge of the grid's longitudes keeps its cropped grid
-continuous, so its extent can run past 180 degrees (for example 179 to
-181).
+from the outer cell edges, without reading values. When \code{\link[=as_voxel]{as_voxel()}}
+and \code{\link[terra:rast]{terra::rast()}} can read the grid, it matches the extent of the
+data they read. An axis with one cell and no bounds has no known width,
+so the extent has none along it, as for a point or a line. After
+\code{crop()} across the end of the grid's longitude range, the longitudes
+continue past it, so the extent can run past 180 degrees (for example
+179 to 181).
 
 \code{time()}: the date-time of each time step, as a \code{POSIXct} in UTC,
-in time order, without reading values. These are the times
-\code{\link[=as_voxel]{as_voxel()}} and \code{\link[terra:rast]{terra::rast()}} set on the steps they read. A
-one-step climatology, such as a World Ocean Atlas period, and a proxy
-without a time axis have no dates, and give \code{NULL}.
+in time order, without reading values. They match the times
+\code{\link[=as_voxel]{as_voxel()}} and \code{\link[terra:rast]{terra::rast()}} set on the steps they read, to the
+second: terra drops fractions of a second, which \code{time()} keeps. For a
+voxel wrapped with \code{\link[=as_proxy]{as_proxy()}}, they are the voxel's own times in UTC,
+with a date as midnight. A one-step climatology, such as a World Ocean
+Atlas period, and a proxy without a time axis give \code{NULL}.
 }
 \description{
 A \code{SpatProxy} describes one variable of a netCDF file without reading its
@@ -79,6 +83,9 @@ describes vector data on disk. Build one with \code{\link[=as_proxy]{as_proxy()}
 A \code{SpatProxy} is the core data object of ocean3d (SPEC.md, "Data
 model"). \code{\link[=as_voxel]{as_voxel()}} reads one time step of it into memory as a
 \link[=SpatVoxel-class]{SpatVoxel}, with the proxy's depths, depth edges, CRS and date.
+
+Like a \link[terra:SpatRaster]{terra::SpatRaster}, a proxy has \code{crs()}, \code{ext()} and \code{time()}
+methods, which describe it without reading its values.
 }
 \section{Slots}{
 
@@ -105,12 +112,9 @@ them) and \code{edges} (\code{"bounds"} or \code{"none"}). A one-step climatolog
 as a World Ocean Atlas period, has \code{climatology = TRUE}, its \code{units} and
 no \code{cftime}.}
 
-\item{\code{crs}}{The coordinate reference system, as text. Read it with
-\code{crs()}.
-
-\code{crs()}, \code{ext()} and \code{time()} describe a proxy the way \code{\link[terra:crs]{terra::crs()}},
-\code{\link[terra:ext]{terra::ext()}} and \code{\link[terra:time]{terra::time()}} describe a \link[terra:SpatRaster]{terra::SpatRaster},
-without reading its values.}
+\item{\code{crs}}{The coordinate reference system, as text: an \verb{EPSG:} code for
+a file without a grid mapping, or WKT (Well-Known Text) from the file's
+grid mapping or from a voxel. Read it with \code{crs()}.}
 }}
 
 \section{Experimental}{
