@@ -92,8 +92,8 @@ a plain <code>SpatRaster</code> with <a href="rast-SpatProxy.html">rast()</a> on
 <dd><p>A <a href="SpatProxy-class.html">SpatProxy</a>, a SpatRaster, a list of SpatRasters (one per
 depth, combined with <code><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">terra::rast()</a></code>, which keeps their depths only when
 each has them set; otherwise pass <code>depths</code>), or an existing
-<a href="SpatVoxel-class.html">SpatVoxel</a>. This is how gridded data
-enter the <code>SpatVoxel</code> model: describe a netCDF file with <code><a href="as_proxy.html">as_proxy()</a></code> and
+<a href="SpatVoxel-class.html">SpatVoxel</a>. This is how gridded data are read into memory as a
+<code>SpatVoxel</code>: describe a netCDF file with <code><a href="as_proxy.html">as_proxy()</a></code> and
 pass the proxy here, which reads the time steps you choose with <code>time</code>.
 Crop the proxy first with <code><a href="https://rspatial.github.io/terra/reference/crop.html" class="external-link">terra::crop()</a></code> to read only part of the grid.
 netCDF paths aren't accepted directly.</p></dd>

@@ -1,4 +1,4 @@
-# 3D voxel model: one layer per standard depth level
+# 3D voxel: one layer per standard depth level
 
 A `SpatVoxel` is a
 [terra::SpatRaster](https://rspatial.github.io/terra/reference/SpatRaster-class.html)

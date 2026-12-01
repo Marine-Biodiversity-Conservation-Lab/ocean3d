@@ -63,7 +63,7 @@ show(object)
 
 ## Details
 
-A `SpatProxy` is the planned core data object of ocean3d (SPEC.md, "Data
+A `SpatProxy` is the core data object of ocean3d (SPEC.md, "Data
 model").
 [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
 reads one time step of it into memory as a

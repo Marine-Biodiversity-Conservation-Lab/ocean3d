@@ -88,9 +88,9 @@
 <li>A <code>SpatVoxel</code> stores a value at each of a set of depth levels in every cell. It suits continuous values, such as temperature or the modelled probability of occurrence, and can hold interior gaps and overhangs, because it has a value at every depth rather than one depth range.</li>
 </ul>
 <div class="float">
-<img src="articles/figures/Comparison_SpatVector3D_SpatEnvelope_SpatVoxel.png" alt="The same example as a SpatVector3D, a polygon with a top and bottom surface (A); a SpatEnvelope, its depth_min and depth_max on a grid above the seafloor (B); and a SpatVoxel, presence at depth levels from 50 to 500 m (C). The curved top and bottom surfaces and vector3d_to_envelope() are planned: a SpatVector3D polygon currently has one depth range."><div class="figcaption">The same example as a SpatVector3D, a polygon with a top and bottom surface (A); a SpatEnvelope, its depth_min and depth_max on a grid above the seafloor (B); and a SpatVoxel, presence at depth levels from 50 to 500 m (C). The curved top and bottom surfaces and vector3d_to_envelope() are planned: a SpatVector3D polygon currently has one depth range.</div>
+<img src="articles/figures/Comparison_SpatVector3D_SpatEnvelope_SpatVoxel.png" alt="The same example as a SpatVector3D, a polygon with a top and bottom surface (A); a SpatEnvelope, its depth_min and depth_max on a grid above the seafloor (B); and a SpatVoxel, presence at depth levels from 50 to 500 m (C). Curved top and bottom surfaces are planned as function surfaces (#117): a SpatVector3D polygon currently has one depth range."><div class="figcaption">The same example as a SpatVector3D, a polygon with a top and bottom surface (A); a SpatEnvelope, its depth_min and depth_max on a grid above the seafloor (B); and a SpatVoxel, presence at depth levels from 50 to 500 m (C). Curved top and bottom surfaces are planned as function surfaces (#117): a SpatVector3D polygon currently has one depth range.</div>
 </div>
-<p><em><code><a href="reference/vector3d_to_envelope.html">vector3d_to_envelope()</a></code> and the curved top and bottom surfaces in panel A are planned. Today each <code>SpatVector3D</code> polygon has one depth range.</em></p>
+<p><em>The curved top and bottom surfaces in panel A are planned as function surfaces (#117, low priority). Today each <code>SpatVector3D</code> polygon has one depth range.</em></p>
 <p>Functions convert between these representations. <code><a href="reference/vect_to_envelope.html">vect_to_envelope()</a></code> turns a species range polygon and its observed depth range into a <code>SpatEnvelope</code> bounded by the seafloor, and <code><a href="reference/envelope_to_voxel.html">envelope_to_voxel()</a></code> places it on the depth levels of a <code>SpatVoxel</code>, as in panels B and C above.</p>
 <p>This package includes utilities for working with commonly used datasets in marine habitat spatial analyses, including IUCN Red List, World Ocean Atlas, GEBCO, Copernicus Marine, and Global Fishing Watch.</p>
 </div>
@@ -168,7 +168,7 @@
 <div class="section level3">
 <h3 id="which-input-each-function-takes">Which input each function takes<a class="anchor" aria-label="anchor" href="#which-input-each-function-takes"></a>
 </h3>
-<p><code>ocean3d</code> currently has two data models for gridded data: netCDF data described by a <code>SpatProxy</code> from <code><a href="reference/as_proxy.html">as_proxy()</a></code>, read with ncdf4, and <code>SpatVoxel</code> / <code>SpatEnvelope</code> objects in memory. <code><a href="reference/as_voxel.html">as_voxel()</a></code> reads one time step of a proxy as a voxel. Each function takes one or both:</p>
+<p><code>ocean3d</code> has one data model. Gridded values, such as temperature by longitude, latitude, depth and time, are described on disk by a <code>SpatProxy</code> (experimental) and read into memory one time step at a time as a <code>SpatVoxel</code>. Shapes are <code>SpatVector3D</code> points, lines or polygons, with exact outlines, or a <code>SpatEnvelope</code>, a shape on a grid:</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -176,30 +176,36 @@
 <col width="33%">
 </colgroup>
 <thead><tr>
-<th>Input</th>
-<th>Functions</th>
-<th>Reads with</th>
+<th></th>
+<th>Values</th>
+<th>Shape</th>
 </tr></thead>
 <tbody>
 <tr>
+<td><strong>On a grid</strong></td>
 <td>
-<code>SpatVoxel</code> / <code>SpatEnvelope</code> (3D classes built on <code><a href="https://rspatial.github.io/terra/reference/SpatRaster-class.html" class="external-link">terra::SpatRaster</a></code>)</td>
-<td>the build, intersect and volume functions and <code>mask()</code>
+<code>SpatProxy</code> (on disk), <code>SpatVoxel</code> (one time step in memory)</td>
+<td>
+<code>SpatEnvelope</code>, or a presence <code>SpatVoxel</code>
 </td>
-<td>terra; one time step per voxel</td>
 </tr>
 <tr>
-<td>netCDF paths, an open <code>ncdf4</code> connection or a <code>SpatProxy</code> from <code><a href="reference/as_proxy.html">as_proxy()</a></code>
-</td>
-<td>
-<code><a href="reference/extract_to_point.html">extract_to_point()</a></code>, <code><a href="reference/extract_to_track.html">extract_to_track()</a></code>
-</td>
-<td>
-<code><a href="reference/as_proxy.html">as_proxy()</a></code> and <code><a href="https://rspatial.github.io/terra/reference/extract.html" class="external-link">terra::extract()</a></code>, each time step once for its points</td>
+<td><strong>Exact outline, not on a grid</strong></td>
+<td>—</td>
+<td><code>SpatVector3D</code></td>
 </tr>
 </tbody>
 </table>
-<p>A voxel can’t be passed to <code><a href="reference/extract_to_point.html">extract_to_point()</a></code> or <code><a href="reference/extract_to_track.html">extract_to_track()</a></code>. <code><a href="reference/extract_to_point.html">extract_to_point()</a></code> takes netCDF paths, a connection or a <code>SpatProxy</code>, and reads paths and connections through <code><a href="reference/as_proxy.html">as_proxy()</a></code>. <code><a href="reference/extract_to_buffer.html">extract_to_buffer()</a></code> takes those or a voxel. <code><a href="reference/extract_to_area.html">extract_to_area()</a></code> and <code><a href="reference/volume.html">volume()</a></code> take a voxel or a <code>SpatProxy</code> from <code><a href="reference/as_proxy.html">as_proxy()</a></code>. Merging the two into one model with time is planned in <a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/99" class="external-link">#99</a>. Its first, experimental part is <code><a href="reference/as_proxy.html">as_proxy()</a></code>, which describes a netCDF file (such as a World Ocean Atlas file from <code><a href="reference/woa_download.html">woa_download()</a></code>), a series of files or a voxel in memory as a <code>SpatProxy</code> without reading its values. To use a netCDF file with the voxel functions, describe it with <code><a href="reference/as_proxy.html">as_proxy()</a></code>, crop it to your area with <code><a href="https://rspatial.github.io/terra/reference/crop.html" class="external-link">terra::crop()</a></code>, and read one time step with <code><a href="reference/as_voxel.html">as_voxel()</a></code>; only the cropped cells are read.</p>
+<p><code><a href="reference/as_proxy.html">as_proxy()</a></code> describes a netCDF file (such as a World Ocean Atlas file from <code><a href="reference/woa_download.html">woa_download()</a></code>), a series of files on one grid, or a voxel already in memory, so files and voxels are read the same way. It reads no values. Crop it to your area or shape with <code><a href="https://rspatial.github.io/terra/reference/crop.html" class="external-link">terra::crop()</a></code>, then read one time step with <code><a href="reference/as_voxel.html">as_voxel()</a></code>, or the steps a shape covers with <code>as_voxel(proxy, time = shape)</code>; only the cropped cells are read. For many <code>SpatVector3D</code> points, <code><a href="https://rspatial.github.io/terra/reference/extract.html" class="external-link">terra::extract()</a></code> takes the values straight from a proxy. netCDF files with depth or time are read only through <code><a href="reference/as_proxy.html">as_proxy()</a></code>; terra reads 2D netCDF files without time, such as GEBCO bathymetry (<code><a href="reference/load_gebco_bathymetry.html">load_gebco_bathymetry()</a></code>).</p>
+<p>Use a <code>SpatEnvelope</code> for a shape built on a grid, such as a species range bounded by bathymetry. Use <code>SpatVector3D</code> when outlines have to stay exact, when shapes have their own times, or when overlapping shapes have to stay separate.</p>
+<ul>
+<li>The build, intersect and volume functions and <code>mask()</code> take voxels, envelopes and <code>SpatVector3D</code> shapes in memory. <code><a href="reference/volume.html">volume()</a></code> also measures each time step of a proxy.</li>
+<li>
+<code><a href="reference/extract_to_point.html">extract_to_point()</a></code>, <code><a href="reference/extract_to_buffer.html">extract_to_buffer()</a></code> and <code><a href="reference/extract_to_track.html">extract_to_track()</a></code> take netCDF paths, an open connection, a <code>SpatProxy</code> or a voxel.</li>
+<li>
+<code><a href="reference/extract_to_area.html">extract_to_area()</a></code> takes a voxel or a <code>SpatProxy</code>.</li>
+</ul>
+<p>See the <a href="SPEC.html#data-model">data model in SPEC.md</a> for how the classes connect and which shape to use.</p>
 </div>
 <div class="section level3">
 <h3 id="build-3d-objects">Build: 3D objects<a class="anchor" aria-label="anchor" href="#build-3d-objects"></a>
@@ -209,7 +215,7 @@
 <li>
 <code><a href="reference/create_study_raster.html">create_study_raster()</a></code> — build an empty study-area <code>SpatRaster</code> covering the combined extent of one or more spatial inputs.</li>
 <li>
-<code><a href="reference/as_voxel.html">as_voxel()</a></code> — wrap a multi-depth <code>SpatRaster</code> (or a list of single-depth ones) as a validated <code>SpatVoxel</code>, ordered shallow to deep, with each layer’s depth in <code><a href="https://rspatial.github.io/terra/reference/depth.html" class="external-link">terra::depth()</a></code>. This is how gridded data, including netCDF files described with <code><a href="reference/as_proxy.html">as_proxy()</a></code> or loaded with terra, enter the voxel model.</li>
+<code><a href="reference/as_voxel.html">as_voxel()</a></code> — wrap a multi-depth <code>SpatRaster</code> (or a list of single-depth ones) as a validated <code>SpatVoxel</code>, ordered shallow to deep, with each layer’s depth in <code><a href="https://rspatial.github.io/terra/reference/depth.html" class="external-link">terra::depth()</a></code>. This is how gridded data, including netCDF files described with <code><a href="reference/as_proxy.html">as_proxy()</a></code> or loaded with terra, are read into memory as a <code>SpatVoxel</code>.</li>
 <li>
 <code><a href="reference/as_envelope.html">as_envelope()</a></code> — define a 3D envelope with two rasters, with <code>depth_min</code> and <code>depth_max</code> corresponding to the minimum and maximum depths present in given cell.</li>
 <li>
@@ -265,7 +271,7 @@
 <div class="section level3">
 <h3 id="summarise-environmental-extraction-from-netcdf-files">Summarise: environmental extraction from netCDF files<a class="anchor" aria-label="anchor" href="#summarise-environmental-extraction-from-netcdf-files"></a>
 </h3>
-<p>Input: observations (data frame, tibble, <code>sf</code> POINT, matrix, or named list) and one or more netCDF files. These functions read the files directly, only the cells each observation needs, and match time as well as depth. <code><a href="reference/extract_to_track.html">extract_to_track()</a></code> doesn’t take a <code>SpatVoxel</code>.</p>
+<p>Input: observations (data frame, tibble, <code>sf</code> POINT, matrix, or named list) and one or more netCDF files (or a <code>SpatProxy</code> or voxel). These functions read only the cells each observation needs, and match time as well as depth.</p>
 <ul>
 <li>
 <code><a href="reference/extract_to_point.html">extract_to_point()</a></code> — values at observation points, from one netCDF file, a series of files on one grid, an open connection or a <code>SpatProxy</code>. Each point takes the cell that contains it (<code>NA</code> outside the grid), the nearest time step, and the depth level you set with <code>method</code>: <code>"nearest"</code> (nearest level with a value), <code>"surface"</code>, <code>"bottom"</code> (deepest level with a value), or <code>"2d"</code> for a variable without depth. Built on <code><a href="reference/as_vector3d.html">as_vector3d()</a></code>, <code><a href="reference/as_proxy.html">as_proxy()</a></code> and <code>extract()</code>, it reads each time step once for all the points at that time. Returns the input with the extracted values appended, structure preserved.</li>

@@ -5,22 +5,27 @@ the general contribution process and SPEC.md for the package design;
 this file covers conventions agents tend to get wrong. When the workflow
 changes, update this file in the same PR.
 
-## Data models
+## Data model
 
-ocean3d currently has two data models for gridded data (see SPEC.md,
-“Data model”): netCDF data described by a `SpatProxy` from
+ocean3d has one data model (see SPEC.md, “Data model”). Gridded values
+are a `SpatProxy` from
 [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
-read with ncdf4 (the `extract_to_*()` functions take netCDF paths or a
-proxy), and `SpatVoxel` / `SpatEnvelope` objects built on terra
-(everything else).
-[`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
-reads one time step of a proxy as a voxel. \#99 plans to unify them.
+which describes a netCDF file or a series of files on disk (or a voxel
+in memory) without reading its values, and its `SpatVoxel` views, one
+time step read into memory with
+[`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md).
+Shapes are `SpatVector3D` (points, lines and polygons, not on a grid) or
+`SpatEnvelope` (a shape on a grid). netCDF files with depth or time are
+read with ncdf4, only through
+[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md).
+terra works on what is in memory and reads 2D netCDF files without time,
+such as GEBCO bathymetry
+([`load_gebco_bathymetry()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/load_gebco_bathymetry.md)).
 
-- Check which model a function takes before passing data to it or adding
-  to it, and say which one in its `@param` docs.
-- Don’t add a third representation or a new conversion between the two
-  without checking SPEC.md and \#99 first. New work should fit the
-  planned model, not widen the split.
+- Check which class a function takes before passing data to it or adding
+  to it, and say which class in its `@param` docs.
+- Don’t add another class for gridded values or shapes without checking
+  SPEC.md first.
 - Each analysis function belongs to one step: build, intersect or
   summarise (SPEC.md, “Package design”). Add new features to one step;
   don’t add another function that does all three in one call.
@@ -38,12 +43,16 @@ before adding new ones.
   place and update its callers, rather than copying it under a new name.
   \#83 did this with a second bounds reader for buffers, which then had
   to be merged back.
-- Use the existing classes (`SpatVoxel`, `SpatEnvelope`, `SpatVolume`)
-  and their constructors and converters
-  ([`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md),
+- Use the existing classes (`SpatProxy`, `SpatVoxel`, `SpatEnvelope`,
+  `SpatVector3D`, and the `SpatVolume` union) and their constructors and
+  converters
+  ([`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
+  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md),
   [`as_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_envelope.md),
+  [`as_vector3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_vector3d.md),
   [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md),
-  [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md))
+  [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md),
+  [`vector3d_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_envelope.md))
   instead of new structures for the same data.
 - Prefer existing dependencies (terra, sf, ncdf4) to hand-written
   geometry or file reading. Check the package does what you need before
@@ -128,12 +137,12 @@ onto the exported function rather than deleting them.
     ([`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md),
     [`as_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_envelope.md)),
     through their exported interface.
-  - Test the shared internals the core object will reuse (#113)
-    directly: time decoding and matching, the netCDF readers and similar
-    helpers. Tests through the combined extraction functions
-    ([`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md),
-    `extract2d()` and the like) would need rewriting if those functions
-    are retired (#116).
+  - Test the shared internals of the core object (#113) directly: time
+    decoding and matching, the netCDF readers and similar helpers. Test
+    behaviour through the step functions rather than the extraction
+    wrappers
+    ([`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md)
+    and the like), which only combine them (#116).
   - Don’t flag a direct test of one of these helpers as a convention
     breach.
 - Check conditions with `expect_error()` / `expect_warning()` using

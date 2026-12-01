@@ -96,13 +96,13 @@ number of samples with a value. What changes:
   - `sampling = "cells"`: no replacement yet; one sample per grid cell
     is planned for
     [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)
-    ([\#105](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/105)).
+    ([\#189](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/189)).
     Use a `spacing_km` smaller than the cells.
   - `land_mask`, `marine_values`, `mask_type`, `mask_domain`,
     `land_policy` and `mask_step_km`: no replacement yet; checking
     whether segments cross land is planned for
     [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)
-    ([\#105](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/105)).
+    ([\#189](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/189)).
     Check the samples against a land polygon before summarising them.
   - `max_segment_km` and `max_gap_hours`: check the vertex table before
     the call, and split long gaps into separate tracks with `track_col`.

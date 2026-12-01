@@ -76,9 +76,9 @@
 <li>
 <code>time_step_seconds</code>: use <code>time_step</code> with <code>time_unit = "seconds"</code>.</li>
 <li>
-<code>sampling = "cells"</code>: no replacement yet; one sample per grid cell is planned for <code><a href="../reference/sample_3d.html">sample_3d()</a></code> (<a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/105" class="external-link">#105</a>). Use a <code>spacing_km</code> smaller than the cells.</li>
+<code>sampling = "cells"</code>: no replacement yet; one sample per grid cell is planned for <code><a href="../reference/sample_3d.html">sample_3d()</a></code> (<a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/189" class="external-link">#189</a>). Use a <code>spacing_km</code> smaller than the cells.</li>
 <li>
-<code>land_mask</code>, <code>marine_values</code>, <code>mask_type</code>, <code>mask_domain</code>, <code>land_policy</code> and <code>mask_step_km</code>: no replacement yet; checking whether segments cross land is planned for <code><a href="../reference/sample_3d.html">sample_3d()</a></code> (<a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/105" class="external-link">#105</a>). Check the samples against a land polygon before summarising them.</li>
+<code>land_mask</code>, <code>marine_values</code>, <code>mask_type</code>, <code>mask_domain</code>, <code>land_policy</code> and <code>mask_step_km</code>: no replacement yet; checking whether segments cross land is planned for <code><a href="../reference/sample_3d.html">sample_3d()</a></code> (<a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/189" class="external-link">#189</a>). Check the samples against a land polygon before summarising them.</li>
 <li>
 <code>max_segment_km</code> and <code>max_gap_hours</code>: check the vertex table before the call, and split long gaps into separate tracks with <code>track_col</code>.</li>
 <li>

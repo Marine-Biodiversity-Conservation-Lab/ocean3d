@@ -35,16 +35,18 @@ intersect with one another.
 - **Three steps:** an analysis is build → intersect → summarise, and
   each analysis function belongs to one step ([Package
   design](#package-design-build-intersect-summarise)). The extraction
-  functions don’t follow this yet; they will become convenience wrappers
-  over the exported functions of the three steps (#116).
-- **Now:** two data models. netCDF files are used for point, buffer and
-  track extraction; `SpatVoxel` / `SpatEnvelope` for everything else
-  ([Data model](#data-model)).
-- **Planned (#99):** one model with time as a dimension, reading only
-  the data each step needs: the package’s own core object, read with
-  ncdf4 and CFtime, terra for slices in memory, and stars only for
-  remote Zarr (agreed in \#112; trial in
+  functions are convenience wrappers over the exported functions of the
+  three steps (#116).
+- **One data model:** gridded values are a `SpatProxy` on disk, read
+  into memory one time step at a time as a `SpatVoxel`; shapes are
+  `SpatVector3D` (exact outlines, not on a grid) or `SpatEnvelope` (on a
+  grid) ([Data model](#data-model); decided by Jay Matsushiba on 30
+  November 2026, \#99). Time is a dimension of the `SpatProxy`, and each
+  step reads only the data it needs. ncdf4 and CFtime read the files,
+  and terra works on slices in memory (agreed in \#112; trial in
   [`dev/data-model-trial.md`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/dev/data-model-trial.md)).
+  Reading remote Zarr with stars is planned as separate, optional work
+  (#151).
 - **Done (#113):** the core object, `SpatProxy`. It records the grid,
   depths and time steps of a netCDF file, a series of files or a voxel
   in memory, and reads one time step as a `SpatVoxel`.
@@ -69,13 +71,13 @@ on its own.
 
 | Step | Question | Exists now | Planned additions |
 |----|----|----|----|
-| Build | What is the 3D shape or grid? | [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md), [`as_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_envelope.md), [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md), [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md), [`voxel_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/voxel_to_envelope.md), [`occupied()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/occupied.md), [`create_study_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/create_study_raster.md), [`as_vector3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_vector3d.md), [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md), [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md), [`vector3d_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_envelope.md), [`vector3d_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_voxel.md), picking out features of a `SpatVector3D` (`x[i]`), `crop()` of a `SpatProxy` by a `SpatVector3D`, time matching in [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md) for a `SpatProxy`, data loaders ([`woa_download()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/woa_download.md), [`load_gebco_bathymetry()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/load_gebco_bathymetry.md), [`gfw_effort_to_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/gfw_effort_to_raster.md)) | for tracks: checking whether segments cross land and one sample per grid cell (#105); named shapes and raster surfaces for polygons (#117) |
-| Intersect | Where do they meet? | [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md), [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md), `mask()` | the same functions for `SpatVector3D` (polygons with envelopes, voxels and other polygons done; points with envelopes, voxels and polygons done; lines go through [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md) or [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)) |
+| Build | What is the 3D shape or grid? | [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md), [`as_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_envelope.md), [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md), [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md), [`voxel_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/voxel_to_envelope.md), [`occupied()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/occupied.md), [`create_study_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/create_study_raster.md), [`as_vector3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_vector3d.md), [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md), [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md), [`vector3d_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_envelope.md), [`vector3d_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_voxel.md), picking out features of a `SpatVector3D` (`x[i]`), `crop()` of a `SpatProxy` by a `SpatVector3D`, time matching in [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md) for a `SpatProxy`, data loaders ([`woa_download()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/woa_download.md), [`load_gebco_bathymetry()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/load_gebco_bathymetry.md), [`gfw_effort_to_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/gfw_effort_to_raster.md)) | for tracks: checking whether segments cross land and one sample per grid cell (#189); named shapes and function surfaces for polygons (#117, low priority) |
+| Intersect | Where do they meet? | [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md), [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md), `mask()`, each also for `SpatVector3D` polygons and points (lines go through [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md) or [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)), and [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html) on a `SpatProxy` at `SpatVector3D` points |  |
 | Summarise | How much, and what values? | [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md) (total, per cell, or per cell and depth level with `volume(x, per_cell = TRUE, per_level = TRUE)`; total only for `SpatVector3D` polygons), [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md) for statistics on the values in a voxel, such as one masked to a shape |  |
 
-The planned functions are added alongside the existing ones: every
-function in “Exists now” stays, and the existing intersect functions
-gain methods for `SpatVector3D`. One existing function is removed:
+New functions were added alongside the existing ones: every function
+that existed before the core object stays, and the intersect functions
+gained methods for `SpatVector3D`. One existing function is removed:
 `woa_load_nc()`, whose job
 [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
 and
@@ -103,13 +105,13 @@ Rules:
 
 **Combined functions.** The extraction functions run the steps together
 in one call: they turn the input into a shape, find the data cells
-inside it and compute a statistic. The same work is written separately
-for points, buffers, tracks and areas, with different arguments for the
-same idea (#101, \#104, \#105);
+inside it and compute a statistic. The same work used to be written
+separately for points, buffers, tracks and areas, with different
+arguments for the same idea (#101, \#104, \#105);
 [`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md)
-alone has about 2100 lines and 36 arguments. Once the three steps exist,
-the work they do moves into the steps, and each function stays as a
-short convenience wrapper. **Decision:**
+alone had about 2100 lines and 36 arguments. That work has moved into
+the three steps, and each function is a short convenience wrapper.
+**Decision:**
 [`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md),
 [`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md),
 [`extract_to_area()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_area.md)
@@ -154,14 +156,14 @@ Each function maps onto the three steps as follows:
 | [`extract_to_area()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_area.md) | one polygon × depth band | `mask()` | optional |
 | [`extract_to_track()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_track.md) | lines, sampled into points (optionally buffered) | as for points or polygons | per sample, then per track |
 
-How the planned functions work is described in [Extraction on the three
+How the step functions work is described in [Extraction on the three
 steps](#extraction-on-the-three-steps).
 
 ## Vector Representations in 3D space
 
 For more background: <https://en.wikipedia.org/wiki/Geometric_primitive>
 
-`ocean3d` plans one vector class for these, `SpatVector3D`, holding
+`ocean3d` has one vector class for these, `SpatVector3D`, holding
 points, lines or polygons. See [Vector class:
 `SpatVector3D`](#vector-class-spatvector3d).
 
@@ -171,8 +173,8 @@ A point has no length, width or height, but has a position in 3D: three
 coordinates. In 3D graphics these are called vertices.
 
 In `ocean3d`, a point has a lon (longitude), lat (latitude), depth
-(metres) and optional time, e.g. a tag detection at 35 m. These will be
-the points type of `SpatVector3D`.
+(metres) and optional time, e.g. a tag detection at 35 m. These are the
+points type of `SpatVector3D`.
 
 ### 1D (Lines / Edges)
 
@@ -180,15 +182,17 @@ A line connects two or more points; it has length but no width. In 3D
 graphics these are called edges.
 
 In `ocean3d`, each vertex of a line has its own depth and time, so a
-line can follow a dive profile or a vessel route. These will be the
-lines type of `SpatVector3D`.
+line can follow a dive profile or a vessel route. These are the lines
+type of `SpatVector3D`.
 
 [`extract_to_track()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_track.md)
-already extracts environmental values along lines, such as tagging
-tracks or fishing vessel routes, by sampling points along each ordered
-track and extracting at them with
-[`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md)
-(#31). It takes an ordered table of vertices rather than a class.
+extracts environmental values along lines, such as tagging tracks or
+fishing vessel routes, from an ordered table of vertices: it samples
+points along each track with
+[`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)
+and reads the values at them with
+[`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html)
+(#31, \#116).
 
 ### 2D (Polygons / Faces)
 
@@ -200,9 +204,9 @@ depth. Instead, a polygon has one depth range for the whole shape. For
 example, an IUCN Red List range is a 2D polygon with a separate depth
 range. This is often called 2.5D.
 
-These will be the polygons type of `SpatVector3D`: a polygon with a top
-and bottom depth and optional time interval, e.g. a marine protected
-area (MPA) × 0–200 m. Buffering a point or line gives polygons.
+These are the polygons type of `SpatVector3D`: a polygon with a top and
+bottom depth and optional time interval, e.g. a marine protected area
+(MPA) × 0–200 m. Buffering a point or line gives polygons.
 
 ### 3D (Volumes)
 
@@ -288,18 +292,136 @@ its min and max depth.
 
 ## Data model
 
-### Now: two models
+`ocean3d` has one data model, with two kinds of object. **Gridded
+values**, such as temperature by longitude, latitude, depth and time,
+are described on disk by the core object, `SpatProxy` (experimental),
+and read into memory one time step at a time as a `SpatVoxel`.
+**Shapes**, the places you ask about in an analysis, are either
+`SpatVector3D` features, with exact outlines and their own depths and
+times, or a `SpatEnvelope`, a shape on a grid. Exported functions read
+netCDF files with depth or time only through
+[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+(#116); terra reads 2D netCDF files without time, such as GEBCO
+bathymetry
+([`load_gebco_bathymetry()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/load_gebco_bathymetry.md)).
 
-`ocean3d` currently has two data models for the same kind of data
-(gridded marine variables by longitude, latitude and depth): netCDF data
-described by the core object, `SpatProxy`
-([`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)),
-and `SpatVoxel` / `SpatEnvelope` in memory.
+|  | Values | Shape |
+|----|----|----|
+| **On a grid** | `SpatProxy` (on disk), `SpatVoxel` (one time step in memory) | `SpatEnvelope`, or a presence `SpatVoxel` |
+| **Exact outline, not on a grid** | — | `SpatVector3D` |
+
+- **`SpatProxy`**
+  ([`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
+  experimental): one variable of a netCDF file, a series of files on one
+  grid, or a `SpatVoxel` already in memory, with its grid, depths and
+  time steps, holding no values (see [Direction](#direction-a-hybrid)).
+- **`SpatVoxel`**: the values of one time step at a set of depth levels,
+  a
+  [`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html)
+  with depths in
+  [`terra::depth()`](https://rspatial.github.io/terra/reference/depth.html)
+  and the step’s date in
+  [`terra::time()`](https://rspatial.github.io/terra/reference/time.html).
+  A presence voxel (`1` where the shape is, `NA` elsewhere, as from
+  [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md),
+  [`vector3d_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_voxel.md)
+  or
+  [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md))
+  is a shape on a grid that, unlike an envelope, can have depth gaps.
+- **`SpatEnvelope`**: a shape on a grid, one `[depth_min, depth_max]`
+  interval per cell, such as a species range bounded by the seafloor.
+- **`SpatVector3D`**: points, lines or polygons with depth and time, not
+  snapped to a grid (see [Vector class](#vector-class-spatvector3d)).
+
+`SpatVolume` is a class union of `SpatVoxel`, `SpatEnvelope` and
+`SpatVector3D` for method dispatch, not a fifth class.
+
+**Which shape to use.** Use a `SpatEnvelope` when the shape is defined
+on a grid, such as a species range bounded by GEBCO bathymetry
+([`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md))
+or a fishing footprint from a raster
+([`as_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_envelope.md)),
+or when the next step works cell by cell (volume per cell, overlap with
+another envelope). Use `SpatVector3D` polygons when the outline has to
+stay exact (a protected area, a 10 km buffer around a detection), when
+the shape has a time interval, or when shapes overlap and have to stay
+separate, each with its own ID. Putting polygons on a grid with
+[`vector3d_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_envelope.md)
+loses the exact edges, the time interval and any depth gap between
+overlapping polygons.
+
+**Which values object to use.** Start from a `SpatProxy`
+([`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md))
+for netCDF files with depth or time, so only the cells and time steps
+you need are read; a 2D variable with time goes through the proxy and
+`rast()`. Use
 [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
-reads one time step of a `SpatProxy` as a `SpatVoxel`. Since \#116 no
-exported function reads netCDF files directly; the extraction functions
-read them through
-[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md).
+for a `SpatRaster` already in memory or read from another format, such
+as GeoTIFF.
+
+**Decision:** this is the one model planned in \#99: a `SpatProxy` with
+`SpatVoxel` views of one time step for gridded values, and
+`SpatVector3D` or `SpatEnvelope` for shapes. Decided by Jay Matsushiba
+on 30 November 2026 (#99).
+
+The whole picture, with the functions that connect the classes:
+
+                   GRIDDED VALUES                          SHAPES
+     on disk     SpatProxy ◄─── crop(proxy, shape) ─────── SpatVector3D
+     (not read)  a netCDF file, a series of files,           │  points, lines, polygons;
+                 or a voxel (as_proxy())                     │  depth per vertex, or a top
+                   │                                         │  and bottom; time per vertex,
+                   ├─── extract(proxy, points) ◄─────────────┤  or an interval
+                   │    values at the points, as a table     │
+                   │                                         │
+                   │ as_voxel(proxy, time = shape) ◄─────────┤
+                   │ (or a step, a date or a window;         │
+                   │ rast() for a variable without depth)    │
+                   ▼                                         │
+     in memory   SpatVoxel ◄─── mask() / intersect_3d() ─────┤
+                 one time step ◄─── vector3d_to_voxel() ─────┤
+                 (as_voxel() also wraps a SpatRaster)        │
+                   │  ▲                                      │
+                   │  │  voxel_to_envelope() ▼               │ vector3d_to_envelope()
+                   │  │  envelope_to_voxel() ▲               │ mask() / intersect_3d()
+                   ▼  │                                      │
+                 SpatEnvelope ◄──────────────────────────────┘
+                 a shape on a grid: depth_min and depth_max per cell
+
+### How the classes connect
+
+- **`crop(proxy, shape)`** keeps the proxy’s cells inside a
+  `SpatVector3D`’s extent (or an extent, a `SpatRaster`, a `SpatVector`
+  or an sf object) and returns a smaller `SpatProxy`. It reads no
+  values.
+- **`as_voxel(proxy, time = shape)`** reads the time steps a
+  `SpatVector3D` with one feature covers, one voxel per step, as a list.
+  `time` also takes a step number, a date or a window of two dates.
+  `rast()` reads a variable without depth the same way, as plain
+  `SpatRaster`s.
+  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
+  also builds a voxel from a `SpatRaster` with depths.
+- **`mask()`,
+  [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
+  and
+  [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md)**
+  compare a shape with a voxel or an envelope, or two sets of
+  `SpatVector3D` features. `mask(voxel, shape)` keeps the voxel’s values
+  in the cells and depth levels the shape covers.
+- **`extract(proxy, points)`** takes the values at many `SpatVector3D`
+  points straight from the proxy, reading each time step once for the
+  points matched to it.
+- **[`vector3d_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_envelope.md)
+  and
+  [`vector3d_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_voxel.md)**
+  put `SpatVector3D` polygons on a template grid, as an envelope or on a
+  voxel’s depth levels.
+- **[`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md)**
+  measures each kind of object: a `SpatProxy` (each time step), a
+  `SpatVoxel`, a `SpatEnvelope`, or `SpatVector3D` polygons (from their
+  outlines).
+
+### The core object and its views
 
 “CF” below means the [Climate and Forecast (CF)
 Conventions](https://cfconventions.org/), the standard for metadata in
@@ -310,47 +432,40 @@ attributes say how to read the stored numbers: time units and calendar
 which (`axis`, `standard_name`). “CF-correct” means reading these as the
 conventions define them.
 
-|  | netCDF model (`SpatProxy`) | `SpatVoxel` model |
+|  | `SpatProxy` (the core object, on disk) | `SpatVoxel` (a view in memory) / `SpatEnvelope` (a shape on a grid) |
 |----|----|----|
-| Functions | [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md), and on a `SpatProxy`: `crop()`, [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md), `rast()`, [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html) and [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md); the `extract_to_*()` functions, which take netCDF paths, a connection or a `SpatProxy` | [`extract_to_area()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_area.md) and [`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md) (which also take a voxel), [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md), [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md), [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md), `mask()`, voxel profiles, [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md), [`as_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_envelope.md), [`load_gebco_bathymetry()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/load_gebco_bathymetry.md), [`gfw_effort_to_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/gfw_effort_to_raster.md) |
-| Input | netCDF paths, a series of files on one grid, a connection, or a voxel in memory | `SpatVoxel` / `SpatEnvelope`, S4 classes extending [`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html) |
-| Reads with | ncdf4, only the cells and time steps each step needs | terra |
-| Depth | the netCDF depth coordinate: units converted to metres, `positive` direction, bounds | [`terra::depth()`](https://rspatial.github.io/terra/reference/depth.html), one set of depths for the whole grid, and each layer’s top and bottom (depth edges) when the voxel has them |
-| Time | CF time decoding (calendars, sub-daily steps, nearest or exact matching, series split across files) | at most one date per voxel, in [`terra::time()`](https://rspatial.github.io/terra/reference/time.html); the voxel tools don’t use it |
+| Built with | [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md) from a netCDF file, a series of files or a voxel; `crop()` keeps an area | [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md) from a `SpatProxy` or a `SpatRaster`; [`as_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_envelope.md), [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md), [`vector3d_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vector3d_to_envelope.md), [`voxel_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/voxel_to_envelope.md) |
+| Reads with | ncdf4, only the cells and time steps each step needs | terra, on values already in memory |
+| Depth | the netCDF depth coordinate in metres positive down, with its bounds or inferred edges | a voxel: [`terra::depth()`](https://rspatial.github.io/terra/reference/depth.html), one set of depths for the whole grid, and each layer’s top and bottom (depth edges) when it has them; an envelope: `depth_min` and `depth_max` per cell |
+| Time | every time step, decoded with CFtime (standard calendars, sub-daily steps, nearest or exact matching, series split across files) | the one step it shows, in [`terra::time()`](https://rspatial.github.io/terra/reference/time.html) (none for a climatology); a time series is a list of voxels, one per step |
 | Cell edges | CF bounds, or inferred from cell centres | terra’s regular grid extent and resolution |
 
-The netCDF model keeps 4D data (lon, lat, depth, time) and its CF
-metadata intact and reads only the cells it needs. The voxel model gets
-terra’s raster operations (crop, mask, cell area, resampling), which the
-volume and overlap tools depend on. The cost of the split: the voxel
-tools have no time dimension, so a time series is a list of voxels, one
-per step.
+The core object keeps 4D data (lon, lat, depth, time) and its CF
+metadata intact and reads only the cells it needs. The views get terra’s
+raster operations (crop, mask, cell area, resampling), which the volume
+and overlap tools depend on. Work through time runs one step at a time.
+[`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md)
+on a `SpatProxy` measures each step; the query functions have no
+`SpatProxy` methods, so overlap through time is
+`volume(intersect_3d(as_voxel(proxy, time = i), shape))` per step, and
+profiles through time are
+[`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)
+over the list of voxels
+[`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
+returns.
 
-### Planned: one model (#99)
+### Requirements
 
-This section is the plan from \#99, decided with the stars and ncdfCF
-trial (#112). The core object (`SpatProxy`, experimental) is
-implemented: it reads a netCDF file, a series of files or a voxel in
-memory, and builds a `SpatVoxel` for one time step. Time matching for
-shapes, the point methods and volume through time aren’t built yet (see
-[Order of work](#order-of-work), steps 5, 7 and 8).
-
-#### Requirements
+Issue \#99 set three requirements for the data model:
 
 1.  **Time-aware 3D analysis.** Time is a real dimension of the core
-    object (the single object that will describe gridded data; see
-    [Direction](#direction-a-hybrid)). Volume, overlap and profiles work
-    through time (for example seasonal habitat volume, or overlap by
-    month), not only on a static voxel. Volume through time is done
-    (#159):
+    object. Volume, overlap and profiles work through time (for example
+    seasonal habitat volume, or overlap by month), not only on a static
+    voxel.
     [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md)
-    on a `SpatProxy` measures each time step. Overlap through time is
-    met one step at a time with
-    [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
-    and
-    [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md),
-    a documented pattern; the query functions have no `SpatProxy`
-    methods.
+    on a `SpatProxy` measures each time step (#159); overlap and
+    profiles through time run one step at a time (see [The core object
+    and its views](#the-core-object-and-its-views)).
 2.  **Lazy reads for data larger than memory.** Opening a dataset
     doesn’t read its values, every operation reads only the slices it
     needs, and heavy processing runs per time step, or per tile within a
@@ -358,14 +473,20 @@ shapes, the point methods and volume through time aren’t built yet (see
     rather than the whole dataset.
 3.  **CF-correct metadata** for the grids in scope: time units on the
     standard calendars, sub-daily steps, depth units and direction,
-    bounds and longitude conventions. The current code gets this only
-    partly right (13 of the trial’s 29 cases): \#71–#75 set the
-    behaviour to keep. Of the bugs \#88–#96, \#88–#93 are fixed, and
-    \#95 was closed as not planned (longitude axes with steps over 180°
-    aren’t supported). \#94 and \#96 were closed without a fix; their
-    cases will become tests for time matching in
-    [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
-    (#115).
+    bounds and longitude conventions. The code before the core object
+    got 13 of the trial’s 29 cases right;
+    [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+    gets 21 right, and 7 more stop with an error or differ by decision
+    (non-standard calendars, a repeated time step, curvilinear grids,
+    longitude steps over 180°, and the nearest-level rule for case D06),
+    as checked in \#191. \#71–#75 set the behaviour to keep. Of the bugs
+    \#88–#96, \#88–#93 are fixed, and \#95 was closed as not planned
+    (longitude axes with steps over 180° aren’t supported). \#94 (a file
+    without a time axis in a series) and \#96 (spatial tiles) were
+    closed without a fix; their cases are covered by the series checks
+    in
+    [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)’s
+    tests (`tests/testthat/test-proxy-sources.R`).
 
 None of the packages tested (stars, ncdfCF, terra and ncdf4) meets all
 three on its own (see [the
@@ -375,7 +496,7 @@ CFtime; terra works on slices once they are in memory; stars is used
 only to read remote Zarr; ncdfCF is not a dependency for now. Agreed by
 Jay Matsushiba on 2 November 2026 (#112).
 
-#### Direction: a hybrid
+### Direction: a hybrid
 
 - **Core object (`SpatProxy`):** the package’s own description of a
   gridded variable, built with
@@ -386,8 +507,8 @@ Jay Matsushiba on 2 November 2026 (#112).
     loaded into memory. Named by Jay Matsushiba on 3 November 2026.
   - **Sources:** one netCDF file, a series of files, a remote Zarr
     store, or a `SpatVoxel` already in memory, so files and voxels are
-    read the same way. Files, series and voxels are implemented (#152);
-    Zarr is planned (#151).
+    read the same way. Files, series and voxels are read (#152); remote
+    Zarr is planned as separate, optional work (#151).
     - **A series** is several files holding the same variable on the
       same grid and depths, each with time steps that have calendar
       dates, such as one file per day. The package sorts the files by
@@ -438,7 +559,7 @@ Jay Matsushiba on 2 November 2026 (#112).
   is given (see Block reads). terra’s own netCDF reading (GDAL’s driver)
   decodes some CF cases wrongly without warning, so it isn’t used for
   these files.
-- **Remote Zarr** (#151, not started): an optional source read with
+- **Remote Zarr** (#151, planned, optional): a source read with
   `stars::read_mdim()` (Suggests); ncdf4 couldn’t open the Copernicus
   Zarr store with the netCDF-C library used in the trial (Zarr needs a
   build with NCZarr and S3 support). The package corrects what
@@ -451,10 +572,13 @@ Jay Matsushiba on 2 November 2026 (#112).
   [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md),
   `mask()` and
   [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md)
-  keep their terra code. It still reads files that have no depth or
-  time, such as GEBCO bathymetry and GFW effort. A file with time but no
-  depth is read by ocean3d’s `rast()` method for `SpatProxy`, not by
-  terra, so its time is decoded with CFtime.
+  keep their terra code. It reads 2D netCDF files without time, such as
+  GEBCO bathymetry
+  ([`load_gebco_bathymetry()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/load_gebco_bathymetry.md)),
+  and rasterises GFW effort from an API table
+  ([`gfw_effort_to_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/gfw_effort_to_raster.md)).
+  A file with time but no depth is read by ocean3d’s `rast()` method for
+  `SpatProxy`, not by terra, so its time is decoded with CFtime.
 - **ncdfCF:** not a dependency for now: its API changed in 4 of its last
   8 releases. Its results are a reference for the reader’s tests.
   Revisit at its 1.0 release, or if native model grids come into scope.
@@ -500,19 +624,20 @@ Jay Matsushiba on 2 November 2026 (#112).
     runs backwards (newest first, or ordered by age before present) or
     is out of order (often files joined in the wrong order) stops with a
     clear error when the core object is built. The error names the file
-    and points to a separate utility that writes a copy of the file with
-    its time steps in increasing order. Repeated time steps also stop
-    with an error, which the sorting utility can’t fix. The core object
-    doesn’t reorder time itself, so every later step (matching, bounds,
-    intervals, summaries) can assume forward time, and CFtime never
-    warns about the order. Depth axes are not affected: a reversed depth
-    axis is common and stays supported. The sorting utility is its own
-    exported function and PR, after the core object. Until then, files
-    can be sorted with an outside tool (for example CDO’s
-    `sorttimestamp`). The extraction functions keep today’s time-order
-    behaviour (a fully reversed axis works with CFtime’s warning) until
-    they are rebuilt as wrappers over the core object’s steps (#116).
-    Decided by Jay Matsushiba on 3 November 2026.
+    and says to write a sorted copy first, for example with CDO’s
+    `sorttimestamp` (`cdo sorttimestamp in.nc sorted.nc`). Repeated time
+    steps also stop with an error, which sorting can’t fix. The core
+    object doesn’t reorder time itself, so every later step (matching,
+    bounds, intervals, summaries) can assume forward time, and CFtime
+    never warns about the order. Depth axes are not affected: a reversed
+    depth axis is common and stays supported. The extraction functions
+    read files through
+    [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+    (#116), so they stop with the same error. Decided by Jay Matsushiba
+    on 3 November 2026. **Decision:** the package has no time-sorting
+    utility of its own; you sort such files with an outside tool first.
+    Decided by Jay Matsushiba on 30 November 2026 (#99), replacing the 3
+    November 2026 plan for an exported sorting function.
 - **Heavy spatial work:** per time step, and per tile or group of depth
   layers when one time step is too large for memory (one day of a global
   1/12° product over 50 levels is about 3.5 GB as doubles). Read the
@@ -522,12 +647,11 @@ Jay Matsushiba on 2 November 2026 (#112).
   [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md)
   on a `SpatProxy` reads a step larger than the read budget (option
   `ocean3d.max_read_mb`) in groups of depth layers and adds their
-  volumes (#159). The query functions don’t take a proxy, so overlap
-  through time is measured one step at a time with
-  `volume(intersect_3d(as_voxel(proxy, time = i), shape))`.
-- **`SpatVoxel` / `SpatEnvelope`:** stay terra classes and become views
-  of one time step of the core object, so the existing terra-based tools
-  keep working on a slice.
+  volumes (#159). Overlap through time is measured one step at a time
+  (see [The core object and its views](#the-core-object-and-its-views)).
+- **`SpatVoxel` / `SpatEnvelope`:** terra classes. A `SpatVoxel` is a
+  view of one time step of the core object, and a `SpatEnvelope` is a
+  shape on the same kind of grid, so the terra-based tools work on both.
   - **Builder** (#152): `as_voxel(proxy, time = ...)` reads one time
     step, chosen by step number or date, and builds the `SpatRaster`:
     - extent from the cell edges, with the CRS always set;
@@ -637,13 +761,18 @@ Jay Matsushiba on 2 November 2026 (#112).
     is a breaking change, in NEWS (#152).
 - **Block reads:** ncdf4 reads one box of index space per call
   (`ncvar_get()` with `start` and `count`), and compressed netCDF-4
-  decompresses whole chunks. Today the extraction functions make one
-  call per observation, or per buffer cell and time step. In the three
-  steps, each shape is read on its own, as one cropped window per time
-  step (`crop()` then
-  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)).
-  Block reads for many shapes were dropped with the coverage function on
-  23 November 2026 (#115). For many points,
+  decompresses whole chunks. In the three steps, each polygon (a buffer,
+  an area, a buffered track sample) is read on its own, as one cropped
+  window per time step (`crop()` then
+  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md));
+  [`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md),
+  [`extract_to_area()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_area.md)
+  and buffered tracks in
+  [`extract_to_track()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_track.md)
+  read this way. Block reads for many shapes were dropped with the
+  coverage function on 23 November 2026 (#115). Points, as in
+  [`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md)
+  and unbuffered tracks, are read in batches per time step:
   [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html)
   on a `SpatProxy` matches every point to a time step, reads each step
   once cropped to its points, and splits a step into groups of nearby
@@ -660,24 +789,25 @@ Jay Matsushiba on 2 November 2026 (#112).
     by Jay Matsushiba on 24 November 2026 (#166), replacing the 23
     November 2026 decision in \#115 to document this as a known
     limitation.
-- **Nearest depth with missing layers:** `mask()` and
+- **Nearest depth with missing layers:** `mask()` on a voxel and
   [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html)
   on a `SpatProxy` use
   [`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md)’s
   names for the point depth rules (#177, renamed by Jay Matsushiba on 26
   November 2026). Their default, `"nearest"`, takes the level nearest
-  the point’s depth, skipping levels without a value, so the rebuilt
+  the point’s depth, skipping levels without a value, so
   [`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md)
-  (#116) keeps skipping empty levels. `method = "nearest_level"` and
+  (#116) skips empty levels. `method = "nearest_level"` and
   [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
   take the level nearest the point’s depth, even if it has no value (see
   [Intersect: spatial query](#intersect-spatial-query)).
 - **Extraction:**
   [`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md),
-  [`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md)
+  [`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md),
+  [`extract_to_area()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_area.md)
   and
   [`extract_to_track()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_track.md)
-  become convenience wrappers over the exported functions of the three
+  are convenience wrappers over the exported functions of the three
   steps, with no new functions or helpers (see [Combined
   functions](#package-design-build-intersect-summarise) and [Extraction
   on the three steps](#extraction-on-the-three-steps)).
@@ -686,21 +816,21 @@ Jay Matsushiba on 2 November 2026 (#112).
   [`extract_to_track()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_track.md)
   can’t keep their output (see [Combined
   functions](#package-design-build-intersect-summarise)). Opening and CF
-  handling happen in the core object. Matching a shape to a time step
-  moves into
-  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md),
-  matching a point to a cell and depth level moves into the point
-  methods of
+  handling happen in the core object.
+  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
+  matches a shape to its time steps,
+  [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html)
+  on a `SpatProxy` and the point methods of
   [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
-  and `mask()`, and the statistics move into
-  [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md).
-  The steps accept any source of the core object: a netCDF file or
-  series, a Zarr store, or a `SpatVoxel`. Area extraction becomes
+  and `mask()` match a point to a cell and depth level, and
+  [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)
+  computes the statistics. The steps accept any source of the core
+  object: a netCDF file or series, or a `SpatVoxel`. Area extraction is
   `mask()` on a voxel read from the core object, so
   [`extract_to_area()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_area.md)
   works on netCDF files and voxels alike.
 
-#### Open questions
+### Open questions
 
 - **Zarr layouts:** Copernicus Marine serves each product chunked by
   time step (for maps) and by location (for time series). How the core
@@ -708,7 +838,7 @@ Jay Matsushiba on 2 November 2026 (#112).
 - **ncdfCF:** revisit at its 1.0 release or if native model grids come
   into scope.
 
-#### First step: stars and ncdfCF trial (#112)
+### First step: stars and ncdfCF trial (#112)
 
 Done. The trial
 ([`dev/data-model-trial.md`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/dev/data-model-trial.md))
@@ -739,7 +869,7 @@ decisions above:
   [`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md)
   took 76–434 s for one buffer that a single box read handles in 4–7 s.
 
-#### Vector class: `SpatVector3D`
+### Vector class: `SpatVector3D`
 
 The raster side already has 3D classes built on
 [`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html).
@@ -789,11 +919,12 @@ Rules:
   Full 3D volumes (overhangs, several depth bands in one column) are out
   of scope.
 - **Polygon surfaces:** `top` and `bottom` are each a constant (first
-  version); later, a named shape with parameters (e.g. an ellipsoid
-  buffer), a raster (e.g. relative to GEBCO bathymetry), or, as a
-  fallback, a function of position. Every form reduces to “depth
-  interval at these positions”, so adding a shape doesn’t change
-  extraction code. `top <= bottom` everywhere in the polygon.
+  version); later (#117, low priority), a named shape with parameters
+  (e.g. an ellipsoid buffer) or, as a fallback, a function of position.
+  Raster surfaces (e.g. relative to GEBCO bathymetry) were dropped (#174
+  closed). Every form reduces to “depth interval at these positions”, so
+  adding a shape doesn’t change extraction code. `top <= bottom`
+  everywhere in the polygon.
 - **Volume** is defined for polygons only.
   [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md)
   on points or lines is an error suggesting buffering, as area only
@@ -819,22 +950,21 @@ Rules:
   `c("SpatVoxel", "SpatEnvelope", "SpatVector3D")`; its docs note that
   only polygons have volume.
 
-#### Extraction on the three steps
+### Extraction on the three steps
 
 The three steps are the package design (see [Package
 design](#package-design-build-intersect-summarise)). **Decision:** there
 is no coverage function. Users loop over their shapes one at a time, as
-a vignette will show. Decided by Jay Matsushiba on 23 November 2026
-(#115, \#116), replacing the planned `coverage_3d()`, its table of cells
-and weights, and its block reads. This section plans the parts
-extraction still needs: picking out one shape, cropping a proxy to a
+[`vignette("workflow-values-in-shapes")`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/workflow-values-in-shapes.md)
+shows. Decided by Jay Matsushiba on 23 November 2026 (#115, \#116),
+replacing the planned `coverage_3d()`, its table of cells and weights,
+and its block reads. This section describes the parts the extraction
+functions are built on: picking out one shape, cropping a proxy to a
 shape, time matching in
 [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md),
-per-level cell volume and
+the point methods of the intersect functions (#168), per-level cell
+volume and
 [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md).
-The point methods for the intersect functions are done (#168). Function
-names marked “planned” are working names, to be settled in the issue for
-each step.
 
 *1. Build.* `SpatVector3D` builders create shapes without reading the
 data they will be compared with.
@@ -866,29 +996,31 @@ uses the `_3d` suffix like
 - A `SpatVector3D` holds one or more features, each with an ID that the
   later steps keep. One row of an observation table becomes one point; a
   buffer around it becomes one polygon.
-- Sampling a track (vertices, even spacing, one sample per cell) is a
-  build step: it turns lines into points, which can then be buffered.
-  The check that each track segment stays in water belongs here too, so
-  invalid samples are marked before anything is read.
+- Sampling a track is a build step:
+  [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)
+  turns lines into points (#173), which can then be buffered. One sample
+  per grid cell and the check that each track segment stays in water
+  belong here too, so invalid samples are marked before anything is
+  read; both are planned in \#189.
 - Converting between classes (`SpatVector3D` polygons to `SpatEnvelope`
   on a template grid, envelope to voxel) is also a build step.
-- *(planned)* `x[i]` picks out features of a `SpatVector3D`, keeping
-  their IDs, so a loop can take one shape at a time.
+- `x[i]` picks out features of a `SpatVector3D`, keeping their IDs, so a
+  loop can take one shape at a time.
 - Reading the data for a shape is a build step too:
   `as_voxel(crop(proxy, shape), time = shape)` reads only the cells
-  around the shape. *(planned)* `crop()` of a `SpatProxy` takes an
-  extent or a `SpatRaster` today; taking a `SpatVector3D` needs `ext()`
-  and `crs()` methods for `SpatVector3D`. *(planned)* `time` takes a
-  date-time or a shape, and the time step is chosen by the nearest or
-  exact rule (`time_match`, from
+  around the shape. `crop()` of a `SpatProxy` takes a `SpatVector3D`
+  through its `ext()` and `crs()` methods (#166), as well as an extent
+  or a `SpatRaster`. `time` takes a date-time or a shape (#169), and the
+  time step is chosen by the nearest or exact rule (`time_match`, from
   [`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md)),
   with `max_time_diff` capping how far a nearest match may be. A
   date-time gives one voxel. A shape always gives a list with one voxel
   per time step it covers, even if it covers only one; a shape without a
   time on a source with one time step (such as a WOA climatology) gives
   a list of one. On a source with several time steps, a shape without a
-  time stops with an error asking for `time`, so a whole series is never
-  read by accident. Decided by Jay Matsushiba on 23 November 2026.
+  time stops with an error that says to pass `time`, so a whole series
+  is never read by accident. Decided by Jay Matsushiba on 23 November
+  2026.
 
 *2. Intersect.* Intersection finds where shapes and data meet. It
 doesn’t read files: the data for a shape were read into a voxel in the
@@ -986,10 +1118,11 @@ results <- do.call(rbind, results)
   and `per_cell = TRUE` (one total per water column) and the total are
   sums of it.
 
-#### Order of work
+### Order of work
 
 Each step has its own issue, and each PR branches off `main`. Status as
-of 28 November 2026.
+of 30 November 2026: steps 1 to 8 are done, and step 9 moved to other
+issues.
 
 1.  **Document the current split:** which functions take netCDF and
     which take `SpatVoxel` (README function overview and each function’s
@@ -1001,7 +1134,8 @@ of 28 November 2026.
     before steps 3 and 4, although the plan from \#99 listed it after
     them, because its result decides what those steps build towards. It
     also settled the grids in scope, where voxels keep depth and time,
-    and that the extraction functions may be retired.
+    and that the extraction functions might be retired (reversed in
+    \#116: they are kept as convenience wrappers).
 3.  **Move the shared CF/netCDF helpers** for sources, dimension
     detection, reading, longitude and latitude, depth and bounds out of
     `R/extract_to_points.R` into `R/netcdf-sources.R`,
@@ -1046,8 +1180,11 @@ of 28 November 2026.
     now do. Split out of \#113: volume through time, including reads in
     groups of depth layers when one time step is too large for memory
     (#159, *done* in \#171); remote Zarr (#151); extraction on the core
-    object (#116). After the core object: the utility that writes a
-    time-sorted copy of a file (see Direction, Time decoding).
+    object (#116). There is no time-sorting utility: files with time out
+    of order are sorted with CDO’s `sorttimestamp`, which
+    [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)’s
+    error names (decided by Jay Matsushiba on 30 November 2026, \#99;
+    see Direction, Time decoding).
 6.  **Add `SpatVector3D`** with `geomtype()`,
     [`as_vector3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_vector3d.md)
     and sf input: points and lines with per-vertex depth and time, and
@@ -1068,8 +1205,7 @@ of 28 November 2026.
     / `mask()` /
     [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md)
     methods for `SpatVector3D`, and what the per-shape loop needs**
-    (#115). *In progress:* the first PR (#158, merged 23 November 2026)
-    adds
+    (#115). *Done:* the first PR (#158, merged 23 November 2026) adds
     [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md)
     for polygons,
     [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md),
@@ -1103,7 +1239,7 @@ of 28 November 2026.
     workflow vignettes** for points, buffers, tracks and areas. Then,
     one function per PR, rebuild each extraction function as a
     convenience wrapper over the exported step functions, adding no new
-    functions or helpers (#116). *In progress:*
+    functions or helpers (#116). *Done:*
     [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)
     and per-level cell volume are done (#167), and the workflow article
     from step 7 covers points, buffers, tracks and areas (#105). The
@@ -1144,11 +1280,11 @@ of 28 November 2026.
     [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md),
     `mask()` and
     [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)
-    for buffers around the samples, is in review (#183). It drops the
-    same features, and also land checks and one sample per grid cell,
-    which are planned for
+    for buffers around the samples, is done (#183). It drops the same
+    features, and also land checks and one sample per grid cell, which
+    are planned for
     [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)
-    (step 9). It removes the old point and track extraction code. The
+    in \#189. It removes the old point and track extraction code. The
     fast path for many points,
     [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html)
     on a `SpatProxy` with `SpatVector3D` points, is done (#163); the
@@ -1156,25 +1292,27 @@ of 28 November 2026.
     and
     [`extract_to_track()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_track.md)
     wrappers build on it.
-9.  **Add track sampling** as a build step and buffered tracks (#105);
-    then named shapes, raster and function surfaces for polygons (#117).
-    *In progress:*
+9.  ~~**Add track sampling** as a build step and buffered tracks (#105);
+    then named shapes and surfaces for polygons (#117).~~ *Moved out of
+    \#99* on 30 November 2026 (decision by Jay Matsushiba):
     [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)
-    samples lines into points (#173). The workflow article shows
+    samples lines into points (#173), and the workflow article shows
     buffered tracks with
     [`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md)
     and
-    [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md).
-    Next are checking whether track segments cross land and one sample
-    per grid cell, then \#117.
+    [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md)
+    (#176). One sample per grid cell and checking whether track segments
+    cross land are planned in \#189; named shapes and function surfaces
+    for polygons in \#117 (low priority). Raster surfaces were dropped
+    (#174 closed).
 
-The existing tests for both models, including the buffer and track
-tests, define the expected behaviour. They keep passing for the
-wrappers, except where a wrapper’s output changes (as
+The tests from before the core object, including the buffer and track
+tests, defined the expected behaviour. They kept passing for the
+wrappers, except where a wrapper’s output changed (as
 [`extract_to_buffer()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_buffer.md)‘s
-does; see [Combined
+did; see [Combined
 functions](#package-design-build-intersect-summarise)), where the tests
-are updated with the change. New tests check that the same synthetic
+were updated with the change. New tests check that the same synthetic
 data gives the same values from a netCDF file, the core object and the
 matching `SpatVoxel`. API changes (`woa_load_nc()` removed, what the
 voxel constructors return, depths stored in
@@ -1235,8 +1373,8 @@ design](#package-design-build-intersect-summarise)).
 ### Intersect: spatial query
 
 Three functions handle pairs of 3D objects (`SpatEnvelope`, `SpatVoxel`,
-and `SpatVector3D`, so far polygons only), or a 3D object with a 2D one
-(a `SpatRaster` footprint, or polygons). A 2D object restricts the shape
+and `SpatVector3D` polygons and points), or a 3D object with a 2D one (a
+`SpatRaster` footprint, or polygons). A 2D object restricts the shape
 horizontally and leaves its depths alone. - **`intersect_3d(x, y)`**:
 the 3D space the two share. Two envelopes intersect their depth
 intervals; two voxels keep the levels both occupy; an envelope is placed
@@ -1253,7 +1391,9 @@ voxel’s own levels, so the caller cannot misalign them.
 `SpatVector3D` methods (polygons and points with an envelope, a voxel or
 polygons exist; lines aren’t compared directly: buffer them with
 [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md),
-or sample along them as a track, \#105): - **Vector with vector**:
+or sample along them with
+[`sample_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/sample_3d.md),
+\#105): - **Vector with vector**:
 [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
 intersects the geometries, the depths and the time intervals. Time
 intervals include both ends, a feature without a time overlaps any time,
@@ -1283,7 +1423,7 @@ with `method`, `mask()` can keep the nearest level with a value, the
 bottom or the surface instead (#177). On an envelope, it is the cell
 where the point’s depth lies within the interval. `mask(voxel, x)` keeps
 the voxel values in the cells and levels `x` reaches. - **Vector with a
-data source**: no separate function. *(planned)*
+data source**: no separate function.
 `as_voxel(crop(proxy, shape), time = shape)` reads the data around a
 shape, and `mask()` keeps the values inside it; users loop over shapes
 (see [Extraction on the three steps](#extraction-on-the-three-steps)).
@@ -1301,12 +1441,10 @@ dispatch target only for generics without a `SpatRaster` method.
 
 ### Summarise: extraction
 
-The `extract_to_*()` functions below exist now and combine two or three
-steps; each is to be kept as a convenience wrapper over the steps’
-exported functions (#116). Volume extraction uses `mask()` from the
-intersect step, followed by a summary; see [Package
-design](#package-design-build-intersect-summarise). Items marked
-*(planned)* aren’t implemented yet.
+The `extract_to_*()` functions below combine two or three steps; each is
+a convenience wrapper over the steps’ exported functions (#116). Volume
+extraction uses `mask()` from the intersect step, followed by a summary;
+see [Package design](#package-design-build-intersect-summarise).
 
 - **Point extraction**.
   [`extract_to_point()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_point.md)
@@ -1352,14 +1490,15 @@ design](#package-design-build-intersect-summarise). Items marked
   envelope, `bounds` sets whether a depth level counts when the envelope
   reaches its top or its midpoint. The Getting Started vignette uses
   this to get temperatures within a species’ 3D range.
-- **Extraction at a `SpatVector3D`** *(in progress, \#115 and \#116)*.
-  For each shape, `as_voxel(crop(proxy, shape), time = shape)` reads its
-  time steps, `mask()` keeps the values in the cells and levels it
-  covers, and
+- **Extraction at a `SpatVector3D`** (#115, \#116). For each shape,
+  `as_voxel(crop(proxy, shape), time = shape)` reads its time steps,
+  `mask()` keeps the values in the cells and levels it covers, and
   [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)
   turns them into statistics. Observations are points, buffers and areas
   are polygons, and tracks are sampled into points, so this one path
-  replaces the separate code in each function above.
+  replaced the separate code in each function above. For many points,
+  [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html)
+  on a `SpatProxy` takes the values directly (#163).
 
 ### Summarise: volume calculations
 
@@ -1389,8 +1528,8 @@ design](#package-design-build-intersect-summarise). Items marked
   [`buffer_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/buffer_3d.md).
   Overlap is measured on
   [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)’s
-  result, as for envelopes. *(planned)* Exact formulas for named shapes
-  (sphere, ellipsoid) and sampling across the polygon for raster or
+  result, as for envelopes. *(planned, \#117)* Exact formulas for named
+  shapes (sphere, ellipsoid) and sampling across the polygon for
   function surfaces.
 
 ### Utilities
@@ -1417,16 +1556,19 @@ design](#package-design-build-intersect-summarise). Items marked
   downward, but GEBCO bathymetry is negative below sea level. The voxel
   constructor flips it and clamps land to 0. Document which convention
   any new argument uses.
-- **`ncdf4` vs `terra`**. Point, buffer and track extraction read netCDF
-  directly with `ncdf4`, reading only the cells each observation needs.
-  Large raster operations (1000s of cells), like extracting areas and
-  volumes, use `terra`. This split is planned to become one model; see
-  [Data model](#data-model). Until then, say in each function’s docs
-  which input it takes.
+- **`ncdf4` vs `terra`**. netCDF files with depth or time are read with
+  `ncdf4`, only through the core object
+  ([`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)),
+  only the cells and time steps each step needs; terra reads 2D netCDF
+  files without time, such as GEBCO bathymetry
+  ([`load_gebco_bathymetry()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/load_gebco_bathymetry.md)).
+  Raster operations on what is in memory, like masks, areas and volumes,
+  use `terra`; see [Data model](#data-model). Say in each function’s
+  docs which class it takes.
 - **Time.** Times are decoded from CF units on the standard calendars
-  and matched to observations in UTC. Decoding uses CFtime (#111). Only
-  the netCDF model has a time dimension for now; see [Data
-  model](#data-model).
+  and matched to observations in UTC. Decoding uses CFtime (#111). Time
+  is a dimension of the `SpatProxy`; a `SpatVoxel` shows one time step;
+  see [Data model](#data-model).
 
 ## Future directions
 

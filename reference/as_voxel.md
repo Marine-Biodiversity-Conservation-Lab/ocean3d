@@ -41,8 +41,8 @@ as_voxel(
   which keeps their depths only when each has them set; otherwise pass
   `depths`), or an existing
   [SpatVoxel](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatVoxel-class.md).
-  This is how gridded data enter the `SpatVoxel` model: describe a
-  netCDF file with
+  This is how gridded data are read into memory as a `SpatVoxel`:
+  describe a netCDF file with
   [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
   and pass the proxy here, which reads the time steps you choose with
   `time`. Crop the proxy first with
