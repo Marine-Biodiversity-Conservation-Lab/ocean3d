@@ -7,11 +7,8 @@
 create_study_raster(layers, res = 0.01, crs = "EPSG:4326")
 }
 \arguments{
-\item{layers}{List of sf, sfc, SpatVector, SpatRaster (including
-\link[=SpatVoxel-class]{SpatVoxel} and \link[=SpatEnvelope-class]{SpatEnvelope}), \link[=SpatProxy-class]{SpatProxy} or
-\link[=SpatVector3D-class]{SpatVector3D} objects. The output extent will cover all objects.
-Each is projected to \code{crs} first; for a \code{SpatProxy} or a \code{SpatVector3D},
-the outline of its extent is projected, so no values are read.}
+\item{layers}{List of sf, sfc, SpatVector, or SpatRaster objects. The output
+extent will cover all objects.}
 
 \item{res}{Numeric vector of length 1 or 2. Cell resolution in units of
 \code{crs} (degrees for lon/lat). Default \code{0.01} (~1 km at equator).}

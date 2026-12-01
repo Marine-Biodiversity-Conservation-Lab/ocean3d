@@ -1171,8 +1171,18 @@ setMethod("crop", "SpatProxy", function(x, y, ...) {
   if (!inherits(y, "SpatExtent")) {
     crs <- terra::crs(y)
     if (nzchar(crs) && nzchar(x@crs) && !terra::same.crs(crs, x@crs)) {
+      # Points along the box's edges, so the projected extent also reaches
+      # where a curved projection (a polar one, say) bends an edge beyond
+      # its corners.
+      # An area with no width or height, such as a single point, has no
+      # edge to add points along.
       e <- as.vector(terra::ext(y))
-      projected <- terra::project(.extent_outline(terra::ext(y), crs), x@crs)
+      span <- max(e[["xmax"]] - e[["xmin"]], e[["ymax"]] - e[["ymin"]])
+      box <- terra::as.polygons(terra::ext(y), crs = crs)
+      if (span > 0) {
+        box <- terra::densify(box, interval = span / 100, flat = TRUE)
+      }
+      projected <- terra::project(box, x@crs)
       y <- terra::ext(projected)
       # A box across the antimeridian: going round its edge, the projected
       # longitude jumps between 180 and -180 (consecutive points more than
@@ -1307,19 +1317,6 @@ setMethod("crop", "SpatProxy", function(x, y, ...) {
   list(index = c(east_run, west_run),
        shift = c(rep(if (west_side) -360 else 0, length(east_run)),
                  rep(if (west_side) 0 else 360, length(west_run))))
-}
-
-# The outline of extent `e` in `crs` as a polygon, with points along its
-# edges, so that once projected its extent also reaches where a curved
-# projection (a polar one, say) bends an edge beyond its corners. An extent
-# with no width or height, such as a single point, has no edge to add points
-# along. Used by crop() on a proxy and by create_study_raster().
-.extent_outline <- function(e, crs) {
-  v <- as.vector(e)
-  span <- max(v[["xmax"]] - v[["xmin"]], v[["ymax"]] - v[["ymin"]])
-  box <- terra::as.polygons(e, crs = crs)
-  if (span > 0) box <- terra::densify(box, interval = span / 100, flat = TRUE)
-  box
 }
 
 #' @rdname SpatProxy-class
