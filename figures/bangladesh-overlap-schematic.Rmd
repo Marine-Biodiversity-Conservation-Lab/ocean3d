@@ -6,10 +6,12 @@ output: html_document
 <!--
 This is NOT a package vignette. It is the source that builds the conceptual
 schematic for the Bangladesh analysis (figures/fig-overlap-schematic.png). It
-lives in figures/ and is excluded from the built package via .Rbuildignore.
-Render it to regenerate the figure (ggsave writes into figures/ whether run from
-the project root or here); it depends on tidyterra, patchwork, and sf, plus the
-GEBCO and World EEZ files referenced in the Bangladesh vignette.
+lives in figures/ and is excluded from the built package via .Rbuildignore. The
+chunks are `eval = FALSE`, so rendering shows only the code; to regenerate the
+figure, run the chunks in order in an R session (ggsave writes into figures/
+whether run from the project root or here). It depends on ggplot2 (>= 4.0.0),
+tidyterra, patchwork, sf and dplyr, plus the GEBCO and World EEZ files
+referenced in the Bangladesh vignette.
 
 Supersedes an earlier hexagonal-grid version of this schematic. The analysis it
 illustrates is vignettes/articles/bangladesh-fisheries-3d-overlap.Rmd.
@@ -96,9 +98,9 @@ bangladesh_eez <- sf::st_read(
 ) |>
   rename(geometry = "_ogr_geometry_")
 
-# Lambert Azimuthal Equal Area centred on Bangladesh waters: this is what makes
-# every cell the same size on the ground, and so what licenses treating
-# the cell area as a constant when converting depth intervals to volumes.
+# Lambert Azimuthal Equal Area centred on Bangladesh waters, as in the
+# analysis: every cell is the same size on the ground, as Panel A draws them.
+# volume() measures each cell's area with terra::cellSize().
 bangladesh_crs <- "+proj=laea +lat_0=22 +lon_0=90 +datum=WGS84 +units=m"
 
 # Grid resolution in metres. The Bangladesh analysis runs at 1000 m; this figure
@@ -241,7 +243,8 @@ inset_rast <- terra::crop(seafloor_eez, inset_ext)
 
 # One polygon per cell, boundaries drawn. aggregate = FALSE keeps cells separate
 # instead of dissolving equal-valued neighbours into one shape.
-inset_polys <- terra::as.polygons(inset_rast, aggregate = FALSE, na.rm = TRUE) |>
+inset_polys <- inset_rast |>
+  terra::as.polygons(aggregate = FALSE, na.rm = TRUE) |>
   sf::st_as_sf()
 
 p_inset <- ggplot() +
@@ -387,22 +390,20 @@ species_bot_nominal <- 250       # IUCN / study depth limit, before the bed
 fishery_top <- 0
 fishery_bot <- 120
 
-# The highlighted cell on its own, as a one-cell grid, so every number below
-# refers to the cell the panels draw.
-cell_grid <- terra::rast(focus_ext, nrows = 1, ncols = 1, crs = bangladesh_crs)
-
-# Build, intersect and summarise for one cell over a bed `bed_m` deep, as the
-# Bangladesh vignette does for every cell. vect_to_envelope() stops when the bed
-# leaves no water for a feature; the feature is then absent (NULL), as the
-# analysis drops that cell.
+# Build and intersect for one cell over a bed `bed_m` deep, as the Bangladesh
+# vignette does for every cell. The grid is the highlighted cell on its own,
+# taken from `focus_vect`, so every number refers to the cell the panels draw.
+# A feature whose upper depth is at or below the bed has no water in the cell:
+# it is absent (NULL), as vect_to_envelope() drops that cell in the analysis.
+# Any other problem, such as swapped depth limits, stops with
+# vect_to_envelope()'s own error.
 cell_envelopes <- function(bed_m) {
+  cell_grid <- terra::rast(focus_vect, nrows = 1, ncols = 1)
   bed <- terra::setValues(cell_grid, bed_m)
   build <- function(top, bot) {
-    tryCatch(
-      vect_to_envelope(focus_vect, cell_grid,
-                       depth_min = top, depth_max = list(bot, bed)),
-      ocean3d_error_envelope_empty = function(e) NULL
-    )
+    if (!is.na(bed_m) && bed_m <= top) return(NULL)
+    vect_to_envelope(focus_vect, cell_grid,
+                     depth_min = top, depth_max = list(bot, bed))
   }
   species <- build(species_top, species_bot_nominal)
   fishery <- build(fishery_top, fishery_bot)
@@ -489,23 +490,26 @@ spread_labels <- function(ty, top, bot) {
   out
 }
 
-# Build one complete column panel from cell_envelopes()'s result for a bed
-# `seafloor_m` deep. The species' stated lower limit, `species_bot_nominal`
-# (set above), tells the label whether vect_to_envelope() truncated it at this
-# cell's bed.
-column_panel <- function(envs, seafloor_m, title) {
+# Build one complete column panel for a bed `seafloor_m` deep. The envelopes
+# are built here, from the current depth knobs, so the slabs, the bed and the
+# labels always agree. Comparing a drawn lower depth with the stated one
+# (`species_bot_nominal`, `fishery_bot`, set above) tells the label whether
+# vect_to_envelope() cut it at this cell's bed.
+column_panel <- function(seafloor_m, title) {
 
+  envs <- cell_envelopes(seafloor_m)
   sp <- cell_depths(envs$species)
   fi <- cell_depths(envs$fishery)
   ov <- cell_depths(envs$overlap)
-  species_top <- sp[["depth_min"]]
-  species_bot <- sp[["depth_max"]]
-  fishery_top <- fi[["depth_min"]]
-  fishery_bot <- fi[["depth_max"]]
-  overlap_top <- ov[["depth_min"]]
-  overlap_bot <- ov[["depth_max"]]
-  was_clamped <- !is.na(species_bot) && species_bot < species_bot_nominal
-  has_overlap <- !is.na(overlap_top)
+  sp_top <- sp[["depth_min"]]
+  sp_bot <- sp[["depth_max"]]
+  fi_top <- fi[["depth_min"]]
+  fi_bot <- fi[["depth_max"]]
+  ov_top <- ov[["depth_min"]]
+  ov_bot <- ov[["depth_max"]]
+  species_clamped <- !is.na(sp_bot) && sp_bot < species_bot_nominal
+  fishery_clamped <- !is.na(fi_bot) && fi_bot < fishery_bot
+  has_overlap <- !is.na(ov_top)
 
   # Partition the column into DISJOINT depth bands and draw each exactly once.
   # The three slabs share one footprint, so drawing them as three overlapping
@@ -517,7 +521,7 @@ column_panel <- function(envs, seafloor_m, title) {
   # equivalent and gives every band the same, uniform alpha.
   # An absent feature's NA depths drop out of the edges and match no band.
   edges <- sort(unique(stats::na.omit(
-    c(species_top, species_bot, fishery_top, fishery_bot)
+    c(sp_top, sp_bot, fi_top, fi_bot)
   )))
   bands <- data.frame(top = head(edges, -1), bot = tail(edges, -1))
   bands$mid <- (bands$top + bands$bot) / 2
@@ -528,10 +532,11 @@ column_panel <- function(envs, seafloor_m, title) {
   within <- function(top, bot) {
     !is.na(top) & bands$mid > top & bands$mid < bot
   }
-  bands$fill <- NA_character_
-  bands$fill[within(fishery_top, fishery_bot)] <- col_fishery
-  bands$fill[within(species_top, species_bot)] <- col_species
-  bands$fill[within(overlap_top, overlap_bot)] <- col_intersect
+  # rep() so a column with no bands (a bed above both features) still works.
+  bands$fill <- rep(NA_character_, nrow(bands))
+  bands$fill[within(fi_top, fi_bot)] <- col_fishery
+  bands$fill[within(sp_top, sp_bot)] <- col_species
+  bands$fill[within(ov_top, ov_bot)] <- col_intersect
   bands <- bands[!is.na(bands$fill) & bands$bot > bands$top, , drop = FALSE]
 
   # Drawn shallowest first, so each band's top face paints over the one above it
@@ -566,12 +571,12 @@ column_panel <- function(envs, seafloor_m, title) {
 
   targets <- rbind(
     surface = at(cell_mid - surf * 0.8, cell_mid + surf * 0.8, 0),
-    sp_top  = at(0, 0.5, species_top),
-    sp_bot  = at(0, 0.5, species_bot),
-    fi_top  = at(0.5, 0, fishery_top),
-    fi_bot  = at(0.5, 0, fishery_bot),
+    sp_top  = at(0, 0.5, sp_top),
+    sp_bot  = at(0, 0.5, sp_bot),
+    fi_top  = at(0.5, 0, fi_top),
+    fi_bot  = at(0.5, 0, fi_bot),
     bed     = at(0, 0, seafloor_m),
-    overlap = at(0, 0, (overlap_top + overlap_bot) / 2)
+    overlap = at(0, 0, (ov_top + ov_bot) / 2)
   )
 
   # A label is NA, and left out, where its feature is absent.
@@ -580,20 +585,27 @@ column_panel <- function(envs, seafloor_m, title) {
   }
   labels <- c(
     surface = "Sea surface (0 m)",
-    sp_top  = depth_label("Upper depth of species", species_top),
+    sp_top  = depth_label("Upper depth of species", sp_top),
     sp_bot  = depth_label(
-      if (was_clamped) {
+      if (species_clamped) {
         "Lower depth of species\nclamped to seafloor"
       } else {
         "Lower depth of species"
       },
-      species_bot
+      sp_bot
     ),
-    fi_top  = depth_label("Upper depth of fishery", fishery_top),
-    fi_bot  = depth_label("Lower depth of fishery", fishery_bot),
+    fi_top  = depth_label("Upper depth of fishery", fi_top),
+    fi_bot  = depth_label(
+      if (fishery_clamped) {
+        "Lower depth of fishery\nclamped to seafloor"
+      } else {
+        "Lower depth of fishery"
+      },
+      fi_bot
+    ),
     bed     = paste0("Seafloor depth of grid cell (", seafloor_m, " m)"),
     overlap = if (has_overlap) {
-      paste0("Overlap volume (", overlap_top, "-", overlap_bot, " m)")
+      paste0("Overlap volume (", ov_top, "-", ov_bot, " m)")
     } else {
       NA_character_
     }
@@ -657,7 +669,6 @@ fishery stops at 120 m, so the species' depth refuge runs from 120 to 250 m.
 
 ```{r panel-b}
 p_column <- column_panel(
-  envs       = envs_b,
   seafloor_m = seafloor_m,
   title      = "B. Deep cell: species sits clear of the seafloor"
 )
@@ -688,7 +699,6 @@ sapply(envs_c, cell_depths)
 cell_volumes(envs_c)
 
 p_column_shallow <- column_panel(
-  envs       = envs_c,
   seafloor_m = shallow_seafloor_m,
   title      = "C. Shallow cell: species range clamped to the seafloor"
 )
@@ -711,8 +721,8 @@ fig_overlap_schematic <- (p_map_inset | p_column | p_column_shallow) +
   plot_layout(widths = c(1.1, 1, 1))
 fig_overlap_schematic
 
-# Always write into the figures/ directory, whether render runs from the project
-# root or from figures/ itself.
+# Always write into the figures/ directory, whether the chunks run from the
+# project root or from figures/ itself.
 fig_dir <- if (basename(getwd()) == "figures") "." else "figures"
 ggsave(
   filename = file.path(fig_dir, "fig-overlap-schematic_raw.pdf"),
