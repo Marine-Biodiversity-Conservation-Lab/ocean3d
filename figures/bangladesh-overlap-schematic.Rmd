@@ -46,7 +46,7 @@ arithmetic, not a count of occupied depth bins.
 - **Panel C** — the same species and fishery over a shallow cell with a 200 m
   bed, where the species' 250 m lower limit is truncated at the seafloor.
 
-The three quantities Panel B shows are exactly the ones the analysis computes:
+Panel B shows the three quantities the analysis computes:
 
 | Panel B element | Analysis quantity |
 |---|---|
@@ -722,8 +722,8 @@ in Inkscape are `label_x` (how far the stack sits from the drawing),
   every interval is truncated at the cell's bed before any overlap is computed.
   Whether that truncation is visible in Panel B depends on the focus cell: it
   bites only when the nominal limit is deeper than that cell's bed.
-- `intersect_3d()` intersects the two clamped intervals, and `volume()`
-  multiplies the resulting thickness by the cell area. Summed over cells, that
-  is the overlap volume the analysis reports.
+- `intersect_3d()` keeps the depth range both truncated intervals share, and
+  `volume()` multiplies its thickness by the cell area and adds up the cells.
+  The result is the overlap volume the analysis reports.
 - The gap between the teal slab and the seafloor is the **depth refuge**: water
   the species occupies that the fishery does not reach.

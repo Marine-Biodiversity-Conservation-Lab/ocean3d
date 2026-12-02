@@ -296,9 +296,10 @@ names(ocean)   # one layer per standard depth
 
 That model is a stack of cubes: at every ocean cell, the water column from the
 surface (0 m) down to the seafloor is sliced into voxels at the standard depths,
-with the deepest voxel clamped to the local seafloor. That is exactly the volume
-[vect_to_envelope()] fills for a feature, that [intersect_3d()] overlaps with
-another feature and that [volume()] measures.
+with the deepest voxel clamped to the local seafloor. [vect_to_envelope()] gives
+a feature one depth range per cell in this water column, and
+[envelope_to_voxel()] puts that range on these voxels. [intersect_3d()] finds
+where two features overlap, and [volume()] measures the result.
 
 We render it with `rayrender`, which builds a path-traced scene from real 3D
 primitives — one solid, opaque plate per voxel. First we expand the seafloor and
@@ -504,9 +505,7 @@ own, its footprint shrinking with depth as the rising seafloor drops out cells;
 Panel E drops those same plates to their true depths — spaced finely near the
 surface and widening below — their clamped bottoms tracing the seabed that Panel
 B renders as a surface: short over the shallow shelf and reaching deep in the
-south-east, absent over the north-west land. These plates are the same voxels [vect_to_envelope()] fills for a
-feature, that [intersect_3d()] overlaps with another feature and that
-[volume()] measures. Because
+south-east, absent over the north-west land. Because
 `rayrender` path-traces real geometry, the render is deterministic and needs no
 browser or `webshot` step — `render_scene()` writes the PNG directly.
 
@@ -555,4 +554,4 @@ manuscript. All three live here in `figures/` alongside this source.
   representations, the 2.5D [SpatEnvelope-class] and the 3D [SpatVoxel-class].
 - The output is a voxelized ocean: per-cell columns of cubes clamped to the
   seafloor, which [vect_to_envelope()], [intersect_3d()] and [volume()]
-  operate on directly.
+  work on.
