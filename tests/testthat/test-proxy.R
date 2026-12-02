@@ -671,3 +671,114 @@ test_that("a proxy of a URL source is read, opened or given as a path", {
   expect_identical(y@source$path, url)
   expect_identical(.read_proxy_window(y), .read_proxy_window(x))
 })
+
+# ---- crs(), ext() and time() ------------------------------------------------
+
+test_that("crs() gives the CRS as_proxy() read, from every source", {
+  etrs89 <- terra::crs("EPSG:4258")
+  plain <- make_grid_file()
+  mapped <- make_grid_file()
+  on.exit(unlink(c(plain, mapped)), add = TRUE)
+  add_mapping(mapped, wkt = etrs89)
+
+  # Without a grid mapping, EPSG:4326; with one, the mapping's WKT.
+  p <- as_proxy(plain, var = "temp")
+  expect_identical(terra::crs(p), terra::crs("EPSG:4326"))
+  expect_identical(terra::crs(as_proxy(mapped)), etrs89)
+  # terra's other forms are passed on.
+  expect_identical(terra::crs(p, proj = TRUE), terra::crs(p@crs, proj = TRUE))
+  expect_identical(terra::crs(p, describe = TRUE)$code, "4326")
+
+  # A file, a series and a voxel in memory in another CRS keep it, and
+  # as_voxel() gives the steps it reads the same CRS.
+  later <- make_grid_file(time = c(2, 3))
+  on.exit(unlink(later), add = TRUE)
+  add_mapping(later, wkt = etrs89)
+  m <- as_proxy(mapped, var = "temp")
+  series <- as_proxy(c(mapped, later), var = "temp")
+  for (x in list(m, series, as_proxy(as_voxel(m, time = 1)))) {
+    expect_identical(terra::crs(x), etrs89)
+    expect_true(terra::same.crs(terra::crs(x), as_voxel(x, time = 1)))
+  }
+  # A voxel's proxy gives the voxel's own CRS text, which terra would
+  # rewrite if it were parsed again (Web Mercator's, for one).
+  r <- terra::rast(nrows = 2, ncols = 2, nlyrs = 2, vals = 1,
+                   crs = "EPSG:3857")
+  terra::depth(r) <- c(0, 50)
+  v <- as_voxel(r)
+  expect_identical(terra::crs(as_proxy(v)), terra::crs(v))
+  expect_identical(terra::crs(as_proxy(v), parse = TRUE),
+                   terra::crs(v, parse = TRUE))
+})
+
+test_that("ext() is the extent of the voxels a proxy reads", {
+  f <- make_grid_file(lon = seq(0.5, 9.5, by = 1), lat = seq(10.5, 14.5, 1))
+  globe <- make_grid_file(lon = seq(-179.5, 179.5, by = 1),
+                          lat = seq(10.5, 14.5, 1))
+  on.exit(unlink(c(f, globe)), add = TRUE)
+  p <- as_proxy(f, var = "temp")
+  expect_equal(as.vector(terra::ext(p)),
+               c(xmin = 0, xmax = 10, ymin = 10, ymax = 15))
+
+  # A file, a cropped proxy, a voxel in memory, and a crop across the
+  # antimeridian, whose grid runs on past 180.
+  across <- terra::crop(as_proxy(globe, var = "temp"),
+                        terra::ext(179.2, 180.8, 11, 13))
+  cases <- list(
+    file = p,
+    cropped = terra::crop(p, terra::ext(2, 5, 11, 13)),
+    voxel = as_proxy(as_voxel(p, time = 1)),
+    antimeridian = across
+  )
+  for (name in names(cases)) {
+    x <- cases[[name]]
+    expect_equal(as.vector(terra::ext(x)),
+                 as.vector(terra::ext(as_voxel(x, time = 1))), label = name)
+  }
+  expect_equal(as.vector(terra::ext(across))[c("xmin", "xmax")],
+               c(xmin = 179, xmax = 181))
+  expect_error(terra::ext(p, 1), "unused argument\\(s\\): <unnamed>",
+               class = "ocean3d_error_unused_argument")
+})
+
+test_that("time() gives the date-times of the steps, or NA without any", {
+  f <- make_grid_file(time = c(0, 2.25))
+  later <- make_grid_file(time = c(5, 6))
+  on.exit(unlink(c(f, later)), add = TRUE)
+  p <- as_proxy(f, var = "temp")
+  expected <- as.POSIXct(c("2020-01-01 00:00:00", "2020-01-03 06:00:00"),
+                         tz = "UTC")
+  expect_identical(terra::time(p), expected)
+  # stats::time(), which a script without terra attached calls, gives the
+  # same dates.
+  expect_identical(stats::time(p), expected)
+  # The same times as_voxel() sets on each step it reads.
+  for (i in 1:2) {
+    expect_identical(terra::time(p)[i], terra::time(as_voxel(p, time = i))[1])
+  }
+
+  # A series joins its files' steps in time order.
+  series <- as_proxy(c(later, f), var = "temp")
+  expect_identical(terra::time(series),
+                   c(expected, as.POSIXct(c("2020-01-06", "2020-01-07"),
+                                          tz = "UTC")))
+
+  # A voxel in memory has its own time, or none.
+  v <- as_voxel(p, time = 2)
+  expect_identical(terra::time(as_proxy(v)), expected[2])
+  terra::time(v) <- NULL
+  no_dates <- as.POSIXct(NA, tz = "UTC")
+  expect_identical(terra::time(as_proxy(v)), no_dates)
+
+  # A one-step climatology and a variable without time have no dates.
+  expect_identical(terra::time(proxy_of(
+    time = 6, time_units = "months since 0000-01-01 00:00:00"
+  )), no_dates)
+  expect_identical(terra::time(proxy_of(time = NULL)), no_dates)
+  # terra's `format` warns and still gives full date-times.
+  expect_warning(days <- terra::time(p, format = "days"), "POSIXct",
+                 class = "ocean3d_warning_proxy_time_format")
+  expect_identical(days, expected)
+  expect_error(terra::time(p, step = 1), "unused argument\\(s\\): step",
+               class = "ocean3d_error_unused_argument")
+})

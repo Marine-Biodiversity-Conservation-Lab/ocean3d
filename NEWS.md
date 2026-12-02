@@ -463,6 +463,17 @@ an exact match and stop otherwise. For the old behaviour, pass
 
 ## New features
 
+* `terra::crs()`, `terra::ext()` and `terra::time()` now work on a
+  `SpatProxy` as on a `SpatRaster`, without reading values (#193). `crs()`
+  gives the coordinate reference system (CRS) as WKT (Well-Known Text) by
+  default. `ext()` gives the extent of the grid's outer cell edges. `time()`
+  gives the date-time of each step in UTC, or one `NA` for a one-step
+  climatology or a variable without time (terra also gives `NA` for a
+  `SpatRaster` without dates), and ignores terra's `format`
+  argument with a warning. `time()` also works as `stats::time()`, without
+  terra attached. Before, `crs()` and `ext()` stopped with an error, and
+  `time()` returned 1 whatever the file held.
+
 * `summarise_3d(x, by = "all")` summarises every value of every voxel in a
   list in one row, such as all the time steps of a time window, each value
   keeping its own weight (#116).

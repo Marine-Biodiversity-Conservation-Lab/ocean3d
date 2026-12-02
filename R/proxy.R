@@ -18,6 +18,9 @@ setOldClass(c("CFTime", "R6"))
 #' model"). [as_voxel()] reads one time step of it into memory as a
 #' [SpatVoxel-class], with the proxy's depths, depth edges, CRS and date.
 #'
+#' Like a [terra::SpatRaster], a proxy has `crs()`, `ext()` and `time()`
+#' methods, which describe it without reading its values.
+#'
 #' @section Experimental:
 #' `SpatProxy` and [as_proxy()] are experimental. Their slots and behaviour
 #' may change without notice while the core object is built.
@@ -41,9 +44,22 @@ setOldClass(c("CFTime", "R6"))
 #'   them) and `edges` (`"bounds"` or `"none"`). A one-step climatology, such
 #'   as a World Ocean Atlas period, has `climatology = TRUE`, its `units` and
 #'   no `cftime`.
-#' @slot crs The coordinate reference system, as text.
+#' @slot crs The coordinate reference system, as text: an `EPSG:` code for
+#'   a file without a grid mapping, or WKT (Well-Known Text) from the file's
+#'   grid mapping or from a voxel. Read it with `crs()`.
 #'
 #' @seealso [as_proxy()]
+#' @examples
+#' p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
+#' p
+#'
+#' # The CRS, area and time steps, without reading any values.
+#' terra::crs(p, describe = TRUE)
+#' terra::ext(p)
+#' terra::time(p)
+#'
+#' # crop() keeps an area, here one cell, still without reading values.
+#' terra::ext(terra::crop(p, terra::ext(-0.5, 0.5, 39.5, 40.5)))
 #' @export
 setClass("SpatProxy", slots = c(
   source = "list", variable = "list", axes = "list", crs = "character"
@@ -1302,6 +1318,74 @@ setMethod("crop", "SpatProxy", function(x, y, ...) {
        shift = c(rep(if (west_side) -360 else 0, length(east_run)),
                  rep(if (west_side) 0 else 360, length(west_run))))
 }
+
+#' @rdname SpatProxy-class
+#' @param proj,describe,parse For `crs()`: as in [terra::crs()].
+#' @return `crs()`: the proxy's coordinate reference system, as WKT
+#'   (Well-Known Text) by default, or in the form chosen with `proj`,
+#'   `describe` or `parse`, as [terra::crs()] gives for a
+#'   [terra::SpatRaster]. A proxy without a CRS gives `""`.
+#' @export
+setMethod("crs", "SpatProxy",
+          function(x, proj = FALSE, describe = FALSE, parse = FALSE) {
+            # terra rewrites some WKT it parses again (Web Mercator's, for
+            # one), so a voxel source gives the voxel's own text.
+            src <- if (identical(x@source$type, "voxel")) x@source$voxel else
+              x@crs
+            terra::crs(src, proj = proj, describe = describe, parse = parse)
+          })
+
+#' @rdname SpatProxy-class
+#' @return `ext()`: the grid's horizontal extent as a [terra::SpatExtent],
+#'   from the outer cell edges, without reading values. When [as_voxel()]
+#'   and [terra::rast()] can read the grid, it matches the extent of the
+#'   data they read. An axis with one cell and no bounds has no known width,
+#'   so the extent has none along it, as for a point or a line. After
+#'   `crop()` across the end of the grid's longitude range, the longitudes
+#'   continue past it, so the extent can run past 180 degrees (for example
+#'   179 to 181).
+#' @export
+setMethod("ext", "SpatProxy", function(x, ...) {
+  .no_extra_args(...)
+  lon <- x@axes$lon
+  lat <- x@axes$lat
+  terra::ext(min(lon$lower), max(lon$upper), min(lat$lower), max(lat$upper))
+})
+
+#' @rdname SpatProxy-class
+#' @param format For `time()`: ignored, with a warning if set. `time()`
+#'   gives full date-times; convert them with `as.Date()` or `format()`.
+#' @return `time()`: the date-time of each time step, as a `POSIXct` in UTC,
+#'   in time order, without reading values. They match the times
+#'   [as_voxel()] and [terra::rast()] set on the steps they read, to the
+#'   second: terra drops fractions of a second, which `time()` keeps. For a
+#'   voxel wrapped with [as_proxy()], they are the voxel's own times in UTC,
+#'   with a date as midnight. A one-step climatology, such as a World Ocean
+#'   Atlas period, and a proxy without a time axis give one `NA`, as
+#'   `terra::time()` gives `NA` for a `SpatRaster` without dates. It is a
+#'   `POSIXct` in UTC, so it combines with other proxies' dates. `time()`
+#'   also works as `stats::time()`, so it gives these dates when terra isn't
+#'   attached.
+#' @exportS3Method stats::time
+time.SpatProxy <- function(x, format = "", ...) { # nolint
+  .no_extra_args(...)
+  if (!identical(format, "")) {
+    rlang::warn(glue::glue(
+      "`format` is ignored for a SpatProxy: time() gives full date-times ",
+      "(POSIXct in UTC). Convert them afterwards, for example with ",
+      "as.Date() or format()."
+    ), class = "ocean3d_warning_proxy_time_format")
+  }
+  axis <- x@axes$time
+  if (is.null(axis) || isTRUE(axis$climatology)) {
+    return(as.POSIXct(NA, tz = "UTC"))
+  }
+  axis$cftime$as_timestamp(asPOSIX = TRUE)
+}
+
+#' @rdname SpatProxy-class
+#' @export
+setMethod("time", "SpatProxy", time.SpatProxy)
 
 #' @rdname SpatProxy-class
 #' @param object A `SpatProxy`.
