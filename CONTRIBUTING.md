@@ -159,9 +159,9 @@ yourself.
 
 ### Versioning
 
-Development versions end in a `.9000`-style suffix (currently
-`0.1.2.9002`). Bump the suffix in `DESCRIPTION` (`0.1.2.9003`, …) when a
-PR adds or changes an exported function.
+Development versions end in a `.9000`-style suffix. Bump its last number
+in `DESCRIPTION` (for example, `.9002` to `.9003`) when a PR adds or
+changes an exported function.
 
 ------------------------------------------------------------------------
 

@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -297,22 +297,24 @@ associated gear depth ranges.</p>
 <div class="section level4">
 <h4 id="a-create-study-area-raster">2a: Create study area raster<a class="anchor" aria-label="anchor" href="#a-create-study-area-raster"></a>
 </h4>
-<p><code><a href="../reference/create_study_raster.html">create_study_raster()</a></code> computes a combined extent from a
-list of spatial objects and returns an empty raster grid at the desired
-resolution and CRS.</p>
+<p>The study grid is an empty raster covering the EEZ at about 1 km
+resolution in an equal-area projection, built with
+<code><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">terra::rast()</a></code> from the projected EEZ’s extent.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Lambert Azimuthal Equal Area centered on Bangladesh waters</span></span>
 <span><span class="va">bangladesh_crs</span> <span class="op">&lt;-</span> <span class="st">"+proj=laea +lat_0=22 +lon_0=90 +datum=WGS84 +units=m"</span></span>
 <span></span>
-<span><span class="va">study_grid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/create_study_raster.html">create_study_raster</a></span><span class="op">(</span></span>
-<span>  layers <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">bangladesh_eez</span><span class="op">)</span>,</span>
-<span>  res <span class="op">=</span> <span class="fl">1000</span>,</span>
-<span>  crs <span class="op">=</span> <span class="va">bangladesh_crs</span></span>
-<span><span class="op">)</span></span>
+<span><span class="co"># terra adjusts the cell size slightly so whole cells cover the extent, so</span></span>
+<span><span class="co"># the cells are about, not exactly, 1000 m.</span></span>
+<span><span class="va">study_grid</span> <span class="op">&lt;-</span> <span class="va">bangladesh_eez</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html" class="external-link">vect</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/project.html" class="external-link">project</a></span><span class="op">(</span><span class="va">bangladesh_crs</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/ext.html" class="external-link">ext</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">rast</a></span><span class="op">(</span>res <span class="op">=</span> <span class="fl">1000</span>, crs <span class="op">=</span> <span class="va">bangladesh_crs</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Crop bathymetry to study area before projecting (avoids re-projecting</span></span>
-<span><span class="co"># the full GEBCO raster). Use the WGS84 EEZ polygon directly for cropping</span></span>
-<span><span class="co"># since reprojecting the LAEA grid to WGS84 gives a near-global extent.</span></span>
+<span><span class="co"># the full GEBCO raster). Crop with the WGS84 EEZ polygon, since</span></span>
+<span><span class="co"># terra::crop() doesn't reproject and GEBCO is in lon/lat.</span></span>
 <span><span class="va">bathy_crop</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crop.html" class="external-link">crop</a></span><span class="op">(</span><span class="va">bathy</span>, <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html" class="external-link">vect</a></span><span class="op">(</span><span class="va">bangladesh_eez</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">seafloor</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/project.html" class="external-link">project</a></span><span class="op">(</span><span class="va">bathy_crop</span>, <span class="va">study_grid</span><span class="op">)</span></span>
 <span><span class="va">seafloor</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/clamp.html" class="external-link">clamp</a></span><span class="op">(</span><span class="op">-</span><span class="va">seafloor</span>, lower <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span></code></pre></div>

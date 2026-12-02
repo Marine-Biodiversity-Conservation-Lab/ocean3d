@@ -15,7 +15,7 @@ depth_min equals depth_max, which have no thickness."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,7 +79,7 @@ range. Cells that no polygon touches are <code>NA</code>, and so are cells where
 <dt id="arg-template">template<a class="anchor" aria-label="anchor" href="#arg-template"></a></dt>
 <dd><p>A <code>SpatRaster</code> whose grid (extent, resolution and CRS) the
 envelope uses; its values are ignored. For example, a <a href="SpatVoxel-class.html">SpatVoxel</a>
-or a raster from <code><a href="create_study_raster.html">create_study_raster()</a></code>. Polygons are projected to its
+or an empty grid from <code><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">terra::rast()</a></code>. Polygons are projected to its
 CRS if it isn't WGS84. Longitudes from 0 to 360 work too.</p></dd>
 
 </dl></div>

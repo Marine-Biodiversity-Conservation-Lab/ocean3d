@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -212,8 +212,6 @@
 </h3>
 <p>Input: <code>SpatRaster</code> layers, tables of points or lines, and polygons (<code>sf</code>, <code>SpatVector</code>). Output: <code>SpatVoxel</code>, <code>SpatEnvelope</code> or <code>SpatVector3D</code>.</p>
 <ul>
-<li>
-<code><a href="reference/create_study_raster.html">create_study_raster()</a></code> — build an empty study-area <code>SpatRaster</code> covering the combined extent of one or more spatial inputs.</li>
 <li>
 <code><a href="reference/as_voxel.html">as_voxel()</a></code> — wrap a multi-depth <code>SpatRaster</code> (or a list of single-depth ones) as a validated <code>SpatVoxel</code>, ordered shallow to deep, with each layer’s depth in <code><a href="https://rspatial.github.io/terra/reference/depth.html" class="external-link">terra::depth()</a></code>. This is how gridded data, including netCDF files described with <code><a href="reference/as_proxy.html">as_proxy()</a></code> or loaded with terra, are read into memory as a <code>SpatVoxel</code>.</li>
 <li>

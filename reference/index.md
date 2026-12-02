@@ -58,8 +58,6 @@ Turn inputs into 3D objects, and convert between them.
   : Vertical profiles for voxel building
 - [`occupied()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/occupied.md)
   : Reduce a variable voxel to a presence voxel
-- [`create_study_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/create_study_raster.md)
-  : Create a study area raster grid
 
 ## Intersect
 

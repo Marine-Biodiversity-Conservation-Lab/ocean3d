@@ -1117,10 +1117,9 @@ the *Getting started: preparing our data* section.
 
 **Preparing spatial data for analysis**
 
-- [`create_study_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/create_study_raster.md)
-  creates a common geographical grid covering the extent of one or more
-  spatial datasets. This helps ensure that subsequent analyses use a
-  consistent spatial framework.
+Build the study grid with
+[`terra::rast()`](https://rspatial.github.io/terra/reference/rast.html)
+from your area’s extent, projected to the grid’s CRS.
 
 - [`as_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_envelope.md)
   and

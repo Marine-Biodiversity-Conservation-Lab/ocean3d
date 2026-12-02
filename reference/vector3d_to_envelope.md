@@ -33,8 +33,8 @@ vector3d_to_envelope(x, template)
   A `SpatRaster` whose grid (extent, resolution and CRS) the envelope
   uses; its values are ignored. For example, a
   [SpatVoxel](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatVoxel-class.md)
-  or a raster from
-  [`create_study_raster()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/create_study_raster.md).
+  or an empty grid from
+  [`terra::rast()`](https://rspatial.github.io/terra/reference/rast.html).
   Polygons are projected to its CRS if it isn't WGS84. Longitudes from 0
   to 360 work too.
 

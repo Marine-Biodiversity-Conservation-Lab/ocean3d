@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -1152,11 +1152,9 @@ specific periods. Check the package’s latest development version for
 availability.</p></li>
 </ul>
 <p><strong>Preparing spatial data for analysis</strong></p>
+<p>Build the study grid with <code><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">terra::rast()</a></code> from your area’s
+extent, projected to the grid’s CRS.</p>
 <ul>
-<li><p><code><a href="../reference/create_study_raster.html">create_study_raster()</a></code> creates a common geographical
-grid covering the extent of one or more spatial datasets. This helps
-ensure that subsequent analyses use a consistent spatial
-framework.</p></li>
 <li><p><code><a href="../reference/as_envelope.html">as_envelope()</a></code> and <code><a href="../reference/as_voxel.html">as_voxel()</a></code> allow you
 to construct the two principal three-dimensional representations used by
 <code>ocean3d</code> from existing raster datasets.</p></li>

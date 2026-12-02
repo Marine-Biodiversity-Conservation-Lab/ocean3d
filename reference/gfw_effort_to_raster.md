@@ -4,9 +4,9 @@ Turn the long-format apparent-fishing-hours tibble returned by
 [`gfwr::gfw_ais_fishing_hours()`](https://rdrr.io/pkg/gfwr/man/gfw_ais_fishing_hours.html)
 (formerly
 [`gfwr::get_raster()`](https://rdrr.io/pkg/gfwr/man/gfw_renamed.html))
-into a multi-layer SpatRaster on the package's canonical study grid.
-Each level of `layer_by` becomes its own layer, named `effort_<level>`
-(e.g. `effort_drifting_longlines`).
+into a multi-layer SpatRaster on `grid`, or on a grid taken from the
+effort data when `grid = NULL`. Each level of `layer_by` becomes its own
+layer, named `effort_<level>` (e.g. `effort_drifting_longlines`).
 
 ## Usage
 
