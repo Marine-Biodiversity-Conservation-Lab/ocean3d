@@ -698,7 +698,7 @@ fishery_richness_plots <- lapply(cr_species, function(sp) {
     intersects_3d(sp_rast, fi_rast)
   }))
   count_rast <- sum(overlap_stack, na.rm = TRUE) %>%
-    terra::project("EPSG:4326")
+    terra::project("EPSG:4326", method = "near")
 
   # Species presence raster for background
   sp_presence <- terra::ifel(!is.na(sp_rast[["depth_min"]]), 1, NA) %>%
@@ -793,7 +793,7 @@ species_richness_plots <- lapply(names(fishery_rasters), function(fi) {
     intersects_3d(fi_rast, sp_rast)
   }))
   count_rast <- sum(overlap_stack, na.rm = TRUE) %>%
-    terra::project("EPSG:4326")
+    terra::project("EPSG:4326", method = "near")
 
   ggplot() +
     geom_sf(data = bangladesh_eez, aes(colour = "Bangladesh EEZ"),
