@@ -2,10 +2,11 @@
 # exported steps (#99). Each row is labelled with its case id in the
 # trial's cases.R (dev/data-model-trial/ at commit caf1719; removed from main
 # in #199). Cases whose CF feature another test already checks against a
-# fixed result aren't repeated here. Files are built with make_grid_file()
-# (helper-netcdf-grid.R), on a 2 x 2 grid unless a row gives other
-# longitudes. Each row's values identify the cell the case
-# tests, so a wrong cell gives a wrong value.
+# fixed result aren't repeated here. value_at() builds each row's file with
+# make_grid_file() (helper-netcdf-grid.R) on a 2 x 2 grid, unless the row
+# gives other longitudes or latitudes; the series test uses the helper's
+# default grid. Each row's values identify the cell the case tests, so a
+# wrong cell gives a wrong value.
 
 utc <- function(x) as.POSIXct(x, tz = "UTC")
 
@@ -26,7 +27,9 @@ value_at <- function(args, at, time_match = "exact") {
 
 test_that("trial cases read the value at the right cell", {
   # Time rows match exactly, so a time axis decoded off by any amount gives
-  # NA. `values` are in lon, lat, depth, time order.
+  # NA. T05 and T14 are the exceptions: they take the nearest step, so they
+  # check that the axis can be read, not its exact dates. `values` are in
+  # lon, lat, depth, time order.
   by_step <- function(n) rep(seq_len(n), each = 4)
   days <- utc("2020-01-03")
   cases <- list(
@@ -35,8 +38,9 @@ test_that("trial cases read the value at the right cell", {
          args = list(depth = NULL, time = 0, values = by_step(1),
                      time_units = "months since 1955-01-01 00:00:00"),
          at = list(time = days), time_match = "nearest", expected = 1),
-    # Monthly means: 1 February is the first day of the second month.
-    list(id = "T14 monthly means with time bounds",
+    # Monthly means: 1 February is nearer the second month's step. Matching
+    # uses the steps, not the time bounds.
+    list(id = "T14 monthly means, nearest step",
          args = list(depth = NULL, time = c(15.5, 45), values = by_step(2),
                      time_bounds = matrix(c(0, 31, 31, 60), 2)),
          at = list(time = utc("2020-02-01")), time_match = "nearest",
@@ -90,6 +94,12 @@ test_that("trial cases read the value at the right cell", {
                      values = by_step(3),
                      depth_atts = list(standard_name = "depth", axis = "Z")),
          at = list(depth = 60), expected = 2),
+    # Packing: 1234 stored as a short is 1234 * 0.001 + 20.
+    list(id = "V01 short with scale_factor, add_offset and _FillValue",
+         args = list(depth = NULL, time = NULL, prec = "short",
+                     scale = 0.001, offset = 20,
+                     values = c(1234L, NA, 0L, 5L)),
+         at = list(), expected = 21.234),
     # Horizontal: H02's value at lon cell i is i in both latitude rows;
     # H07's values are 1, 2 in the northern row and 3, 4 in the southern.
     list(id = "H02 -180 to 180 grid, point at 270",
