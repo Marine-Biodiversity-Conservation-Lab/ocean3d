@@ -126,10 +126,8 @@ out <- switch(step,
     depths <- depths[ord]
     v1 <- as_voxel(terra::ifel(r >= 10 & r <= 20, 1, NA), depths = depths)
     v2 <- as_voxel(terra::ifel(r >= 15 & r <= 25, 1, NA), depths = depths)
-    ov <- calc_volume_overlap(v1, v2)
     sprintf("volume_10_20_km3=%.1f volume_15_25_km3=%.1f overlap_km3=%.1f",
-            volume(v1), volume(v2),
-            terra::global(ov[["volume_overlap"]], "sum", na.rm = TRUE)[[1]])
+            volume(v1), volume(v2), volume(intersect_3d(v1, v2)))
   },
   ncdf4 = {
     # Can netCDF-C (and so ncdf4 / ncdfCF) open the same store via NCZarr?
