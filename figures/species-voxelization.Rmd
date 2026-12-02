@@ -263,14 +263,14 @@ depth_to_colour <- function(d, dmin, dmax) {
   depth_palette[idx]
 }
 
-res     <- terra::res(voxel$grid)
+res     <- terra::res(template)
 dx      <- res[1]
 dy      <- res[2]
 vscale  <- 6 / max(vox$z_high)          # true depths -> ~6 scene units at the seafloor
 hgap    <- 0.94                         # horizontal seams so raster cells stay visible
 plate_h <- 0.07                         # thickness of each solid layer plate
-dmin    <- min(voxel$depths)
-dmax    <- max(voxel$depths)
+dmin    <- min(depths)
+dmax    <- max(depths)
 
 # One solid plate per voxel at its true depth (clamped to the seafloor), in a
 # given colour. Shared by both scenes.
@@ -299,7 +299,7 @@ species_cubes  <- lapply(seq_len(nrow(present_vox)), function(i) {
 # inside a defined volume rather than shapes floating in space. Just a rectangle
 # at the surface and at the deepest standard depth, joined by four vertical corner
 # edges (thin cylinders via rayrender::segment). Shared by both 3D panels.
-ext      <- as.vector(terra::ext(voxel$grid))   # xmin, xmax, ymin(=z), ymax(=z)
+ext      <- as.vector(terra::ext(template))     # xmin, xmax, ymin(=z), ymax(=z)
 y_bottom <- -max(depths) * vscale
 wire_col <- "#404040"   # dark grey: clearly visible against the white background
 wire_r   <- 0.012
