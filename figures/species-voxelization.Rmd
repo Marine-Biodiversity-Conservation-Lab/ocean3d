@@ -6,9 +6,11 @@ output: html_document
 <!--
 This is NOT a package vignette. It is the source that builds Figure 2 of the
 accompanying manuscript (figures/fig-species-voxel.png). It lives in figures/ and
-is excluded from the built package via .Rbuildignore. Render it to regenerate the
-figure (ggsave writes into figures/ whether run from the project root or here); it
-depends on rayrender, patchwork, png, and sf. It reuses the same synthetic study area
+is excluded from the built package via .Rbuildignore. The chunks are
+`eval = FALSE`, so rendering shows only the code; to regenerate the figure, run
+the chunks in order in an R session (ggsave writes into figures/ whether run
+from the project root or here). It depends on ggplot2, sf, rayrender, patchwork
+and png. It reuses the same synthetic study area
 (grid, bathymetry, standard depths) as figures/voxel-model-visualization.Rmd
 (Figure 1), so the two figures share one worked example.
 -->
@@ -38,12 +40,12 @@ Two functions perform the intersection. `vect_to_envelope()` reduces the
 polygon, the depth band, and the seafloor to a `SpatEnvelope` — one continuous
 `[depth_min, depth_max]` interval per cell — and `envelope_to_voxel()` expands
 that envelope onto the standard depths. Between them, a voxel is *present* when
-its cell lies inside the polygon **and** its standard depth falls within the
-species' depth band **and** the water column there reaches that depth. The
-result is a `SpatVoxel`, a raster stack with one layer per standard depth that
-is 1 where the species is present and NA where it is not. Panel D draws its
-present voxels. `intersect_3d()` finds where it overlaps another feature, and
-`volume()` measures it.
+its cell touches the polygon **and** its slab of water (see below) overlaps the
+species' depth band above the seafloor. The result is a `SpatVoxel`: a stack of
+raster layers, one per standard depth, that is 1 where the species is present
+and empty (NA) where it is not. Panel D draws the present voxels.
+`intersect_3d()` finds where the species range overlaps another feature, and
+`volume()` measures how much water it fills.
 
 Both 3D panels use [rayrender](https://www.rayrender.net/), rendering each voxel
 as a solid plate exactly as in Figure 1.
@@ -201,14 +203,17 @@ p_depthrange
 ## Voxelizing the species with the package
 
 `vect_to_envelope()` puts the range polygon on the grid and gives each cell the
-species' depth band, cut off at the seafloor: the seafloor raster is passed as a
-second `depth_max`, and in each cell the shallower limit wins. The result is a
-`SpatEnvelope`, one `[depth_min, depth_max]` interval per cell. Every cell the
-polygon touches is in the range, including cells whose centre lies outside it.
-`envelope_to_voxel()` then marks each standard depth whose slab of water the
-interval overlaps. The slab of a depth runs halfway to the depths on either
-side. The result is a `SpatVoxel` with one layer per standard depth: 1 where the
-species is present, NA where it is not.
+species' depth band, cut off at the seafloor. The seafloor is passed as a second
+maximum depth (`depth_max`), and in each cell the shallower of the two wins.
+Every cell the polygon touches counts as in the range, including cells whose
+centre lies outside it. The result is a `SpatEnvelope`: one depth interval per
+cell.
+
+Each standard depth stands for a slab of water that runs halfway to the standard
+depths above and below it. `envelope_to_voxel()` marks a voxel present where its
+slab overlaps the cell's interval, which gives the `SpatVoxel` described above.
+`bounds = "midpoint"` names this rule, so the result doesn't depend on the
+default of the installed ocean3d version.
 
 ```{r voxelize-species}
 sp_env <- vect_to_envelope(
@@ -403,13 +408,12 @@ p_species <- patchwork::wrap_elements(
         plot.title = element_text(family = title_font, colour = "black", size = 12))
 ```
 
-Panel D is the intersection of the three inputs: the species' plates sit in
-every cell the polygon touches (Panel A), so some cells along the edge reach
-just past its outline. They span only the 50–250 m band (Panel B), and stop at
-the seafloor of the voxel ocean (Panel C). The bounding-box
-wireframe (shared with Panel C) marks the study extent, so the coloured voxels
-read as a subset of a defined volume; everywhere else the stack is empty, the NA
-cells the package skips when it sums presence into a volume.
+Panel D combines the three inputs. The species' plates fill every cell the
+polygon touches (Panel A), so some cells along the edge reach just past its
+outline. They sit only at the standard depths from 50 m to 250 m (Panel B) and
+stop at the seafloor (Panel C). The bounding-box wireframe (shared with Panel C)
+marks the study extent; everywhere else the stack is empty, the NA cells the
+package skips when it sums presence into a volume.
 
 ## Composing the manuscript figure
 
@@ -459,13 +463,13 @@ the final `fig-species-voxel.pdf` / `.png` used in the manuscript.
 
 ## Recap
 
-- A voxelized range is the voxel model masked to a species: cells inside the
-  **range polygon**, at depths within the species' **depth band**, clamped to the
-  seafloor of the **voxel ocean**.
-- `vect_to_envelope()` performs that intersection in 2.5D, with the seafloor
-  passed as one more `depth_max` constraint, and `envelope_to_voxel()` expands
-  the result onto the standard depths; present cells carry the species, absent
-  cells are NA (empty space).
-- The resulting stack has the same form as the environmental stacks in
-  Figure 1. `intersect_3d()` finds where it overlaps another feature, and
-  `volume()` measures it.
+- A voxelized range is the part of the voxel model the species occupies: cells
+  the **range polygon** touches, at standard depths whose slabs overlap the
+  species' **depth band**, cut off at the seafloor of the **voxel ocean**.
+- `vect_to_envelope()` combines the polygon, the depth band and the seafloor
+  into one depth interval per cell, and `envelope_to_voxel()` turns those
+  intervals into voxels at the standard depths: 1 where the species is present,
+  empty (NA) where it is not.
+- The result has the same form as Figure 1's voxel ocean, so `intersect_3d()`
+  can find where it overlaps another feature and `volume()` can measure how
+  much water it fills.
