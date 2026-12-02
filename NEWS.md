@@ -2,6 +2,42 @@
 
 ## Breaking changes
 
+`create_study_raster()` is removed (#196), since `terra::rast()` already
+builds an empty grid from an extent. To get the same grid, project the layer
+to the grid's CRS and pass its extent to `terra::rast()`. The extent must be
+in the grid's CRS: `terra::rast()` doesn't project it.
+
+```r
+# Before
+grid <- create_study_raster(list(area), res = 1000, crs = laea)
+# Now: `area` is a SpatVector or SpatRaster. Convert an sf or sfc object
+# with terra::vect() first.
+grid <- area |>
+  terra::project(laea) |>
+  terra::ext() |>
+  terra::rast(res = 1000, crs = laea)
+```
+
+The old defaults were `res = 0.01` and `crs = "EPSG:4326"`. Pass them to
+`terra::rast()` if you relied on them: without `res`, it makes a 10 x 10
+grid.
+
+For several layers, combine their projected extents first. `terra::union()`
+takes two extents at a time, so use `Reduce()`:
+
+```r
+grid <- layers |>
+  lapply(function(x) terra::ext(terra::project(x, crs))) |>
+  Reduce(f = terra::union) |>
+  terra::rast(res = res, crs = crs)
+```
+
+Pass the extent, not the vector. Given an extent, `terra::rast()` adjusts
+the cell size slightly so whole cells cover the area, as
+`create_study_raster()` did. Given a vector, it keeps the cell size exact
+and moves the eastern and northern edges to fit whole cells, so the grid can
+stop short of the area or run past it.
+
 `as_proxy()` now stops with an error when a variable's `grid_mapping`
 attribute can't be read (#137). Before, it recorded EPSG:4326 without a
 warning. It stops when:

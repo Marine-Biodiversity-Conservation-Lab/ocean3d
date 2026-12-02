@@ -228,22 +228,25 @@ fisheries <- lapply(names(fishery_footprints), function(ft) {
 
 ### 2a: Create study area raster
 
-`create_study_raster()` computes a combined extent from a list of spatial
-objects and returns an empty raster grid at the desired resolution and CRS.
+The study grid is an empty raster covering the EEZ at about 1 km resolution
+in an equal-area projection, built with `terra::rast()` from the projected
+EEZ's extent.
 
 ```{r study-raster}
 # Lambert Azimuthal Equal Area centered on Bangladesh waters
 bangladesh_crs <- "+proj=laea +lat_0=22 +lon_0=90 +datum=WGS84 +units=m"
 
-study_grid <- create_study_raster(
-  layers = list(bangladesh_eez),
-  res = 1000,
-  crs = bangladesh_crs
-)
+# terra adjusts the cell size slightly so whole cells cover the extent, so
+# the cells are about, not exactly, 1000 m.
+study_grid <- bangladesh_eez |>
+  terra::vect() |>
+  terra::project(bangladesh_crs) |>
+  terra::ext() |>
+  terra::rast(res = 1000, crs = bangladesh_crs)
 
 # Crop bathymetry to study area before projecting (avoids re-projecting
-# the full GEBCO raster). Use the WGS84 EEZ polygon directly for cropping
-# since reprojecting the LAEA grid to WGS84 gives a near-global extent.
+# the full GEBCO raster). Crop with the WGS84 EEZ polygon, since
+# terra::crop() doesn't reproject and GEBCO is in lon/lat.
 bathy_crop <- terra::crop(bathy, terra::vect(bangladesh_eez))
 seafloor <- terra::project(bathy_crop, study_grid)
 seafloor <- terra::clamp(-seafloor, lower = 0)

@@ -77,8 +77,10 @@ World Ocean Atlas, and Global Fishing Watch vignettes).
 
 The template is an empty raster. It defines the extent, resolution, and CRS
 whose cells become the horizontal footprint of each voxel column. In a real
-workflow it comes from [create_study_raster()], which sizes a grid to cover
-your input layers; here we declare one directly.
+workflow it covers your input layers, for example
+`terra::rast(terra::ext(terra::project(layer, crs)), res = ..., crs = crs)`,
+which projects `layer` to the grid's CRS first; here we set the extent
+directly.
 
 ```{r template}
 template <- terra::rast(
