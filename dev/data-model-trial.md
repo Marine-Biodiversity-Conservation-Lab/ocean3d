@@ -2,7 +2,10 @@
 
 Trial run on 2 November 2026 on a machine with 31 GB of memory. Package
 versions, scripts and raw results are in
-[`data-model-trial/`](data-model-trial/).
+[`dev/data-model-trial/` at caf1719](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/tree/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial), the commit that added them. The
+scripts were removed from `main` in #199: the CF cases are now tests
+(`tests/testthat/test-proxy-cf-cases.R`), and the benchmarks record this run,
+so they aren't kept in step with the package.
 
 ## Decision
 
@@ -180,7 +183,7 @@ on the slices once they are in memory.
 
 Peak memory is for the whole R process, including about 200–240 MB for R
 and the packages (the "load" row). How it was measured is in the
-[README](data-model-trial/README.md).
+[README](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/README.md).
 
 Three datasets, all larger than memory or split across files:
 
@@ -246,7 +249,8 @@ Results agree between readers except where marked:
   value on the Copernicus file (its nearest-depth rule skips missing
   layers). ⚠ `read_mdim()` differed on every dataset: its half-cell
   coordinate shift (note 6) picks a neighbouring layer or cell for some
-  points. The values are in `results/benchmarks.tsv`.
+  points. The values are in
+  [`results/benchmarks.tsv`](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/results/benchmarks.tsv).
 - **Volume:** every reader that completed gives the same volumes
   (Copernicus: 6,438 km³ at 10–20 °C, 360,362 km³ at 15–25 °C; synthetic:
   116,835,900 km³, 111,867,900 km³ and 69,352,360 km³ overlap). Peak memory

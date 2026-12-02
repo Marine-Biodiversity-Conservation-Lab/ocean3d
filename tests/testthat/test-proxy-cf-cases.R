@@ -1,9 +1,10 @@
 # CF cases from the data model trial (#112), read with as_proxy() and the
-# exported steps (#99). Each row is labelled with its case id in
-# dev/data-model-trial/cases.R; cases whose CF feature another test already
-# checks against a fixed result aren't repeated here. Files are built with
-# make_grid_file() (helper-netcdf-grid.R), on a 2 x 2 grid unless a row
-# gives other longitudes. Each row's values identify the cell the case
+# exported steps (#99). Each row is labelled with its case id in the
+# trial's cases.R (dev/data-model-trial/ at commit caf1719; removed from main
+# in #199). Cases whose CF feature another test already checks against a
+# fixed result aren't repeated here. Files are built with make_grid_file()
+# (helper-netcdf-grid.R), on a 2 x 2 grid unless a row gives other
+# longitudes. Each row's values identify the cell the case
 # tests, so a wrong cell gives a wrong value.
 
 utc <- function(x) as.POSIXct(x, tz = "UTC")
