@@ -117,7 +117,7 @@ The templates apply a type label for you; add priority and area yourself.
 
 ### Versioning
 
-Development versions end in a `.9000`-style suffix (currently `0.1.2.9002`).
+Development versions end in a `.9000`-style suffix (currently `0.1.2.9003`).
 Bump the suffix in `DESCRIPTION` (`0.1.2.9003`, …) when a PR adds or changes an
 exported function. 
 
