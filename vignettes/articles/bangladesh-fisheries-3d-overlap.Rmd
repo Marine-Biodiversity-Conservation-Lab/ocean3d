@@ -77,7 +77,7 @@ bangladesh_eez <- sf::st_read(
   "~/Programming_Projects/Big_Data/World_EEZ_v12_20231025/eez_v12.shp",
   query = "SELECT * FROM eez_v12 WHERE TERRITORY1 = 'Bangladesh'",
   quiet = TRUE
-) %>% rename(geometry = "_ogr_geometry_")
+) |> rename(geometry = "_ogr_geometry_")
 ```
 
 ### 1b: Species ranges with depth limits
@@ -94,7 +94,7 @@ excel_path <- here(
   "Maps for Jay_3D overlap", "Spp&Fisherydata_Jay.xlsx"
 )
 
-species_info <- read_excel(excel_path, sheet = "Spp. depth range") %>%
+species_info <- read_excel(excel_path, sheet = "Spp. depth range") |>
   rename(
     scientific_name = `Valid scientific name`,
     depth_min_haque = Lowest_depth_m,
@@ -117,14 +117,14 @@ sp_query <- str_glue(
   " AND presence IN (1) AND origin IN (1, 2) AND seasonal IN (1, 2, 3)"
 )
 
-species_global <- sf::st_read(iucn_shp, query = sp_query, quiet = TRUE) %>%
+species_global <- sf::st_read(iucn_shp, query = sp_query, quiet = TRUE) |>
   sf::st_transform(4326)
 
 # Crop to Bangladesh EEZ and dissolve multipolygons to one geometry per species
-species_ranges <- species_global %>%
-  sf::st_make_valid() %>%
-  sf::st_intersection(select(bangladesh_eez, geometry)) %>%
-  group_by(sci_name) %>%
+species_ranges <- species_global |>
+  sf::st_make_valid() |>
+  sf::st_intersection(select(bangladesh_eez, geometry)) |>
+  group_by(sci_name) |>
   summarise(geometry = sf::st_union(geometry), .groups = "drop")
 
 message("Loaded ", nrow(species_ranges), " species ranges from IUCN")
@@ -134,26 +134,26 @@ api_key <- Sys.getenv("IUCN_REDLIST_KEY")
 species_iucn <- fetch_species_assessments(
   api_key, species_names = species_ranges$sci_name
 )
-species_iucn <- species_iucn %>%
+species_iucn <- species_iucn |>
   mutate(fill_missing_depths(upper_depth_limit, lower_depth_limit, genus_name))
 
 # Merge ranges + IUCN depths + provided depths into one sf object
-species_iucn_depth_iucn <- species_iucn %>%
+species_iucn_depth_iucn <- species_iucn |>
   select(
     scientific_name,
     depth_min_iucn = upper_depth,
     depth_max_iucn = lower_depth
   )
 
-bangladesh_species <- species_ranges %>%
+bangladesh_species <- species_ranges |>
   left_join(
     species_iucn_depth_iucn,
     by = c("sci_name" = "scientific_name")
-  ) %>%
+  ) |>
   left_join(
     species_info,
     by = c("sci_name" = "scientific_name")
-  ) %>%
+  ) |>
   mutate(
     depth_min_sel = dplyr::coalesce(depth_min_haque, depth_min_iucn),
     depth_max_sel = dplyr::coalesce(depth_max_haque, depth_max_iucn)
@@ -177,12 +177,12 @@ gear depth ranges.
 # accounts for the tidal envelope that static MSL bathymetry misses.
 tidal_correction_m <- 3
 
-fishery_info <- read_excel(excel_path, sheet = "Fishery_depth range") %>%
+fishery_info <- read_excel(excel_path, sheet = "Fishery_depth range") |>
   rename(
     fishery_type = `Fishery type`,
     depth_min = `Depthrange_low_(m)`,
     depth_max = `Depthrange_high_(m)`
-  ) %>%
+  ) |>
   mutate(depth_min = pmax(depth_min - tidal_correction_m, 0))
 
 # Load fishery footprint shapefiles
@@ -216,15 +216,15 @@ names(fishery_footprints) <- fishery_info$fishery_type
 # shapefiles have different CRS. The EEZ intersection ensures fishery extents
 # never extend past the analysis boundary.
 fisheries <- lapply(names(fishery_footprints), function(ft) {
-  fishery_footprints[[ft]] %>%
-    sf::st_transform(4326) %>%
-    sf::st_make_valid() %>%
-    sf::st_union() %>%
-    sf::st_as_sf() %>%
+  fishery_footprints[[ft]] |>
+    sf::st_transform(4326) |>
+    sf::st_make_valid() |>
+    sf::st_union() |>
+    sf::st_as_sf() |>
     mutate(fishery_type = ft)
-}) %>%
-  bind_rows() %>%
-  sf::st_intersection(select(bangladesh_eez, geometry)) %>%
+}) |>
+  bind_rows() |>
+  sf::st_intersection(select(bangladesh_eez, geometry)) |>
   left_join(fishery_info, by = "fishery_type")
 ```
 
@@ -456,7 +456,7 @@ depth_refuge <- lapply(seq_len(n_pairs), function(i) {
       NA_real_
     )
   )
-}) %>% bind_rows()
+}) |> bind_rows()
 
 # Save the per-pair area-vs-volume comparison to a CSV under tmp/
 tmp_dir <- here("tmp")
@@ -467,12 +467,12 @@ message("Wrote depth refuge comparison to ", depth_refuge_csv)
 
 # Pairs with the greatest depth refuge: large horizontal overlap but small
 # volume overlap (species sits below the fishing gear).
-depth_refuge %>%
-  filter(overlap_area_km2 > 0) %>%
-  arrange(desc(depth_refuge)) %>%
+depth_refuge |>
+  filter(overlap_area_km2 > 0) |>
+  arrange(desc(depth_refuge)) |>
   select(
     species, fishery, area_overlap_prop, volume_overlap_prop, depth_refuge
-  ) %>%
+  ) |>
   head(10)
 ```
 
@@ -503,11 +503,11 @@ systematically lower for two reasons:
 reference <- read.csv(
   here("example_data", "bangladesh-fisheries-3d-overlap",
        "230314_3D_species_fisheries_intersect.csv")
-) %>%
+) |>
   rename(species = genus_species)
 
 # Join our results to the reference
-comparison <- overlap_results %>%
+comparison <- overlap_results |>
   left_join(reference, by = c("species", "fishery"))
 
 # Compute our area and mean depth for the overlap to compare with reference
@@ -536,10 +536,10 @@ overlap_diagnostics <- lapply(seq_len(nrow(pairs)), function(i) {
     our_intersect_area_m2 = our_area_m2,
     our_intersect_volume_m3 = our_volume_m3
   )
-}) %>% bind_rows()
+}) |> bind_rows()
 
-comparison <- comparison %>%
-  left_join(overlap_diagnostics, by = c("species", "fishery")) %>%
+comparison <- comparison |>
+  left_join(overlap_diagnostics, by = c("species", "fishery")) |>
   mutate(
     area_ratio = our_intersect_area_m2 / intersect_area_m2,
     volume_ratio = our_intersect_volume_m3 / intersect_volume_m3,
@@ -558,7 +558,7 @@ message("\nVolume ratio (ours / original):")
 summary(comparison$volume_ratio)
 
 # Is the discrepancy driven by area, depth, or both?
-comparison <- comparison %>%
+comparison <- comparison |>
   mutate(
     # Implied mean depth of overlap: volume / area
     ref_mean_depth_m = intersect_volume_m3 / intersect_area_m2,
@@ -645,7 +645,7 @@ neighbour_eez <- sf::st_read(
   "~/Programming_Projects/Big_Data/World_EEZ_v12_20231025/eez_v12.shp",
   query = "SELECT * FROM eez_v12 WHERE TERRITORY1 IN ('India', 'Myanmar')",
   quiet = TRUE
-) %>% rename(geometry = "_ogr_geometry_")
+) |> rename(geometry = "_ogr_geometry_")
 
 all_eez <- sf::st_union(
   sf::st_geometry(bangladesh_eez),
@@ -656,7 +656,7 @@ bbox_poly <- sf::st_as_sfc(plot_bbox)
 land_mask <- sf::st_difference(bbox_poly, all_eez)
 
 # Remove the furthest-south polygon (ocean gap between EEZ boundaries)
-land_parts <- sf::st_cast(land_mask, "POLYGON") %>% sf::st_as_sf()
+land_parts <- sf::st_cast(land_mask, "POLYGON") |> sf::st_as_sf()
 centroids_y <- sf::st_coordinates(sf::st_centroid(land_parts))[, "Y"]
 land_mask <- sf::st_union(land_parts[-which.min(centroids_y), ])
 
@@ -692,8 +692,8 @@ there is nothing to compare. The colour scale starts at 1, so those zeros
 stay transparent.
 
 ```{r fishery-richness-maps, fig.width=18, fig.height=18}
-cr_species <- species_iucn %>%
-  filter(red_list_category == "CR") %>%
+cr_species <- species_iucn |>
+  filter(red_list_category == "CR") |>
   pull(scientific_name)
 cr_species <- intersect(cr_species, names(species_rasters))
 
@@ -705,11 +705,11 @@ fishery_richness_plots <- lapply(cr_species, function(sp) {
   overlap_stack <- terra::rast(lapply(fishery_rasters, function(fi_rast) {
     intersects_3d(sp_rast, fi_rast)
   }))
-  count_rast <- sum(overlap_stack, na.rm = TRUE) %>%
+  count_rast <- sum(overlap_stack, na.rm = TRUE) |>
     terra::project("EPSG:4326", method = "near")
 
   # Species presence raster for background
-  sp_presence <- terra::ifel(!is.na(sp_rast[["depth_min"]]), 1, NA) %>%
+  sp_presence <- terra::ifel(!is.na(sp_rast[["depth_min"]]), 1, NA) |>
     terra::project("EPSG:4326", method = "near")
 
   ggplot() +
@@ -800,7 +800,7 @@ species_richness_plots <- lapply(names(fishery_rasters), function(fi) {
   overlap_stack <- terra::rast(lapply(cr_rasters, function(sp_rast) {
     intersects_3d(fi_rast, sp_rast)
   }))
-  count_rast <- sum(overlap_stack, na.rm = TRUE) %>%
+  count_rast <- sum(overlap_stack, na.rm = TRUE) |>
     terra::project("EPSG:4326", method = "near")
 
   ggplot() +
@@ -882,7 +882,7 @@ fishery's (yellow) and the depth they share (teal). Recreates the
 
 ```{r overlap-raster-filter}
 # Filter to CR species only, exclude LGN fishery
-cr_pairs <- pairs %>% filter(species %in% cr_species, fishery != "LGN")
+cr_pairs <- pairs |> filter(species %in% cr_species, fishery != "LGN")
 cr_overlap_rasters <- overlap_rasters[
   pairs$species %in% cr_species & pairs$fishery != "LGN"
 ]
@@ -955,11 +955,11 @@ overlap_depth_plots <- lapply(seq_len(nrow(cr_pairs)), function(i) {
   # Depth limits of the species, the fishery and their overlap, with
   # bathymetry, one column each
   df <- as.data.frame(cbind(terra::values(a), terra::values(b),
-                            terra::values(ov), terra::values(seafloor))) %>%
+                            terra::values(ov), terra::values(seafloor))) |>
     setNames(c("sp_depth_min", "sp_depth_max", "fi_depth_min", "fi_depth_max",
-               "intersect_min", "intersect_max", "seafloor_depth")) %>%
-    filter(!is.na(sp_depth_min), !is.na(fi_depth_min)) %>%
-    arrange(seafloor_depth) %>%
+               "intersect_min", "intersect_max", "seafloor_depth")) |>
+    filter(!is.na(sp_depth_min), !is.na(fi_depth_min)) |>
+    arrange(seafloor_depth) |>
     mutate(cell_index = row_number())
 
   ggplot(df, aes(x = cell_index)) +
