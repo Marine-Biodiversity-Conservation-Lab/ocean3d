@@ -31,12 +31,15 @@ The Bangladesh analysis
 (`vignettes/articles/bangladesh-fisheries-3d-overlap.Rmd`) measures the overlap
 between a species and a fishery as a **volume**, one grid cell at a time. This
 document builds the three-panel schematic that explains how, with a synthetic
-species and fishery so the geometry is easy to read.
+species and fishery so the geometry is easy to read. The figure makes three
+points: the overlap is a depth range times the cell area; the species' water
+below the fishery's reach is its depth refuge; and where the seafloor is
+shallower than a species' depth limit, the range stops at the bed, which makes
+the volumes smaller.
 
-The representation is **2.5D**, not a stack of cubes: the study area is
-discretized *horizontally* into square cells, but each cell stores a single
-**continuous** depth interval per feature. Volumes are exact interval
-arithmetic, not a count of occupied depth bins.
+The model is **2.5D**: the study area is split into square cells, and each cell
+stores one **continuous** depth range per feature. Volumes come from those
+ranges directly, not from counting filled depth layers.
 
 - **Panel A** — the study area. The Bangladesh EEZ on a Lambert Azimuthal Equal
   Area grid, each cell carrying its seafloor depth from GEBCO. An inset zooms in
@@ -46,21 +49,21 @@ arithmetic, not a count of occupied depth bins.
   the species depth interval, the fishery depth interval, and the intersection
   that `intersect_3d()` returns.
 - **Panel C** — the same species and fishery over a shallow cell with a 200 m
-  bed, where the species' 250 m lower limit is truncated at the seafloor.
+  bed, which cuts the species' range at 200 m instead of its 250 m limit.
 
-Panel B shows the three quantities the analysis computes:
+Each element of Panel B matches a value in the analysis:
 
 | Panel B element | Analysis quantity |
 |---|---|
 | Purple slab | `depth_min` / `depth_max` from `vect_to_envelope()` for the species |
-| Yellow slab | Same, for the fishery (after the 3 m tidal correction) |
-| Teal slab | `depth_min` / `depth_max` of `intersect_3d(species, fishery)` |
+| Yellow slab | Same, for the fishery |
+| Teal slab | Depths both species and fishery occupy, from `intersect_3d()` |
 | Slab footprint | Cell area, which `volume()` multiplies by each slab's thickness |
-| Blue floor | Seafloor depth, which truncates every slab from below |
+| Blue floor | Seafloor depth, which cuts any slab that reaches below it |
 
-The slabs are drawn from those functions' results: the figure builds the
-envelopes, intersects them and measures their volumes with the package, one
-cell at a time, as the analysis does for every cell.
+The slabs are drawn from what these functions return for the highlighted cell,
+so the figure shows the same calculation the analysis runs for every cell. An
+*envelope* is a feature's depth range in each grid cell.
 
 ## Setup
 
@@ -147,13 +150,13 @@ c(cell_dx = cell_dx, cell_dy = cell_dy)
 
 ### Choosing the cell to dissect
 
-Panel B needs one cell, and the two panels should agree: the seafloor depth
-drawn in Panel B is read from the very cell the inset highlights. We pick a
-mid-shelf cell deep enough that neither the fishery nor the species reaches the
-seabed. Panel C shows the other case, a bed that truncates the species.
+Panel B needs one cell, and the two panels should agree: Panel B's seafloor
+depth comes from the cell the inset highlights. We pick a cell deeper than both
+the species' and the fishery's ranges. Panel C shows the other case, a seafloor
+shallower than the species' lower limit.
 
 ```{r focus-cell}
-# A point on the mid shelf, in lon/lat, projected onto the study grid.
+# A point off the shelf, in lon/lat, projected onto the study grid.
 focus_lonlat <- sf::st_sfc(sf::st_point(c(90.5, 20.1)), crs = 4326)
 focus_xy <- sf::st_coordinates(sf::st_transform(focus_lonlat, bangladesh_crs))
 
@@ -234,9 +237,8 @@ p_map
 ### The inset: individual cells
 
 Zoomed to a window a dozen cells across, the cells resolve. Here we *do* draw them as
-polygons, with their boundaries visible, because the whole point of the inset is
-that the grid is square and discrete — the single change from the earlier
-hexagonal version of this analysis.
+polygons, with their boundaries visible. The inset shows that the grid is square,
+the main change from the earlier hexagonal version of this analysis.
 
 ```{r map-inset}
 inset_rast <- terra::crop(seafloor_eez, inset_ext)
@@ -370,16 +372,15 @@ depth is real, read from the highlighted cell in Panel A. The envelopes, their
 intersection and the volumes come from the package, built on that one cell the
 way the Bangladesh analysis builds every cell:
 
-1. `vect_to_envelope()` takes the seafloor as one more `depth_max` constraint,
-   so the bed wins wherever it is shallower than the species' stated lower
-   limit. At this cell (about 450 m) the 250 m limit is **not** clamped; Panel C
-   shows a bed that truncates it. Where the bed is at or above a feature's upper
-   depth, no water is left for it: `vect_to_envelope()` drops the cell, and the
-   panel draws no slab for that feature.
-2. The fishery works from the surface to 120 m, so `intersect_3d()` keeps
-   80–120 m, the part of the species' range the gear reaches. The species'
-   water from 120 to 250 m is out of the fishery's reach: its **depth refuge**
-   in this cell.
+1. The species lives from 80 to 250 m. `vect_to_envelope()` treats the seafloor
+   as another lower limit, so a range stops at the bed where the bed is
+   shallower than its stated lower limit. This cell is about 450 m deep, so the
+   species keeps its 250 m limit; Panel C shows a bed that cuts it. Where the
+   bed is at or above a feature's upper depth, the feature has no water in the
+   cell: `vect_to_envelope()` drops the cell and the panel draws no slab for it.
+2. The fishery works from the surface to 120 m, so the gear reaches the species
+   from 80 to 120 m (what `intersect_3d()` keeps). The species' water from 120
+   to 250 m is out of reach: its **depth refuge** in this cell.
 
 ```{r depth-ranges}
 seafloor_m <- focus_depth        # from Panel A's highlighted cell (450 m here)
@@ -435,10 +436,10 @@ cell_volumes(envs_b)
 
 ### Assembling the scene
 
-The three slabs share the cell's footprint, as they do in the analysis. The
-column is drawn as a stack of disjoint depth bands, each coloured by what
-occupies it: teal where `intersect_3d()` kept the depths, otherwise purple for
-the species or yellow for the fishery.
+The three slabs share the cell's footprint, as in the analysis. The column is
+drawn as stacked depth bands that don't overlap: teal where the species and
+fishery share depths, purple for the species alone, yellow for the fishery
+alone.
 
 ```{r iso-scene}
 col_species   <- "#7b52ab"   # purple, matching the vignette's overlap maps
@@ -663,9 +664,9 @@ column_panel <- function(seafloor_m, title) {
 
 ### Panel B: the deep cell
 
-The cell Panel A highlights sits in deep water, so the species' 250 m lower
-limit is shallower than the bed and `vect_to_envelope()` leaves it untouched. The
-fishery stops at 120 m, so the species' depth refuge runs from 120 to 250 m.
+The cell Panel A highlights is deeper than the species' 250 m limit, so the
+range is not cut. The fishery stops at 120 m, so the species' depth refuge runs
+from 120 to 250 m.
 
 ```{r panel-b}
 p_column <- column_panel(
@@ -675,19 +676,18 @@ p_column <- column_panel(
 p_column
 ```
 
-### Panel C: a shallow cell, where clamping bites
+### Panel C: a shallow cell, where the seafloor cuts the range
 
-Panel B alone does not show the behaviour that most shapes the Bangladesh
-results. On the shallow continental shelf the seafloor is often shallower than a
-species' stated lower depth limit, and `vect_to_envelope()` truncates the range at
-the bed — which is exactly why this package's volumes come out below the
-original hexagonal-grid analysis (see the vignette's Step 4).
+On the shallow continental shelf the seafloor is often shallower than a species'
+stated lower depth limit, and `vect_to_envelope()` cuts the range at the bed.
+This is the main reason this package's volumes come out below the original
+hexagonal-grid analysis; the other is edge effects from a square rather than a
+hexagonal grid (see the vignette's Step 4).
 
 Panel C makes that case explicit with a **hardcoded 200 m bed**. It is not read
 from the bathymetry: the point is to hold the species and fishery identical to
-Panel B and vary only the seafloor, so the difference between the panels is
-attributable to the clamp and nothing else. Against a 200 m bed the same 250 m
-species limit *is* truncated. The fishery still stops at 120 m, so the refuge
+Panel B and vary only the seafloor, so the only difference between the panels
+is the seafloor. Against a 200 m bed the same 250 m species limit *is* cut. The fishery still stops at 120 m, so the refuge
 shrinks to 120–200 m.
 
 ```{r panel-c}
@@ -709,9 +709,8 @@ p_column_shallow
 
 The map carries the inset in its upper-right corner via
 `patchwork::inset_element()`, then the three panels run left to right in a
-single row. B and C share one vertical scale, so the shallower cell in C reads
-as genuinely shorter than B rather than merely relabelled — which is easier to
-judge side by side than stacked.
+single row. B and C share one vertical scale, so C's column is visibly shorter,
+not just relabelled.
 
 ```{r compose-figure, fig.width = 20, fig.height = 8}
 p_map_inset <- p_map +
@@ -738,8 +737,8 @@ ggsave(
 
 `fig-overlap-schematic_raw.pdf` is the raw export; hand-edit it in Inkscape to
 produce the final `fig-overlap-schematic.pdf` / `.png` used in the manuscript.
-Callout labels are spread automatically down the right of each panel by
-`spread_labels()`, so they rarely collide. The knobs most likely to want nudging
+Callout labels are placed automatically down the right of each panel, so they
+rarely overlap. The knobs most likely to want nudging
 in Inkscape are `label_x` (how far the stack sits from the drawing),
 `COLUMN_HEIGHT` (vertical exaggeration), and the view angle.
 
@@ -752,11 +751,11 @@ in Inkscape are `label_x` (how far the stack sits from the drawing),
   dimension is analytical, and only the horizontal is discretized. That is what
   makes the model 2.5D rather than a true voxel stack.
 - `vect_to_envelope()` takes the seafloor as one more `depth_max` constraint, so
-  every interval is truncated at the cell's bed before any overlap is computed,
-  and a cell whose bed is at or above a feature's upper depth is dropped.
-  Whether the truncation is visible in Panel B depends on the focus cell: it
-  bites only when the nominal limit is deeper than that cell's bed.
-- `intersect_3d()` keeps the depth range both truncated intervals share, and
+  each interval stops at the cell's bed before any overlap is computed, and a
+  feature is dropped from a cell whose bed is at or above its upper depth.
+  Panel B's cell is deeper than the species' range, so nothing is cut there;
+  Panel C shows the cut.
+- `intersect_3d()` keeps the depth range both cut intervals share, and
   `volume()` multiplies its thickness by the cell area and adds up the cells.
   The result is the overlap volume the analysis reports.
 - The part of the purple slab that the teal slab doesn't cover is the **depth
