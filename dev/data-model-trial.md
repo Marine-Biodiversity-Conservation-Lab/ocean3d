@@ -36,8 +36,9 @@ once loaded into R.
   three datasets.
 - **ncdfCF reads only what is asked for and gets 25 of 29 cases right (as
   does stars `read_ncdf()`, which ignores explicit bounds), but its interface
-  still changes between releases.** Its values and volumes matched the
-  package's, and its speed was similar. It is marked experimental, changed
+  still changes between releases.** Its volumes matched the package's, as
+  did its point results' count, mean and missing values, apart from one
+  Copernicus point; its speed was similar. It is marked experimental, changed
   its interface in 4 of its last 8 releases, has one maintainer, and has
   quirks the package would have to work around (section 4). It is a useful
   reference for tests; revisit at its 1.0 release or if native model grids
@@ -255,15 +256,16 @@ buffer's ±15-day window crosses the year boundary.
 
 Results agree between readers except where marked:
 
-- **Points:** `read_ncdf()` and ncdfCF returned the same 500 values on all
-  three datasets. The package matched them, except for one extra coastal
-  value on the Copernicus file (its nearest-depth rule skips missing
-  layers). ⚠ `read_mdim()` differed on every dataset: its half-cell
-  coordinate shift (note 6) picks a neighbouring layer or cell for some
-  points. The
+- **Points:** for the 500 points, `read_ncdf()` and ncdfCF gave the same
+  count, mean and number of missing values on all three datasets. So did
+  the package, except on the Copernicus file, where it had one value fewer
+  missing (2 against 3; its nearest-depth rule skips missing layers) and a
+  slightly different mean. ⚠ `read_mdim()`'s mean differed on every
+  dataset, as expected from its half-cell coordinate shift (note 6), which
+  picks a neighbouring layer or cell for some points. The
   [raw results](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/results/benchmarks.tsv)
-  hold each reader's count, mean and number of missing values, not the
-  value at each point.
+  hold only these summaries; the value at each point wasn't saved, so the
+  readers weren't compared point by point.
 - **Volume:** every reader that completed gives the same volumes
   (Copernicus: 6,438 km³ at 10–20 °C, 360,362 km³ at 15–25 °C; synthetic:
   116,835,900 km³, 111,867,900 km³ and 69,352,360 km³ overlap). Peak memory
