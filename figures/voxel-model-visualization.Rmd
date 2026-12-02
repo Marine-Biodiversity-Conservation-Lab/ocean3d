@@ -6,9 +6,11 @@ output: html_document
 <!--
 This is NOT a package vignette. It is the source that builds Figure 1 of the
 accompanying manuscript (figures/fig-voxel-model.png). It lives in figures/ and
-is excluded from the built package via .Rbuildignore. Render it to regenerate the
-figure (ggsave writes into figures/ whether run from the project root or here); it
-depends on ggplot2, sf, rayshader, rayrender, patchwork and png.
+is excluded from the built package via .Rbuildignore. The chunks are
+`eval = FALSE`, so rendering shows only the code; to regenerate the figure, run
+the chunks in order in an R session (ggsave writes into figures/ whether run
+from the project root or here). It depends on ggplot2, sf, rayshader,
+rayrender, patchwork and png.
 -->
 
 
@@ -24,9 +26,11 @@ knitr::opts_chunk$set(
 
 The **voxel model** is how `ocean3d` represents the ocean on a grid. A
 *voxel* is a cube of three-dimensional space, the 3D version of a cell (or
-pixel) in a 2D raster. Gridded values are held as voxels (`SpatVoxel`), and a
-shape on the same grid (`SpatEnvelope`) is converted to voxels with
-`envelope_to_voxel()`.
+pixel) in a 2D raster. Gridded values are described on disk by a `SpatProxy`
+and read into memory as voxels (`SpatVoxel`), one time step at a time. A voxel
+can also hold a shape: `envelope_to_voxel()` turns a `SpatEnvelope` into a
+presence voxel, 1 where the shape is and `NA` elsewhere, which is how this
+figure builds its ocean.
 
 A voxel model of the ocean is described by **three inputs**:
 
@@ -511,9 +515,10 @@ ggsave(
 # Figures modified manually in vector editing software (Inkscape) after saving.
 ```
 
-`fig-voxel-model_raw.pdf` is the raw export; it is hand-edited in Inkscape to
-produce the final `fig-voxel-model.pdf` / `fig-voxel-model.png` used in the
-manuscript. All three live here in `figures/` alongside this source.
+`ggsave()` writes the raw export, `fig-voxel-model_raw.pdf`, here when the
+chunks are run; it is git-ignored. It is hand-edited in Inkscape to produce the
+final `fig-voxel-model.pdf` and `fig-voxel-model.png` used in the manuscript,
+which are committed alongside this source.
 
 ## Recap
 
