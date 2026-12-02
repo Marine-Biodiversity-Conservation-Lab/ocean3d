@@ -216,51 +216,35 @@ sp_env <- vect_to_envelope(
   depth_min = depth_min,
   depth_max = list(depth_max, seafloor)
 )
-sp_vox <- envelope_to_voxel(sp_env, depths)
+sp_vox <- envelope_to_voxel(sp_env, depths, bounds = "midpoint")
 sp_vox
 ```
 
 ## Expanding the voxel model for drawing
 
-To draw the voxels, we expand the seafloor and the standard depths into one row
-per ocean cell and standard depth, as in Figure 1. Each row records the slab of
-water its voxel stands for, clamped to the seafloor, so the 3D panels can place
-each plate at its true depth. A row is flagged *present* where `sp_vox` is 1 at
-that cell and depth.
+For drawing, we build the voxel ocean as Figure 1 does: `as_envelope()` runs
+each wet cell from the surface to the seafloor, and `envelope_to_voxel()`
+slices it at the standard depths. We then list each ocean voxel and mark as
+present the voxels that are 1 in `sp_vox`.
 
 ```{r voxel-columns}
-depth_bands <- function(standard_depths) {
-  sd <- sort(unique(standard_depths))
-  n  <- length(sd)
-  mids <- (sd[-n] + sd[-1]) / 2
-  data.frame(
-    depth  = sd,
-    z_low  = c(0, mids),
-    z_high = c(mids, sd[n] + (sd[n] - sd[n - 1]) / 2)
-  )
-}
+ocean <- envelope_to_voxel(
+  as_envelope(
+    terra::ifel(seafloor > 0, 1, NA),   # footprint: wet cells only
+    depth_min = 0,
+    depth_max = seafloor
+  ),
+  depths, bounds = "midpoint"
+)
 
-voxel_columns <- function(seafloor, standard_depths) {
-  bands <- depth_bands(standard_depths)
-  cells <- terra::as.data.frame(seafloor, xy = TRUE, na.rm = FALSE)
-  do.call(rbind, lapply(seq_len(nrow(cells)), function(i) {
-    sfd <- cells$seafloor[i]
-    if (is.na(sfd) || sfd <= 0) return(NULL)      # skip land / dry cells
-    keep <- bands$z_low < sfd
-    if (!any(keep)) return(NULL)
-    b <- bands[keep, , drop = FALSE]
-    b$z_high <- pmin(b$z_high, sfd)               # clamp deepest voxel to seafloor
-    data.frame(x = cells$x[i], y = cells$y[i],
-               depth = b$depth, z_low = b$z_low, z_high = b$z_high)
-  }))
-}
-
-vox <- voxel_columns(seafloor, depths)
-
-# Look up each row's cell and depth layer in the species voxel.
-cell  <- terra::cellFromXY(template, cbind(vox$x, vox$y))
-layer <- match(vox$depth, depths)
-vox$present <- !is.na(terra::values(sp_vox)[cbind(cell, layer)])
+# One row per ocean voxel: its cell centre, its standard depth, and whether the
+# species is present there. Cells outside the ocean are NA on every layer.
+wet <- which(!is.na(terra::values(ocean)), arr.ind = TRUE)
+vox <- data.frame(
+  terra::xyFromCell(ocean, wet[, "row"]),
+  depth   = depths(ocean)[wet[, "col"]],
+  present = !is.na(terra::values(sp_vox)[wet])
+)
 
 c(total_voxels = nrow(vox), present_voxels = sum(vox$present))
 #> total_voxels present_voxels
@@ -270,8 +254,9 @@ c(total_voxels = nrow(vox), present_voxels = sum(vox$present))
 ## Rendering the 3D panels (C and D)
 
 The rayrender machinery is identical to Figure 1: one solid plate per voxel,
-placed at its true depth, viewed down the same camera angles so the panels line
-up. Both panels wireframe the bounding box of the study extent so the voxels read
+placed at its standard depth, viewed down the same camera angles so the panels
+line up. Plates don't show the slab's thickness, so a column's deepest plate
+marks the deepest level it reaches, not the seafloor. Both panels wireframe the bounding box of the study extent so the voxels read
 as cells inside a defined volume: Panel C colours every ocean voxel by depth (the
 voxel model), while Panel D colours only the *present* voxels in the species
 highlight colour and leaves the rest empty.
@@ -289,17 +274,17 @@ depth_to_colour <- function(d, dmin, dmax) {
 res     <- terra::res(template)
 dx      <- res[1]
 dy      <- res[2]
-vscale  <- 6 / max(vox$z_high)          # true depths -> ~6 scene units at the seafloor
+vscale  <- 6 / max(vox$depth)           # deepest level -> ~6 scene units deep
 hgap    <- 0.94                         # horizontal seams so raster cells stay visible
 plate_h <- 0.07                         # thickness of each solid layer plate
 dmin    <- min(depths)
 dmax    <- max(depths)
 
-# One solid plate per voxel at its true depth (clamped to the seafloor), in a
-# given colour. Shared by both scenes.
+# One solid plate per voxel at its standard depth, in a given colour. Shared by
+# both scenes.
 voxel_plate <- function(r, colour) {
   rayrender::cube(
-    x = r$x, y = -pmin(r$depth, r$z_high) * vscale, z = r$y,
+    x = r$x, y = -r$depth * vscale, z = r$y,
     xwidth = dx * hgap, ywidth = plate_h, zwidth = dy * hgap,
     material = rayrender::diffuse(color = colour)
   )
