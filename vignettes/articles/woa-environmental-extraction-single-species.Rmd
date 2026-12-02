@@ -15,30 +15,29 @@ knitr::opts_chunk$set(
 )
 ```
 
-# Extracting 3D Environmental Data for Sharks and Rays Species
+# Extracting 3D Environmental Data for a Single Species
 
-This vignette demonstrates the World Ocean Atlas (WOA) environmental extraction
-analysis, which summarises temperature and dissolved oxygen conditions across
-the 3D habitat of shark and ray species. Here we implement this workflow using
-`ocean3d` package functions.
+This article summarises World Ocean Atlas (WOA) temperature across the 3D
+habitat of one shark species: the cells of its geographic range, between its
+upper and lower depth limits and above the seafloor. It runs for one example
+species, the Banded Wobbegong (*Orectolobus halei*).
 
 ## Overview
 
-The goal is to produce a single summary table with one row per species,
-containing statistics (min, max, mean, range) for temperature and dissolved
-oxygen across each species' geographic range and depth limits. The workflow
-has four steps:
+The result is a table of temperature statistics (mean, standard deviation,
+minimum, maximum and range) over the species' 3D habitat, and two figures of
+temperature through that habitat. The workflow has five steps:
 
-1. **Fetch species depth limits** from the IUCN Red List API
-2. **Load species range polygons**
-3. **Prepare WOA rasters and the study grid** (download, annual means, align to grid)
-4. **Extract and summarise** environmental conditions per species
+1. **Fetch the species' depth limits** from the IUCN Red List API
+2. **Load the species' range polygon**
+3. **Prepare the WOA temperature voxel and the seafloor depth** (download,
+   crop to the range, read)
+4. **Build the species' depth envelope** and keep the temperatures inside it
+5. **Summarise** temperature across the envelope
 
-This vignette is a scoped-down version of the full WOA environmental
-extraction workflow that runs for **one example species** instead of every
-shark and ray. 
-
-The example species is the Banded Wobbegong (*Orectolobus halei*).
+Steps 4 and 5 are the build, intersect and summarise steps of the package:
+`vect_to_envelope()` builds the envelope, `mask()` keeps the values inside
+it, and `summarise_3d()` summarises them.
 
 ## Setup
 
@@ -64,8 +63,11 @@ dir.create(here("figures"), showWarnings = FALSE)
 
 ## Step 1: Fetch depth limits for the example species
 
-Fetching by `species_names` returns just this one species' assessment, so
-there is no 30-minute group download.
+Fetching by `species_names` returns this species' assessment only.
+`fill_missing_depths()` puts swapped depth limits the right way round. It
+fills missing limits with the mean of the genus, but the table here holds one
+species, so a species with no depth limits has nothing to fill from and is
+dropped.
 
 ```{r fetch-depths}
 api_key <- Sys.getenv("IUCN_REDLIST_KEY")
@@ -76,7 +78,7 @@ depth_table <- fetch_species_assessments(
   species_names = sp_name
 )
 
-# Fill missing depths
+# Fix swapped depth limits and fill missing ones from the genus mean
 depth_table_complete <- depth_table |>
   mutate(
     fill_missing_depths(upper_depth_limit, lower_depth_limit, genus_name)
@@ -84,16 +86,15 @@ depth_table_complete <- depth_table |>
   filter(!is.na(upper_depth), !is.na(lower_depth))
 
 # Get the Orectolobus halei depth range
-sp_depths <- depth_table_complete[
-  depth_table_complete$scientific_name == sp_name, ]
+sp_depths <- filter(depth_table_complete, scientific_name == sp_name)
 sp_id <- sp_depths$sis_id
 ```
 
 ## Step 2: Load the species range polygon
 
-The IUCN Red List shapefiles have to be downloaded yourself, from this link: https://www.iucnredlist.org/resources/spatial-data-download
-
-Only the one species is read out of the IUCN shapefile via SQL filtering.
+Download the IUCN Red List range shapefiles yourself from the [IUCN spatial
+data portal](https://www.iucnredlist.org/resources/spatial-data-download).
+An SQL query reads only this species from the shapefile.
 
 ```{r load-range}
 # Download the IUCN Red List shapefiles from
@@ -117,7 +118,7 @@ sp_range <- sf::st_read(
 )
 ```
 
-## Step 3: Prepare the WOA temperature raster and study grid
+## Step 3: Prepare the WOA temperature voxel and the seafloor depth
 
 ```{r prepare-woa}
 # Annual mean temperature (0.25 deg) is both the environmental raster and the
@@ -160,7 +161,7 @@ seafloor <- (terra::project(bathy, study_grid) * -1) |>
   terra::clamp(lower = 0)
 ```
 
-## Step 4: Build the species' depth envelope
+## Step 4: Build the species' depth envelope and keep its temperatures
 
 `vect_to_envelope()` builds the per-cell depth window. The seafloor goes in as
 one more `depth_max` constraint, so the species' nominal lower limit is clamped
@@ -181,6 +182,28 @@ range_rast <- vect_to_envelope(
 # scoped to the range, and cells outside the polygon are NA, so no further
 # cropping is needed.
 masked <- mask(t_annual, range_rast)
+```
+
+## Step 5: Summarise temperature across the envelope
+
+`summarise_3d()` summarises every temperature value left in `masked`, across
+all its cells and depth levels at once. Each value is weighted by the volume
+of water its cell and depth level hold, so a thick deep level counts for more
+than a thin one near the surface, and cells shrink towards the poles. `n` is
+the number of values each row is built on.
+
+```{r summarise}
+temp_summary <- summarise_3d(
+  masked, statistic = c("mean", "sd", "min", "max")
+) |>
+  mutate(range = max - min, .after = max) |>
+  mutate(scientific_name = sp_name, .before = 1)
+temp_summary
+
+# The same statistics for each depth level, used to pick the depths in
+# Figure 2.
+temp_by_depth <- summarise_3d(masked, statistic = "mean", by = "depth")
+temp_by_depth
 ```
 
 ## Figure 1: Animated GIF across all depths
@@ -249,12 +272,8 @@ surface (0 m), the standard WOA depth closest to the halfway point, and the
 deepest layer with data inside the range.
 
 ```{r figure-2-depths}
-# Depths of each masked layer, and which layers hold any data for this species.
-layer_depths <- depths(masked)
-has_data <- vapply(seq_len(terra::nlyr(masked)), function(i) {
-  !all(is.na(terra::values(masked[[i]])))
-}, logical(1))
-occupied_depths <- sort(layer_depths[has_data])
+# Depth levels that hold any temperature inside the envelope.
+occupied_depths <- temp_by_depth$depth[temp_by_depth$n > 0]
 
 surface_depth <- 0
 deepest_depth <- max(occupied_depths)
@@ -267,70 +286,34 @@ halfway_depth <- occupied_depths[
 panel_depths <- c(surface_depth, halfway_depth, deepest_depth)
 ```
 
-The `plot_range_at_depth()` helper below is defined in this article rather
-than exported by the package — it is a thin `ggplot2` wrapper that draws one
-map per depth. `patchwork` stacks them vertically.
-
-```{r plot-helper}
-# Map view of a species range with environmental values at the depth layer
-# nearest `depth`.
-plot_range_at_depth <- function(species_range, depth, rast_3d) {
-  layer_depths <- depths(rast_3d)
-  idx <- which.min(abs(layer_depths - depth))
-  layer <- rast_3d[[idx]]
-  actual_depth <- layer_depths[idx]
-
-  range_vect <- if (inherits(species_range, "sf")) {
-    terra::vect(species_range)
-  } else {
-    species_range
-  }
-  if (terra::crs(range_vect) != terra::crs(layer) &&
-      terra::crs(range_vect) != "") {
-    range_vect <- terra::project(range_vect, terra::crs(layer))
-  }
-
-  cropped <- terra::crop(layer, range_vect, mask = TRUE, touches = TRUE)
-  range_sf <- if (inherits(species_range, "sf")) {
-    species_range
-  } else {
-    sf::st_as_sf(range_vect)
-  }
-
-  ggplot() +
-    geom_spatraster(data = cropped) +
-    geom_sf(data = range_sf, fill = NA, colour = "black", linewidth = 0.3) +
-    scale_fill_viridis_c(name = NULL, na.value = "transparent") +
-    coord_sf() +
-    labs(subtitle = paste0("Depth: ", actual_depth, " m")) +
-    theme_minimal() +
-    theme(axis.title = element_blank())
-}
-```
+Each panel maps the WOA layer at one of these depths, cropped and masked to
+the range polygon. `patchwork` stacks the three panels vertically.
 
 ```{r figure-2-plot, fig.width=6, fig.height=12}
+# The three layers, cropped and masked to the range polygon.
+panel_layers <- terra::crop(
+  t_annual[[match(panel_depths, depths(t_annual))]],
+  terra::vect(sp_range), mask = TRUE, touches = TRUE
+)
+
 # Shared colour limits across the three panels. Without explicit `limits` each
 # panel rescales to its own range, so the warm surface and the cold deepest
 # layer would render in the same colours and the panels would not be
-# comparable. Mirror plot_range_at_depth()'s own layer pick and crop so the
-# limits cover exactly the values it draws.
-panel_layers <- terra::rast(lapply(panel_depths, function(d) {
-  t_annual[[which.min(abs(layer_depths - d))]]
-}))
-fill_limits <- range(
-  terra::values(terra::crop(panel_layers, terra::vect(sp_range),
-                            mask = TRUE, touches = TRUE)),
-  na.rm = TRUE
-)
+# comparable.
+fill_limits <- range(terra::values(panel_layers), na.rm = TRUE)
 
 panels <- lapply(seq_along(panel_depths), function(i) {
-  d <- panel_depths[i]
-  plot_range_at_depth(species_range = sp_range, depth = d, rast_3d = t_annual) +
+  ggplot() +
+    geom_spatraster(data = panel_layers[[i]]) +
+    geom_sf(data = sp_range, fill = NA, colour = "black", linewidth = 0.3) +
     scale_fill_viridis_c(name = "Temp (°C)", na.value = "transparent",
                          option = "turbo", limits = fill_limits) +
+    coord_sf() +
     # Fold the panel letter into the subtitle rather than using patchwork's
     # tag_levels, which renders the tag on its own line above this text.
-    labs(subtitle = paste0(LETTERS[i], ". Depth: ", d, " m"))
+    labs(subtitle = paste0(LETTERS[i], ". Depth: ", panel_depths[i], " m")) +
+    theme_minimal() +
+    theme(axis.title = element_blank())
 })
 
 fig2 <- (panels[[1]] / panels[[2]] / panels[[3]]) +
