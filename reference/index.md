@@ -130,6 +130,9 @@ or, for a variable without depth,
 [`terra::rast()`](https://rspatial.github.io/terra/reference/rast.html).
 
 - [`crop(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
+  [`crs(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
+  [`ext(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
+  [`time(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
   [`show(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
   : A gridded dataset described but not loaded (experimental)
 - [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)

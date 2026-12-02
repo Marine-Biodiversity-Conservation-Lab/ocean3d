@@ -13,7 +13,7 @@ describes vector data on disk. Build one with as_proxy()."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -65,6 +65,18 @@ describes vector data on disk. Build one with <code><a href="as_proxy.html">as_p
 <span><span class="fu">crop</span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SpatProxy'</span></span>
+<span><span class="fu">crs</span><span class="op">(</span><span class="va">x</span>, proj <span class="op">=</span> <span class="cn">FALSE</span>, describe <span class="op">=</span> <span class="cn">FALSE</span>, parse <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'SpatProxy'</span></span>
+<span><span class="fu">ext</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S3 method for class 'SpatProxy'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/time.html" class="external-link">time</a></span><span class="op">(</span><span class="va">x</span>, format <span class="op">=</span> <span class="st">""</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'SpatProxy'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/stats/time.html" class="external-link">time</a></span><span class="op">(</span><span class="va">x</span>, format <span class="op">=</span> <span class="st">""</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'SpatProxy'</span></span>
 <span><span class="fu">show</span><span class="op">(</span><span class="va">object</span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -100,15 +112,52 @@ no features has no extent, so <code>crop()</code> stops.</p></dd>
 <dd><p>Not used.</p></dd>
 
 
+<dt id="arg-proj-describe-parse">proj, describe, parse<a class="anchor" aria-label="anchor" href="#arg-proj-describe-parse"></a></dt>
+<dd><p>For <code>crs()</code>: as in <code><a href="https://rspatial.github.io/terra/reference/crs.html" class="external-link">terra::crs()</a></code>.</p></dd>
+
+
+<dt id="arg-format">format<a class="anchor" aria-label="anchor" href="#arg-format"></a></dt>
+<dd><p>For <code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code>: ignored, with a warning if set. <code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code>
+gives full date-times; convert them with <code><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date()</a></code> or <code><a href="https://rdrr.io/r/base/format.html" class="external-link">format()</a></code>.</p></dd>
+
+
 <dt id="arg-object">object<a class="anchor" aria-label="anchor" href="#arg-object"></a></dt>
 <dd><p>A <code>SpatProxy</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
+    <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
+    <p><code>crs()</code>: the proxy's coordinate reference system, as WKT
+(Well-Known Text) by default, or in the form chosen with <code>proj</code>,
+<code>describe</code> or <code>parse</code>, as <code><a href="https://rspatial.github.io/terra/reference/crs.html" class="external-link">terra::crs()</a></code> gives for a
+<a href="https://rspatial.github.io/terra/reference/SpatRaster-class.html" class="external-link">terra::SpatRaster</a>. A proxy without a CRS gives <code>""</code>.</p>
+<p><code>ext()</code>: the grid's horizontal extent as a <a href="https://rspatial.github.io/terra/reference/SpatExtent-class.html" class="external-link">terra::SpatExtent</a>,
+from the outer cell edges, without reading values. When <code><a href="as_voxel.html">as_voxel()</a></code>
+and <code><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">terra::rast()</a></code> can read the grid, it matches the extent of the
+data they read. An axis with one cell and no bounds has no known width,
+so the extent has none along it, as for a point or a line. After
+<code>crop()</code> across the end of the grid's longitude range, the longitudes
+continue past it, so the extent can run past 180 degrees (for example
+179 to 181).</p>
+<p><code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code>: the date-time of each time step, as a <code>POSIXct</code> in UTC,
+in time order, without reading values. They match the times
+<code><a href="as_voxel.html">as_voxel()</a></code> and <code><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">terra::rast()</a></code> set on the steps they read, to the
+second: terra drops fractions of a second, which <code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code> keeps. For a
+voxel wrapped with <code><a href="as_proxy.html">as_proxy()</a></code>, they are the voxel's own times in UTC,
+with a date as midnight. A one-step climatology, such as a World Ocean
+Atlas period, and a proxy without a time axis give one <code>NA</code>, as
+<code><a href="https://rspatial.github.io/terra/reference/time.html" class="external-link">terra::time()</a></code> gives <code>NA</code> for a <code>SpatRaster</code> without dates. It is a
+<code>POSIXct</code> in UTC, so it combines with other proxies' dates. <code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code>
+also works as <code><a href="https://rdrr.io/r/stats/time.html" class="external-link">stats::time()</a></code>, so it gives these dates when terra isn't
+attached.</p>
+    </div>
+    <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>A <code>SpatProxy</code> is the core data object of ocean3d (SPEC.md, "Data
 model"). <code><a href="as_voxel.html">as_voxel()</a></code> reads one time step of it into memory as a
 <a href="SpatVoxel-class.html">SpatVoxel</a>, with the proxy's depths, depth edges, CRS and date.</p>
+<p>Like a <a href="https://rspatial.github.io/terra/reference/SpatRaster-class.html" class="external-link">terra::SpatRaster</a>, a proxy has <code>crs()</code>, <code>ext()</code> and <code><a href="https://rdrr.io/r/stats/time.html" class="external-link">time()</a></code>
+methods, which describe it without reading its values.</p>
     </div>
     <div class="section level2">
     <h2 id="slots">Slots<a class="anchor" aria-label="anchor" href="#slots"></a></h2>
@@ -143,7 +192,9 @@ no <code>cftime</code>.</p></dd>
 
 
 <dt><code>crs</code></dt>
-<dd><p>The coordinate reference system, as text.</p></dd>
+<dd><p>The coordinate reference system, as text: an <code>EPSG:</code> code for
+a file without a grid mapping, or WKT (Well-Known Text) from the file's
+grid mapping or from a voxel. Read it with <code>crs()</code>.</p></dd>
 
 
 </dl></div>
@@ -159,6 +210,34 @@ may change without notice while the core object is built.</p>
     <div class="dont-index"><p><code><a href="as_proxy.html">as_proxy()</a></code></p></div>
     </div>
 
+    <div class="section level2">
+    <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="as_proxy.html">as_proxy</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"example_3d.nc"</span>, package <span class="op">=</span> <span class="st">"ocean3d"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">p</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> class      : SpatProxy (experimental)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> source     : example_3d.nc</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> variable   : temp (degrees_C)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> dimensions : 2 x 2 x 3 x 3 (lon x lat x depth x time)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> lon        : 0 to 1, 2 cells, edges inferred</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> lat        : 40 to 41, 2 cells, edges inferred</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> depth      : 0 to 100 m, 3 levels, shallow first, edges inferred</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> time       : 2020-01-01 to 2020-01-06, 3 steps, standard calendar, no bounds</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> crs        : EPSG:4326</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The CRS, area and time steps, without reading any values.</span></span></span>
+<span class="r-in"><span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crs.html" class="external-link">crs</a></span><span class="op">(</span><span class="va">p</span>, describe <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     name authority code  area             extent</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 1 WGS 84      EPSG 4326 World -180, 180, -90, 90</span>
+<span class="r-in"><span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/ext.html" class="external-link">ext</a></span><span class="op">(</span><span class="va">p</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> SpatExtent : -0.5, 1.5, 39.5, 41.5 (xmin, xmax, ymin, ymax)</span>
+<span class="r-in"><span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/time.html" class="external-link">time</a></span><span class="op">(</span><span class="va">p</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "2020-01-01 UTC" "2020-01-03 UTC" "2020-01-06 UTC"</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># crop() keeps an area, here one cell, still without reading values.</span></span></span>
+<span class="r-in"><span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/ext.html" class="external-link">ext</a></span><span class="op">(</span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crop.html" class="external-link">crop</a></span><span class="op">(</span><span class="va">p</span>, <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/ext.html" class="external-link">ext</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.5</span>, <span class="fl">0.5</span>, <span class="fl">39.5</span>, <span class="fl">40.5</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> SpatExtent : -0.5, 0.5, 39.5, 40.5 (xmin, xmax, ymin, ymax)</span>
+</code></pre></div>
+    </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>
 

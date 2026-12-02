@@ -649,6 +649,31 @@ match, pass `max_time_diff` in days (no cap by default).
 
 ### New features
 
+- [`terra::crs()`](https://rspatial.github.io/terra/reference/crs.html),
+  [`terra::ext()`](https://rspatial.github.io/terra/reference/ext.html)
+  and
+  [`terra::time()`](https://rspatial.github.io/terra/reference/time.html)
+  now work on a `SpatProxy` as on a `SpatRaster`, without reading values
+  ([\#193](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/193)).
+  [`crs()`](https://rspatial.github.io/terra/reference/crs.html) gives
+  the coordinate reference system (CRS) as WKT (Well-Known Text) by
+  default.
+  [`ext()`](https://rspatial.github.io/terra/reference/ext.html) gives
+  the extent of the grid’s outer cell edges.
+  [`time()`](https://rspatial.github.io/terra/reference/time.html) gives
+  the date-time of each step in UTC, or one `NA` for a one-step
+  climatology or a variable without time (terra also gives `NA` for a
+  `SpatRaster` without dates), and ignores terra’s `format` argument
+  with a warning.
+  [`time()`](https://rspatial.github.io/terra/reference/time.html) also
+  works as [`stats::time()`](https://rdrr.io/r/stats/time.html), without
+  terra attached. Before,
+  [`crs()`](https://rspatial.github.io/terra/reference/crs.html) and
+  [`ext()`](https://rspatial.github.io/terra/reference/ext.html) stopped
+  with an error, and
+  [`time()`](https://rspatial.github.io/terra/reference/time.html)
+  returned 1 whatever the file held.
+
 - `summarise_3d(x, by = "all")` summarises every value of every voxel in
   a list in one row, such as all the time steps of a time window, each
   value keeping its own weight

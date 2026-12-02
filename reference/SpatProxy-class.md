@@ -13,6 +13,18 @@ describes vector data on disk. Build one with
 crop(x, y, ...)
 
 # S4 method for class 'SpatProxy'
+crs(x, proj = FALSE, describe = FALSE, parse = FALSE)
+
+# S4 method for class 'SpatProxy'
+ext(x, ...)
+
+# S3 method for class 'SpatProxy'
+time(x, format = "", ...)
+
+# S4 method for class 'SpatProxy'
+time(x, format = "", ...)
+
+# S4 method for class 'SpatProxy'
 show(object)
 ```
 
@@ -57,9 +69,64 @@ show(object)
 
   Not used.
 
+- proj, describe, parse:
+
+  For `crs()`: as in
+  [`terra::crs()`](https://rspatial.github.io/terra/reference/crs.html).
+
+- format:
+
+  For [`time()`](https://rdrr.io/r/stats/time.html): ignored, with a
+  warning if set. [`time()`](https://rdrr.io/r/stats/time.html) gives
+  full date-times; convert them with
+  [`as.Date()`](https://rdrr.io/r/base/as.Date.html) or
+  [`format()`](https://rdrr.io/r/base/format.html).
+
 - object:
 
   A `SpatProxy`.
+
+## Value
+
+`crs()`: the proxy's coordinate reference system, as WKT (Well-Known
+Text) by default, or in the form chosen with `proj`, `describe` or
+`parse`, as
+[`terra::crs()`](https://rspatial.github.io/terra/reference/crs.html)
+gives for a
+[terra::SpatRaster](https://rspatial.github.io/terra/reference/SpatRaster-class.html).
+A proxy without a CRS gives `""`.
+
+`ext()`: the grid's horizontal extent as a
+[terra::SpatExtent](https://rspatial.github.io/terra/reference/SpatExtent-class.html),
+from the outer cell edges, without reading values. When
+[`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
+and
+[`terra::rast()`](https://rspatial.github.io/terra/reference/rast.html)
+can read the grid, it matches the extent of the data they read. An axis
+with one cell and no bounds has no known width, so the extent has none
+along it, as for a point or a line. After `crop()` across the end of the
+grid's longitude range, the longitudes continue past it, so the extent
+can run past 180 degrees (for example 179 to 181).
+
+[`time()`](https://rdrr.io/r/stats/time.html): the date-time of each
+time step, as a `POSIXct` in UTC, in time order, without reading values.
+They match the times
+[`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
+and
+[`terra::rast()`](https://rspatial.github.io/terra/reference/rast.html)
+set on the steps they read, to the second: terra drops fractions of a
+second, which [`time()`](https://rdrr.io/r/stats/time.html) keeps. For a
+voxel wrapped with
+[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
+they are the voxel's own times in UTC, with a date as midnight. A
+one-step climatology, such as a World Ocean Atlas period, and a proxy
+without a time axis give one `NA`, as
+[`terra::time()`](https://rspatial.github.io/terra/reference/time.html)
+gives `NA` for a `SpatRaster` without dates. It is a `POSIXct` in UTC,
+so it combines with other proxies' dates.
+[`time()`](https://rdrr.io/r/stats/time.html) also works as
+[`stats::time()`](https://rdrr.io/r/stats/time.html), so it gives these
+dates when terra isn't attached.
 
 ## Details
 
@@ -69,6 +136,12 @@ model").
 reads one time step of it into memory as a
 [SpatVoxel](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatVoxel-class.md),
 with the proxy's depths, depth edges, CRS and date.
+
+Like a
+[terra::SpatRaster](https://rspatial.github.io/terra/reference/SpatRaster-class.html),
+a proxy has `crs()`, `ext()` and
+[`time()`](https://rdrr.io/r/stats/time.html) methods, which describe it
+without reading its values.
 
 ## Slots
 
@@ -105,7 +178,9 @@ with the proxy's depths, depth edges, CRS and date.
 
 - `crs`:
 
-  The coordinate reference system, as text.
+  The coordinate reference system, as text: an `EPSG:` code for a file
+  without a grid mapping, or WKT (Well-Known Text) from the file's grid
+  mapping or from a voxel. Read it with `crs()`.
 
 ## Experimental
 
@@ -117,3 +192,32 @@ while the core object is built.
 ## See also
 
 [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+
+## Examples
+
+``` r
+p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
+p
+#> class      : SpatProxy (experimental)
+#> source     : example_3d.nc
+#> variable   : temp (degrees_C)
+#> dimensions : 2 x 2 x 3 x 3 (lon x lat x depth x time)
+#> lon        : 0 to 1, 2 cells, edges inferred
+#> lat        : 40 to 41, 2 cells, edges inferred
+#> depth      : 0 to 100 m, 3 levels, shallow first, edges inferred
+#> time       : 2020-01-01 to 2020-01-06, 3 steps, standard calendar, no bounds
+#> crs        : EPSG:4326
+
+# The CRS, area and time steps, without reading any values.
+terra::crs(p, describe = TRUE)
+#>     name authority code  area             extent
+#> 1 WGS 84      EPSG 4326 World -180, 180, -90, 90
+terra::ext(p)
+#> SpatExtent : -0.5, 1.5, 39.5, 41.5 (xmin, xmax, ymin, ymax)
+terra::time(p)
+#> [1] "2020-01-01 UTC" "2020-01-03 UTC" "2020-01-06 UTC"
+
+# crop() keeps an area, here one cell, still without reading values.
+terra::ext(terra::crop(p, terra::ext(-0.5, 0.5, 39.5, 40.5)))
+#> SpatExtent : -0.5, 0.5, 39.5, 40.5 (xmin, xmax, ymin, ymax)
+```
