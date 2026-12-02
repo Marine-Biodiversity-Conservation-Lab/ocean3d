@@ -12,7 +12,7 @@ the project root or here); it depends on tidyterra, patchwork, and sf, plus the
 GEBCO and World EEZ files referenced in the Bangladesh vignette.
 
 Supersedes an earlier hexagonal-grid version of this schematic. The analysis it
-illustrates is vignettes/bangladesh-fisheries-3d-overlap.Rmd.
+illustrates is vignettes/articles/bangladesh-fisheries-3d-overlap.Rmd.
 -->
 
 ```{r, include = FALSE}
@@ -26,10 +26,10 @@ knitr::opts_chunk$set(
 # Visualizing 2.5D Species-Fishery Overlap in a Raster Cell
 
 The Bangladesh analysis
-(`vignettes/bangladesh-fisheries-3d-overlap.Rmd`) measures the overlap between a
-species and a fishery as a **volume**, one grid cell at a time. This document
-builds the two-panel schematic that explains how, with a synthetic species and
-fishery so the geometry is easy to read.
+(`vignettes/articles/bangladesh-fisheries-3d-overlap.Rmd`) measures the overlap
+between a species and a fishery as a **volume**, one grid cell at a time. This
+document builds the three-panel schematic that explains how, with a synthetic
+species and fishery so the geometry is easy to read.
 
 The representation is **2.5D**, not a stack of cubes: the study area is
 discretized *horizontally* into square cells, but each cell stores a single
@@ -43,6 +43,8 @@ arithmetic, not a count of occupied depth bins.
 - **Panel B** — that single cell's water column, drawn in isometric projection:
   the species depth interval, the fishery depth interval, and the intersection
   that `intersect_3d()` returns.
+- **Panel C** — the same species and fishery over a shallow cell with a 200 m
+  bed, where the species' 250 m lower limit is truncated at the seafloor.
 
 The three quantities Panel B shows are exactly the ones the analysis computes:
 
@@ -381,7 +383,9 @@ fishery_top <- 0
 fishery_bot <- 120
 
 # The intersection intersect_3d() computes: interval arithmetic on the two
-# already-clamped intervals.
+# intervals. Only the species is clamped here; at this cell the fishery stops
+# above the bed. Where the intervals share no water, intersect_3d() leaves the
+# cell NA, and max(0, ...) stands in for the 0 that volume() totals.
 overlap_top <- max(species_top, fishery_top)
 overlap_bot <- min(species_bot, fishery_bot)
 overlap_thickness <- max(0, overlap_bot - overlap_top)
