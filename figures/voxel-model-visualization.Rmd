@@ -8,7 +8,7 @@ This is NOT a package vignette. It is the source that builds Figure 1 of the
 accompanying manuscript (figures/fig-voxel-model.png). It lives in figures/ and
 is excluded from the built package via .Rbuildignore. Render it to regenerate the
 figure (ggsave writes into figures/ whether run from the project root or here); it
-depends on rayshader, rayrender, tidyterra, patchwork, and sf.
+depends on ggplot2, sf, rayshader, rayrender, patchwork and png.
 -->
 
 
@@ -22,12 +22,15 @@ knitr::opts_chunk$set(
 
 # Visualizing the Voxel Spatial Model
 
-The spatial representation at the core of `ocean3d` is the **voxel model**:
-a cube representation of three-dimensional space, the volumetric analogue of
-the cell (or pixel) in a two-dimensional raster. Each cube is a *voxel*.
+The **voxel model** is how `ocean3d` represents the ocean on a grid: a cube
+representation of three-dimensional space, the volumetric analogue of the cell
+(or pixel) in a two-dimensional raster. Each cube is a *voxel*. Gridded values
+are held as voxels (`SpatVoxel`), and a shape on the same grid (`SpatEnvelope`)
+is put on them with `envelope_to_voxel()`. `SpatVector3D` points, lines and
+polygons keep their exact outlines and are put on a grid only when a step needs
+one.
 
-Every 3D operation in the package is built on this model, and every model is
-described by the same **three inputs**:
+A voxel model of the ocean is described by **three inputs**:
 
 1. a **horizontal grid template** — the map footprint each voxel column sits on;
 2. a **bathymetry raster** — the seafloor depth that caps each column; and
@@ -36,9 +39,9 @@ described by the same **three inputs**:
 
 The package keeps these as three plain objects rather than one bundle: a
 `SpatRaster` template, a positive seafloor-depth `SpatRaster`, and a numeric
-depth vector. [as_envelope()] pairs a footprint with depth limits to give the
-2.5D [SpatEnvelope-class], and [envelope_to_voxel()] expands that onto the
-standard depths to give the 3D [SpatVoxel-class].
+depth vector. `as_envelope()` pairs a footprint with depth limits to give the
+2.5D `SpatEnvelope`, and `envelope_to_voxel()` expands that onto the standard
+depths to give the 3D `SpatVoxel`.
 
 This document builds a deliberately small, synthetic example so the geometry
 is easy to see, visualizes each of the three inputs on its own, then renders
@@ -59,7 +62,6 @@ tile with the 2D panels using `patchwork`.
 library(ocean3d)
 library(terra)
 library(ggplot2)
-library(tidyterra)
 library(patchwork)
 library(rayshader)
 library(rayrender)
@@ -71,7 +73,7 @@ Rather than load a multi-gigabyte GEBCO grid, we hand-build a 10 x 10 study
 area. The extent, resolution, and coordinate system are arbitrary here — the
 point is to keep the cube count low enough to read at a glance. A real analysis
 would supply the same three inputs at full resolution (see the Bangladesh,
-World Ocean Atlas, and Global Fishing Watch vignettes).
+World Ocean Atlas, and Global Fishing Watch articles).
 
 ### Input 1: the horizontal grid template
 
@@ -261,94 +263,76 @@ p_depths
 
 ## Assembling the voxel model
 
-The three inputs are combined by hand, in three lines. GEBCO elevation is
+The bathymetry needs one step before it fits the package. GEBCO elevation is
 negative below sea level, so we project it onto the template, flip the sign, and
-clamp land to 0 — that gives the positive **seafloor depth** the rest of the
-package works in. The standard depths just need sorting.
+clamp land to 0, as `?as_envelope` describes. That gives the positive **seafloor
+depth** the package works in.
 
 ```{r create-voxel}
 grid <- terra::rast(template)   # extent, resolution, and CRS only
 
 seafloor <- terra::clamp(terra::project(bathymetry, grid) * -1, lower = 0)
 names(seafloor) <- "seafloor"
-
-depths <- sort(unique(depths))
-
-# The three components the voxel model is built from:
-grid        # empty horizontal template
-seafloor    # positive seafloor depth on that grid
-depths      # sorted standard depth levels
+seafloor
 ```
 
-Expressed in the package's own classes, the ocean itself is an envelope from the
-surface to the bed, expanded onto the standard depths:
+In the package's own classes, the ocean is an envelope from the surface to the
+seafloor (`as_envelope()`), put on the standard depths (`envelope_to_voxel()`).
+The voxel keeps a level in a cell when the cell's water column reaches into
+that level's slab of water, which runs halfway to the neighbouring levels.
 
 ```{r ocean-voxel}
-ocean <- as_envelope(
+ocean_envelope <- as_envelope(
   terra::ifel(seafloor > 0, 1, NA),   # footprint: wet cells only
   depth_min = 0,
   depth_max = seafloor
-) |>
-  envelope_to_voxel(depths = depths)
+)
+ocean <- envelope_to_voxel(ocean_envelope, depths = depths)
 
-names(ocean)   # one layer per standard depth
+depths(ocean)   # one layer per standard depth, stored in terra::depth()
+```
+
+The two objects hold the same water but measure it differently. `volume()` of
+the envelope stops each column at the seafloor. `volume()` of the voxel counts
+the whole slab of every level a column reaches, so where the seafloor falls
+part-way through the deepest level's slab, the voxel counts the rest of the
+slab too: a column with its seafloor at 50 m counts down to 75 m, the bottom of
+the 50 m level's slab (37.5 to 75 m). Here that adds about 5.7%.
+
+```{r ocean-volume}
+volume(ocean_envelope)   # km³, each column stopped at the seafloor
+#> [1] 239704.3
+volume(ocean)            # km³, whole slabs
+#> [1] 253480.3
 ```
 
 ## Visualizing the output: the voxelized ocean
 
 That model is a stack of cubes: at every ocean cell, the water column from the
-surface (0 m) down to the seafloor is sliced into voxels at the standard depths,
-with the deepest voxel clamped to the local seafloor. [vect_to_envelope()] gives
-a feature one depth range per cell in this water column, and
-[envelope_to_voxel()] puts that range on these voxels. [intersect_3d()] finds
-where two features overlap, and [volume()] measures the result.
+surface (0 m) down to the seafloor is sliced into voxels at the standard depths.
+`vect_to_envelope()` gives a feature one depth range per cell in this water
+column, and `envelope_to_voxel()` puts that range on these voxels.
+`intersect_3d()` finds where two features overlap, and `volume()` measures the
+result.
 
 We render it with `rayrender`, which builds a path-traced scene from real 3D
-primitives — one solid, opaque plate per voxel. First we expand the seafloor and
-the standard depths into a table of voxels (one row per ocean cell x
-standard-depth layer), then draw each row as a solid plate coloured by depth. We
-show the result two ways: **Panel D** pulls the standard-depth layers apart into
-an *exploded* stack so each raster layer is legible on its own, and **Panel E**
-drops those same plates to their
-true depths, so the real vertical spacing of the voxelized ocean — fine near the
-surface, widening below — is visible.
+primitives — one solid, opaque plate per voxel. First we list the voxel's
+occupied cells, one row per ocean cell x standard-depth layer, then draw each
+row as a solid plate coloured by depth. We show the result two ways: **Panel
+D** pulls the standard-depth layers apart into an *exploded* stack so each
+raster layer is legible on its own, and **Panel E** drops those same plates to
+their true depths, so the real vertical spacing of the voxelized ocean — fine
+near the surface, widening below — is visible.
 
 ```{r voxel-columns}
-# Vertical extent of each standard-depth layer: half-way to the neighbouring
-# levels, so adjacent voxels meet without gaps or overlap. The shallowest layer
-# starts at the surface (0 m); the deepest extends half a step below the last
-# level before being clamped to the seafloor per cell.
-depth_bands <- function(standard_depths) {
-  sd <- sort(unique(standard_depths))
-  n  <- length(sd)
-  mids <- (sd[-n] + sd[-1]) / 2
-  data.frame(
-    depth  = sd,
-    z_low  = c(0, mids),
-    z_high = c(mids, sd[n] + (sd[n] - sd[n - 1]) / 2)
-  )
-}
-
-# Expand a seafloor raster + standard depths into one row per (ocean cell x
-# depth layer) whose top sits above the seafloor, clamping the deepest layer to
-# the local seafloor.
-voxel_columns <- function(seafloor, standard_depths) {
-  bands <- depth_bands(standard_depths)
-  cells <- terra::as.data.frame(seafloor, xy = TRUE, na.rm = FALSE)
-
-  do.call(rbind, lapply(seq_len(nrow(cells)), function(i) {
-    sfd <- cells$seafloor[i]
-    if (is.na(sfd) || sfd <= 0) return(NULL)      # skip land / dry cells
-    keep <- bands$z_low < sfd
-    if (!any(keep)) return(NULL)
-    b <- bands[keep, , drop = FALSE]
-    b$z_high <- pmin(b$z_high, sfd)               # clamp deepest voxel to seafloor
-    data.frame(x = cells$x[i], y = cells$y[i],
-               depth = b$depth, z_low = b$z_low, z_high = b$z_high)
-  }))
-}
-
-vox <- voxel_columns(seafloor, depths)
+# One row per occupied voxel: its cell centre, layer index (1 = surface) and
+# standard depth. Cells outside the ocean are NA on every layer.
+wet <- which(!is.na(terra::values(ocean)), arr.ind = TRUE)
+vox <- data.frame(
+  terra::xyFromCell(ocean, wet[, "row"]),
+  layer = wet[, "col"],
+  depth = depths(ocean)[wet[, "col"]]
+)
 nrow(vox)   # number of voxels (ocean cells x layers)
 #> [1] 558
 ```
@@ -361,10 +345,11 @@ needle-thin. Each voxel is a **solid, opaque plate** (`rayrender::cube()`)
 coloured by depth; a small horizontal seam keeps the individual raster cells
 legible. A single `voxel_plate()` helper places a plate at any vertical position,
 so the *same* voxels can be drawn two ways: exploded onto evenly spaced levels
-(Panel D) or dropped to their true standard depths (Panel E). Each column's
-deepest plate is clamped to the seafloor, so the plate bottoms already trace the
-seabed without a filled surface. We point the camera down Panel B's view angles,
-so all three 3D panels face the same way.
+(Panel D) or dropped to their true standard depths (Panel E). Each plate is
+drawn at its level's depth, not as the slab of water it stands for, so each
+column's deepest plate shows the deepest level the column reaches rather than
+the seafloor itself. We point the camera down Panel B's view angles, so all
+three 3D panels face the same way.
 
 ```{r voxel-scene}
 # Depth -> colour: shallow pale blue, deep navy.
@@ -379,15 +364,11 @@ depth_to_colour <- function(d, dmin, dmax) {
 res     <- terra::res(grid)             # horizontal cell size (x, y) in grid units
 dx      <- res[1]
 dy      <- res[2]
-vscale  <- 6 / max(vox$z_high)          # true depths -> ~6 scene units at the seafloor
+vscale  <- 6 / max(vox$depth)           # deepest level -> ~6 scene units deep
 hgap    <- 0.94                         # horizontal seams so raster cells stay visible
 plate_h <- 0.07                         # thickness of each solid layer plate
-dmin    <- min(depths)
-dmax    <- max(depths)
-
-# Layer index of each voxel (1 = surface layer), used to explode the stack.
-layer_levels <- depths
-vox$layer <- match(vox$depth, layer_levels)
+dmin    <- min(depths(ocean))
+dmax    <- max(depths(ocean))
 
 # One solid, opaque plate per voxel, coloured by depth. `ycentre` sets where the
 # plate sits vertically; every plate is the same thin thickness, so the same
@@ -410,13 +391,11 @@ exploded_cubes <- lapply(seq_len(nrow(vox)), function(i) {
   voxel_plate(r, -(r$layer - 1) * explode_step)
 })
 
-# Panel E (stacked): the same plates dropped to their true standard depths
-# (clamped to the seafloor for each cell's deepest layer), so the real vertical
-# spacing shows — fine near the surface, widening below. The plates' clamped
-# bottoms already trace the seabed, so no solid staircase surface is drawn.
+# Panel E (stacked): the same plates dropped to their true standard depths, so
+# the real vertical spacing shows — fine near the surface, widening below.
 stacked_cubes <- lapply(seq_len(nrow(vox)), function(i) {
   r <- vox[i, ]
-  voxel_plate(r, -pmin(r$depth, r$z_high) * vscale)
+  voxel_plate(r, -r$depth * vscale)
 })
 
 # A soft overhead light, high and toward the camera, shared by both scenes.
@@ -479,7 +458,7 @@ exploded_png <- tempfile(fileext = ".png")
 stacked_png  <- tempfile(fileext = ".png")
 
 # Panel D: exploded plates span 0 to -(nlayers - 1) * explode_step; aim at its mid.
-exploded_mid <- -(length(layer_levels) - 1) * explode_step / 2
+exploded_mid <- -(terra::nlyr(ocean) - 1) * explode_step / 2
 img_exploded <- render_voxels(scene_exploded, exploded_png,
                               lookat_y = exploded_mid, dist = 42, fov = 30,
                               width = 880, height = 1200)
@@ -504,18 +483,18 @@ p_output2 <- patchwork::wrap_elements(
 
 Panel D pulls the raster layers apart so each standard-depth slice reads on its
 own, its footprint shrinking with depth as the rising seafloor drops out cells;
-Panel E drops those same plates to their true depths — spaced finely near the
-surface and widening below — their clamped bottoms tracing the seabed that Panel
-B renders as a surface: short over the shallow shelf and reaching deep in the
-south-east, absent over the north-west land. Because
-`rayrender` path-traces real geometry, the render is deterministic and needs no
-browser or `webshot` step — `render_scene()` writes the PNG directly.
+Panel E drops those same plates to their true depths, spaced finely near the
+surface and widening below. The columns follow the seabed that Panel B renders
+as a surface: short over the shallow shelf, reaching deep in the south-east and
+absent over the north-west land. `rayrender` path-traces real geometry, so the
+render needs no browser or `webshot` step: `render_scene()` writes the PNG
+directly.
 
 ## Composing the manuscript figure
 
 The manuscript figure is three columns wide: the three inputs (A, B, C) stacked
 on the left, the exploded raster stack (D) in the middle, and the voxelized ocean
-(E) on the right. All four 3D panels are PNG renders wrapped as grobs (`p_bathy`,
+(E) on the right. The three 3D panels are PNG renders wrapped as grobs (`p_bathy`,
 `p_output1`, `p_output2`); the two 2D panels (`p_template`, `p_depths`) are
 ggplots. The inputs column is kept narrow (its plots are small), while D and E
 get equal widths and share one camera, so they read at the same size and zoom.
@@ -525,7 +504,7 @@ inputs_col <- (p_template / p_bathy / p_depths)
 
 fig_voxel_model <- inputs_col | p_output1 | p_output2
 fig_voxel_model <- fig_voxel_model +
-  plot_layout(widths = c(0.7, 1, 1)) 
+  plot_layout(widths = c(0.7, 1, 1))
 fig_voxel_model
 
 # Always write into the figures/ directory, whether render runs from the project
@@ -548,12 +527,13 @@ manuscript. All three live here in `figures/` alongside this source.
 
 - The voxel model is a stack of raster layers sharing one grid, each layer a
   standard depth — the same representation oceanographic products use.
-- Every 3D operation needs the same three inputs: the **horizontal grid
+- A voxel model of the ocean needs three inputs: the **horizontal grid
   template**, the **bathymetry** that caps each column (flipped to a positive
   seafloor depth), and the **standard depths** that slice the water column. They
   are passed as three plain objects, not bundled into one.
-- [as_envelope()] and [envelope_to_voxel()] turn them into the package's two
-  representations, the 2.5D [SpatEnvelope-class] and the 3D [SpatVoxel-class].
-- The output is a voxelized ocean: per-cell columns of cubes clamped to the
-  seafloor, which [vect_to_envelope()], [intersect_3d()] and [volume()]
-  work on.
+- `as_envelope()` and `envelope_to_voxel()` turn them into the package's two
+  grid representations, the 2.5D `SpatEnvelope` and the 3D `SpatVoxel`.
+- The output is a voxelized ocean: per-cell columns of cubes down to the deepest
+  level each column reaches. `vect_to_envelope()`, `intersect_3d()` and
+  `volume()` work on it. `volume()` of the voxel counts each level's whole slab,
+  so it is a little larger than `volume()` of the envelope it came from.
