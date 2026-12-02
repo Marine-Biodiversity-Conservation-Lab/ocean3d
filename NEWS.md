@@ -12,8 +12,10 @@ in the grid's CRS: `terra::rast()` doesn't project it.
 grid <- create_study_raster(list(area), res = 1000, crs = laea)
 # Now: `area` is a SpatVector or SpatRaster. Convert an sf or sfc object
 # with terra::vect() first.
-grid <- terra::rast(terra::ext(terra::project(area, laea)),
-                    res = 1000, crs = laea)
+grid <- area |>
+  terra::project(laea) |>
+  terra::ext() |>
+  terra::rast(res = 1000, crs = laea)
 ```
 
 The old defaults were `res = 0.01` and `crs = "EPSG:4326"`. Pass them to
@@ -24,8 +26,10 @@ For several layers, combine their projected extents first. `terra::union()`
 takes two extents at a time, so use `Reduce()`:
 
 ```r
-extents <- lapply(layers, function(x) terra::ext(terra::project(x, crs)))
-grid <- terra::rast(Reduce(terra::union, extents), res = res, crs = crs)
+grid <- layers |>
+  lapply(function(x) terra::ext(terra::project(x, crs))) |>
+  Reduce(f = terra::union) |>
+  terra::rast(res = res, crs = crs)
 ```
 
 Pass the extent, not the vector. Given an extent, `terra::rast()` adjusts

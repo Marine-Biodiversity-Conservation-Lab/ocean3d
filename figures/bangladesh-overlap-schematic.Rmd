@@ -102,9 +102,11 @@ bangladesh_crs <- "+proj=laea +lat_0=22 +lon_0=90 +datum=WGS84 +units=m"
 # figure self-consistent.
 grid_res <- 10000
 
-eez_extent <- terra::ext(terra::project(terra::vect(bangladesh_eez),
-                                        bangladesh_crs))
-study_grid <- terra::rast(eez_extent, res = grid_res, crs = bangladesh_crs)
+study_grid <- bangladesh_eez |>
+  terra::vect() |>
+  terra::project(bangladesh_crs) |>
+  terra::ext() |>
+  terra::rast(res = grid_res, crs = bangladesh_crs)
 
 # Crop before projecting so we never reproject the full global GEBCO grid.
 # terra::project() resamples bilinearly by default, so each cell takes an
