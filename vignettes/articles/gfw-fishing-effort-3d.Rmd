@@ -19,14 +19,14 @@ knitr::opts_chunk$set(
 
 This article turns Global Fishing Watch (GFW) fishing-effort data from a flat
 2D map into a **3D stack with one layer per depth**. You can then overlap that
-stack with shark and ray ranges using [intersect_3d()] and [volume()].
+stack with shark and ray ranges using `intersect_3d()` and `volume()`.
 
 Three tools do the work:
 
 - [gfwr](https://globalfishingwatch.github.io/gfwr/) fetches the effort data
   from the GFW API.
-- [gfw_effort_to_raster()] puts it on your study grid.
-- [as_envelope()] and [envelope_to_voxel()] extend it into 3D.
+- `gfw_effort_to_raster()` puts it on your study grid.
+- `as_envelope()` and `envelope_to_voxel()` extend it into 3D.
 
 The depth at which each gear fishes is an assumption, not a measurement. This
 article therefore defines it as a lookup table you edit, instead of the
@@ -45,10 +45,10 @@ The workflow has three steps:
 
 1. **Fetch** effort for a region with `gfwr::gfw_ais_fishing_hours()`,
    grouped by gear type.
-2. **Rasterise** it onto your study grid with [gfw_effort_to_raster()], one
+2. **Rasterise** it onto your study grid with `gfw_effort_to_raster()`, one
    layer per gear.
 3. **Extend into 3D**. Give each gear a depth window, then turn that window
-   into depth layers with [as_envelope()] and [envelope_to_voxel()]. The
+   into depth layers with `as_envelope()` and `envelope_to_voxel()`. The
    result is a `SpatVoxel` whose layers are labelled
    `effort_<geartype>_depth=<value>`.
 
@@ -210,8 +210,8 @@ depth_lookup <- data.frame(
 ### How the conversion works
 
 Each row of the lookup describes an **envelope**: for every cell, the
-shallowest and deepest depth that gear fishes. [as_envelope()] builds the
-envelope, and [envelope_to_voxel()] spreads the cell's fishing hours down it.
+shallowest and deepest depth that gear fishes. `as_envelope()` builds the
+envelope, and `envelope_to_voxel()` spreads the cell's fishing hours down it.
 
 The two modes differ only in where the depth limits come from:
 
@@ -219,12 +219,12 @@ The two modes differ only in where the depth limits come from:
 - **Benthic** gears fish close to the seafloor, so the limits are rasters:
   `[seafloor − buffer, seafloor]`.
 
-Two arguments to [envelope_to_voxel()] carry assumptions you should know
+Two arguments to `envelope_to_voxel()` carry assumptions you should know
 about:
 
 - `profile = profile_equal` splits each cell's hours evenly across the depths
   its window reaches, so the total number of hours is preserved. Use
-  [profile_flat()] to write the full value at every depth instead. That
+  `profile_flat()` to write the full value at every depth instead. That
   double-counts, and suits footprint maps only.
 - `bounds = "midpoint"` treats each depth level as the water halfway to its
   neighbours. This is the World Ocean Atlas convention, which the
@@ -359,11 +359,11 @@ Two practical points:
   than the whole fleet's. Write each stack to a tempfile with
   `terra::writeRaster()` before combining them.
 - **A combined stack is no longer a voxel.** Each single-gear stack is a
-  [SpatVoxel-class]: one variable, one layer per depth, ordered shallow to
+  `SpatVoxel`: one variable, one layer per depth, ordered shallow to
   deep. Gears built on the same standard depths share every depth, so
   `c()` returns a plain SpatRaster for the combined stack. Keep the
-  single-gear stacks if you need the voxel class for [intersect_3d()] or
-  [voxel_to_envelope()].
+  single-gear stacks if you need the voxel class for `intersect_3d()` or
+  `voxel_to_envelope()`.
 
 Gears with `mode = "unknown"` have no depth information, so skip them. Placing
 their effort at the surface would invent a result rather than estimate one.
@@ -660,8 +660,8 @@ of the depth step added here. The first group is drawn from the
   invisible, but in 3D the two gears occupy completely different parts of the
   water column. Whatever you assign in `depth_lookup` carries that
   uncertainty.
-- **[profile_equal()] preserves total effort-hours** but assumes gear
-  distributes evenly across the depths its window reaches; [profile_flat()]
+- **`profile_equal()` preserves total effort-hours** but assumes gear
+  distributes evenly across the depths its window reaches; `profile_flat()`
   double counts and is only appropriate for footprint maps.
 - **Depth windows are widened to whole levels.** A 10 m benthic band can be
   assigned to a level tens of metres thick. This keeps the hours in the stack,
@@ -673,7 +673,7 @@ of the depth step added here. The first group is drawn from the
 | Function | Purpose |
 |---|---|
 | `gfwr::gfw_ais_fishing_hours()` | Fetch GFW apparent fishing effort for a region, aggregated server-side by `group_by` |
-| [gfw_effort_to_raster()] | Rasterise the gfwr tibble onto the study grid, one layer per group level |
-| [as_envelope()] | Turn a gear's effort footprint plus its depth limits into a 2.5D envelope |
-| [envelope_to_voxel()] | Spread each cell's effort down the standard depths its window reaches |
-| [profile_equal()] | Allocation that splits a cell's hours evenly, conserving the total |
+| `gfw_effort_to_raster()` | Rasterise the gfwr tibble onto the study grid, one layer per group level |
+| `as_envelope()` | Turn a gear's effort footprint plus its depth limits into a 2.5D envelope |
+| `envelope_to_voxel()` | Spread each cell's effort down the standard depths its window reaches |
+| `profile_equal()` | Allocation that splits a cell's hours evenly, conserving the total |
