@@ -155,8 +155,10 @@ habitat <- function(r, depths) {
   names(r) <- paste0(var, "_depth=", depths)
   a <- as_voxel(terra::ifel(r >= 10 & r <= 20, 1, NA), depths = depths)
   b <- as_voxel(terra::ifel(r >= 15 & r <= 25, 1, NA), depths = depths)
+  ov <- calc_volume_overlap(a, b)
   c(volume_10_20_km3 = volume(a), volume_15_25_km3 = volume(b),
-    overlap_km3 = volume(intersect_3d(a, b)))
+    overlap_km3 = terra::global(ov[["volume_overlap"]], "sum",
+                                na.rm = TRUE)[[1]])
 }
 
 fmt <- function(x) {
