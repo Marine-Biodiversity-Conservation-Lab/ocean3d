@@ -27,7 +27,7 @@ the 3D habitat of shark and ray species. Here we implement this workflow using
 The goal is to produce a single summary table with one row per species,
 containing statistics (min, max, mean, range) for temperature and dissolved
 oxygen across each species' geographic range and depth limits. The workflow
-has five steps:
+has four steps:
 
 1. **Fetch species depth limits** from the IUCN Red List API
 2. **Load species range polygons**
@@ -57,6 +57,9 @@ library(patchwork)
 
 # The single example species.
 sp_name <- "Orectolobus halei"
+
+# Figures 1 and 2 are saved in this folder.
+dir.create(here("figures"), showWarnings = FALSE)
 ```
 
 ## Step 1: Fetch depth limits for the example species
