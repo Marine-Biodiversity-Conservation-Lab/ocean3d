@@ -156,8 +156,6 @@ connect and which shape to use.
 Input: `SpatRaster` layers, tables of points or lines, and polygons (`sf`,
 `SpatVector`). Output: `SpatVoxel`, `SpatEnvelope` or `SpatVector3D`.
 
-- `create_study_raster()` — build an empty study-area `SpatRaster`
-  covering the combined extent of one or more spatial inputs.
 - `as_voxel()` — wrap a multi-depth `SpatRaster` (or a list of
   single-depth ones) as a validated `SpatVoxel`, ordered shallow to deep,
   with each layer's depth in `terra::depth()`. This is how gridded data,

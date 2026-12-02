@@ -34,7 +34,6 @@ reference:
   - voxel_to_envelope
   - voxel_profiles
   - occupied
-  - create_study_raster
 - title: Intersect
   desc: Find where 3D objects meet.
   contents:

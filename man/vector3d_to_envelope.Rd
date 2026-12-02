@@ -12,7 +12,7 @@ vector3d_to_envelope(x, template)
 
 \item{template}{A \code{SpatRaster} whose grid (extent, resolution and CRS) the
 envelope uses; its values are ignored. For example, a \link[=SpatVoxel-class]{SpatVoxel}
-or a raster from \code{\link[=create_study_raster]{create_study_raster()}}. Polygons are projected to its
+or an empty grid from \code{\link[terra:rast]{terra::rast()}}. Polygons are projected to its
 CRS if it isn't WGS84. Longitudes from 0 to 360 work too.}
 }
 \value{
