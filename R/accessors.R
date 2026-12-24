@@ -53,7 +53,14 @@ depths <- function(x) {
         "with terra::rast()."
       ), class = "ocean3d_error_no_depths", call = NULL)
     }
-    return(sort(as.numeric(x@axes$depth$centres)))
+    # as_voxel() returns a voxel source itself, so read its current depths:
+    # `terra::depth<-` changes them in place after the proxy is built.
+    levels <- if (identical(x@source$type, "voxel")) {
+      depths(x@source$voxel)
+    } else {
+      x@axes$depth$centres
+    }
+    return(sort(as.numeric(levels)))
   }
   if (!methods::is(x, "SpatRaster")) {
     rlang::abort(glue::glue(

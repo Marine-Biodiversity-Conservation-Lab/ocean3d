@@ -135,3 +135,15 @@ test_that("a proxy of a voxel gives the voxel's own depths and edges", {
   expect_null(depth_bounds(as_proxy(plain)))
   expect_equal(depth_bounds(as_proxy(edged)), depth_bounds(edged))
 })
+
+test_that("depths() of a voxel's proxy follow depths changed in place", {
+  r <- terra::rast(make_grid(), nlyrs = 2, vals = 1)
+  v <- as_voxel(r, depths = c(0, 100))
+  p <- as_proxy(v)
+  terra::depth(v) <- c(10, 50)
+  expect_equal(depths(p), c(10, 50))
+  expect_equal(depths(p), depths(as_voxel(p)))
+  # Shallow to deep, even when the depths are set in another order.
+  terra::depth(v) <- c(50, 10)
+  expect_equal(depths(p), c(10, 50))
+})
