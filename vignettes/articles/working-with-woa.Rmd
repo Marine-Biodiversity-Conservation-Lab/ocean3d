@@ -324,9 +324,9 @@ The volume is in km³. With the voxel's own bounds, `volume(band, bounds =
 
 ## Where next
 
-- [Extracting 3D environmental data for a single
+- [Extracting 3D temperature data for a single
   species](woa-environmental-extraction-single-species.html) uses WOA
-  temperature and oxygen within a species' 3D range.
+  temperature within a species' 3D range.
 - [`woa_download()`](../reference/woa_download.html) lists the variable and
   field codes, and [`as_proxy()`](../reference/as_proxy.html) and
   [`as_voxel()`](../reference/as_voxel.html) describe the proxy and how it is

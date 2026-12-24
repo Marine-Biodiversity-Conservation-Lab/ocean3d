@@ -1,8 +1,8 @@
 ---
-title: "Extracting 3D Environmental Data for a Single Species"
+title: "Extracting 3D Temperature Data for a Single Species"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Extracting 3D Environmental Data for a Single Species}
+  %\VignetteIndexEntry{Extracting 3D Temperature Data for a Single Species}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
