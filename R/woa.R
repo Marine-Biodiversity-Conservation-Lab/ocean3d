@@ -231,7 +231,8 @@ woa_cache_clear <- function(confirm = TRUE) {
 #' If a download fails, run the same call again, later if the server is down.
 #' Files that finished are kept in the cache. A file that failed starts again
 #' from the beginning. A cached file is replaced only once its new copy is
-#' complete, so if a download with `force = TRUE` fails, you can still use the
+#' complete and is a netCDF file, not a web page such as a maintenance notice.
+#' So if a download with `force = TRUE` fails, you can still use the
 #' cached file by calling `woa_download()` without `force`.
 #'
 #' Until it is complete, a download has a name ending in `.part`. If R is
@@ -426,6 +427,9 @@ woa_download <- function(variable,
     unlink(parts)
   })
   not_written <- "the file couldn't be written in full, is the disk full?"
+  # The first bytes of a netCDF-4 file, as all WOA 2023 files are. A web page
+  # sent with status 200, such as a maintenance notice, doesn't have them.
+  netcdf4 <- as.raw(c(0x89, 0x48, 0x44, 0x46))
   pool <- curl::new_pool(multiplex = FALSE)
 
   lapply(seq_along(items), function(i) {
@@ -455,6 +459,8 @@ woa_download <- function(variable,
           "the server sent an empty file"
         } else if (file.size(parts[i]) != state$received[i]) {
           not_written
+        } else if (!identical(readBin(parts[i], "raw", 4), netcdf4)) {
+          "the server didn't send a netCDF file"
         } else if (!suppressWarnings(file.rename(parts[i], dests[i]))) {
           "the file couldn't be saved, is it open in another program?"
         } else {

@@ -36,8 +36,9 @@ test_that("woa_download errors on an unknown variable, resolution or period", {
 # Stands in for curl's downloads and the HEAD requests, so no request reaches
 # NCEI. Every file is `size` bytes, and the server reports `remote` bytes.
 # `response` says how a file's download ends, by file name: an HTTP status, or
-# "stalled" (no response), "short" (fewer bytes reach the disk than arrived) or
-# "killed" (R stops during the download). Other files get status 200.
+# "stalled" (no response), "short" (fewer bytes reach the disk than arrived),
+# "page" (a web page with status 200) or "killed" (R stops during the download).
+# Other files get status 200 and start with the signature of a netCDF-4 file.
 local_mocked_woa <- function(size = 1024, remote = size, response = list(),
                              env = parent.frame()) {
   log <- new.env()
@@ -59,8 +60,14 @@ local_mocked_woa <- function(size = 1024, remote = size, response = list(),
           data(1:100, FALSE)
           done(list(status_code = 200))
         },
+        page = {
+          data(charToRaw("<html>Down for maintenance</html>"), FALSE)
+          done(list(status_code = 200))
+        },
         {
-          data(raw(if (result == 200) size else 100), FALSE)
+          content <- raw(if (result == 200) size else 100)
+          content[1:4] <- as.raw(c(0x89, 0x48, 0x44, 0x46))
+          data(content, FALSE)
           done(list(status_code = result))
         }
       )
@@ -186,6 +193,7 @@ test_that("a failed download saves nothing and keeps the cached file", {
   cases <- list(
     list(result = "stalled", pattern = "Operation too slow"),
     list(result = "short", pattern = "the file couldn't be written in full"),
+    list(result = "page", pattern = "the server didn't send a netCDF file"),
     list(result = 404, pattern = "file not found on the server"),
     list(result = 503, pattern = "server error, HTTP status 503"),
     list(result = 403, pattern = "HTTP status 403")

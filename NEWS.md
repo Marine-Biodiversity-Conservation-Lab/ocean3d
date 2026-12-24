@@ -772,6 +772,8 @@ an exact match and stop otherwise. For the old behaviour, pass
   * When several files are downloaded at once, a server error page is no
     longer saved as a `.nc` file, and `force = TRUE` replaces complete files.
     Before, it left them as they were.
+  * A download is saved only if it is a netCDF file, so a web page such as a
+    maintenance notice gives an error instead.
   * A cached file is replaced only once its new copy is complete. Before, it
     was deleted if the download failed.
   * A cached file is downloaded again if it is smaller than on the server, even

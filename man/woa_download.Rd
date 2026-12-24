@@ -73,7 +73,8 @@ time, so a large file on a slow connection can finish.
 If a download fails, run the same call again, later if the server is down.
 Files that finished are kept in the cache. A file that failed starts again
 from the beginning. A cached file is replaced only once its new copy is
-complete, so if a download with \code{force = TRUE} fails, you can still use the
+complete and is a netCDF file, not a web page such as a maintenance notice.
+So if a download with \code{force = TRUE} fails, you can still use the
 cached file by calling \code{woa_download()} without \code{force}.
 
 Until it is complete, a download has a name ending in \code{.part}. If R is
