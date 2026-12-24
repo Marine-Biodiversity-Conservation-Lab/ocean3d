@@ -9,7 +9,7 @@
 \alias{time.SpatProxy}
 \alias{time,SpatProxy-method}
 \alias{show,SpatProxy-method}
-\title{A gridded dataset described but not loaded (experimental)}
+\title{A gridded dataset described but not loaded}
 \usage{
 \S4method{crop}{SpatProxy}(x, y, ...)
 
@@ -92,7 +92,8 @@ model"). \code{\link[=as_voxel]{as_voxel()}} reads one time step of it into memo
 \link[=SpatVoxel-class]{SpatVoxel}, with the proxy's depths, depth edges, CRS and date.
 
 Like a \link[terra:SpatRaster]{terra::SpatRaster}, a proxy has \code{crs()}, \code{ext()} and \code{time()}
-methods, which describe it without reading its values.
+methods, which describe it without reading its values. \code{\link[=depths]{depths()}} and
+\code{\link[=depth_bounds]{depth_bounds()}} give its depth levels and their edges.
 }
 \section{Slots}{
 
@@ -124,10 +125,10 @@ a file without a grid mapping, or WKT (Well-Known Text) from the file's
 grid mapping or from a voxel. Read it with \code{crs()}.}
 }}
 
-\section{Experimental}{
+\section{Slots are internal}{
 
-\code{SpatProxy} and \code{\link[=as_proxy]{as_proxy()}} are experimental. Their slots and behaviour
-may change without notice while the core object is built.
+The slots are documented for people working on the package, and can change
+without notice. In your own code, use the functions above instead of \code{@}.
 }
 
 \examples{

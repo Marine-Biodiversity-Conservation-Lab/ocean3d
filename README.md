@@ -116,8 +116,7 @@ below are grouped by step (see the [package design in SPEC.md](SPEC.md#package-d
 
 `ocean3d` has one data model. Gridded values, such as temperature by
 longitude, latitude, depth and time, are described on disk by a `SpatProxy`
-(experimental) and read into memory one time step at a time as a
-`SpatVoxel`. Shapes are `SpatVector3D` points, lines or polygons, with exact
+and read into memory one time step at a time as a `SpatVoxel`. Shapes are `SpatVector3D` points, lines or polygons, with exact
 outlines, or a `SpatEnvelope`, a shape on a grid:
 
 | | Values | Shape |
@@ -177,7 +176,8 @@ Input: `SpatRaster` layers, tables of points or lines, and polygons (`sf`,
   using a predicate on the cell values. Lossy: interior gaps are filled.
 - `occupied()` — turn a voxel of values (e.g. temperature) into a presence
   voxel, using a predicate on the cell values.
-- `depths()` — read the depth of each layer of a voxel.
+- `depths()` — read the depth of each layer of a voxel, or of each level of
+  a `SpatProxy`. `depth_bounds()` gives the top and bottom of each.
 
 ### Intersect: 3D spatial query
 

@@ -125,14 +125,14 @@ This needs only two rasters (min and max) rather than one per standard depth. Th
 
 ## Data model
 
-`ocean3d` has one data model, with two kinds of object. **Gridded values**, such as temperature by longitude, latitude, depth and time, are described on disk by the core object, `SpatProxy` (experimental), and read into memory one time step at a time as a `SpatVoxel`. **Shapes**, the places you ask about in an analysis, are either `SpatVector3D` features, with exact outlines and their own depths and times, or a `SpatEnvelope`, a shape on a grid. Exported functions read netCDF files with depth or time only through `as_proxy()` (#116); terra reads 2D netCDF files without time, such as GEBCO bathymetry (`load_gebco_bathymetry()`).
+`ocean3d` has one data model, with two kinds of object. **Gridded values**, such as temperature by longitude, latitude, depth and time, are described on disk by the core object, `SpatProxy`, and read into memory one time step at a time as a `SpatVoxel`. **Shapes**, the places you ask about in an analysis, are either `SpatVector3D` features, with exact outlines and their own depths and times, or a `SpatEnvelope`, a shape on a grid. Exported functions read netCDF files with depth or time only through `as_proxy()` (#116); terra reads 2D netCDF files without time, such as GEBCO bathymetry (`load_gebco_bathymetry()`).
 
 | | Values | Shape |
 |---|---|---|
 | **On a grid** | `SpatProxy` (on disk), `SpatVoxel` (one time step in memory) | `SpatEnvelope`, or a presence `SpatVoxel` |
 | **Exact outline, not on a grid** | — | `SpatVector3D` |
 
-- **`SpatProxy`** (`as_proxy()`, experimental): one variable of a netCDF file, a series of files on one grid, or a `SpatVoxel` already in memory, with its grid, depths and time steps, holding no values (see [Direction](#direction-a-hybrid)).
+- **`SpatProxy`** (`as_proxy()`): one variable of a netCDF file, a series of files on one grid, or a `SpatVoxel` already in memory, with its grid, depths and time steps, holding no values (see [Direction](#direction-a-hybrid)).
 - **`SpatVoxel`**: the values of one time step at a set of depth levels, a `terra::SpatRaster` with depths in `terra::depth()` and the step's date in `terra::time()`. A presence voxel (`1` where the shape is, `NA` elsewhere, as from `envelope_to_voxel()`, `vector3d_to_voxel()` or `intersect_3d()`) is a shape on a grid that, unlike an envelope, can have depth gaps.
 - **`SpatEnvelope`**: a shape on a grid, one `[depth_min, depth_max]` interval per cell, such as a species range bounded by the seafloor.
 - **`SpatVector3D`**: points, lines or polygons with depth and time, not snapped to a grid (see [Vector class](#vector-class-spatvector3d)).
@@ -208,6 +208,7 @@ None of the packages tested (stars, ncdfCF, terra and ncdf4) meets all three on 
 
 - **Core object (`SpatProxy`):** the package's own description of a gridded variable, built with `as_proxy()`. It holds no values.
   - **Name:** in terra, "proxy" means described but not loaded, as in `SpatVectorProxy`. A `SpatVoxel` is one time step of a `SpatProxy` loaded into memory. Named by Jay Matsushiba on 3 November 2026.
+  - **Stability:** `as_proxy()` and the functions that take a `SpatProxy` are stable. Its slots are internal and can change, for example for remote Zarr (#151), so user code reads a proxy with `crs()`, `ext()`, `time()`, `depths()` and `depth_bounds()`. A proxy holds one variable; for several, build one proxy each. Decided by Jay Matsushiba on 24 December 2026 (#213).
   - **Sources:** one netCDF file, a series of files, a remote Zarr store, or a `SpatVoxel` already in memory, so files and voxels are read the same way. Files, series and voxels are read (#152); remote Zarr is planned as separate, optional work (#151).
     - **A series** is several files holding the same variable on the same grid and depths, each with time steps that have calendar dates, such as one file per day. The package sorts the files by time and joins their time axes into one, in the first file's units. It stops with an error if time steps repeat or overlap, a file has no time axis, or files are on different grids (spatial tiles). Time bounds are kept only when every file has them.
     - **A voxel in memory** becomes a core object with one time step, keeping the voxel's date (if it has one), cells, depths and depth edges.
