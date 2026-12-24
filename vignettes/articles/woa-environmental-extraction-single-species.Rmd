@@ -25,12 +25,14 @@ limit or the seafloor.
 
 ## Overview
 
-The result is one row of temperature statistics (mean, standard deviation,
-minimum, maximum, range and the number of values) over the species' 3D
-habitat, the mean at each depth level, and two maps of temperature through
-that habitat. The workflow has five steps:
+The water in this species' 3D habitat averages 17.4 °C over the year, and
+ranges from 11.6 °C to 24.9 °C. The article shows how to get that row of
+statistics (mean, standard deviation, minimum, maximum, range and the number of
+values), the mean at each depth level, and two figures that map temperature
+through the habitat. The workflow has five steps:
 
-1. **Fetch the species' depth limits** from the IUCN Red List API
+1. **Get the species' depth limits** from the IUCN Red List API, or enter them
+   by hand
 2. **Load the species' range polygon**
 3. **Read WOA temperature and seafloor depth** for the area around the range
 4. **Build the species' envelope** (the 3D habitat described above) and keep
@@ -48,21 +50,27 @@ output and figures shown are from a run on 24 December 2026.
 
 | Input | Where to get it | Size |
 |---|---|---|
-| Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) | Fetched in Step 1 |
+| Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) (optional) | Fetched in Step 1 |
 | Range polygons | "Sharks, rays and chimaeras" from the [IUCN spatial data page](https://www.iucnredlist.org/resources/spatial-data-download) (free account) | 0.7 GB unzipped |
 | Seafloor depth | The global GEBCO 2026 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) | 4.4 GB zipped, 7.5 GB unzipped |
 | Temperature | WOA 2023, downloaded by `woa_download()` in Step 3 | 1.1 GB |
 
-Save your API key in your `.Renviron` file, which `usethis::edit_r_environ()`
-opens, then restart R:
+IUCN updates the range polygons from time to time, and a different release can
+give different results, so note the release and the date when you download them.
+[Data sources](#data-sources) describes the file used here.
+
+The API key is optional: Step 1 also gives the depth limits to enter by hand.
+If you have a key, save it in your `.Renviron` file, which
+`usethis::edit_r_environ()` opens, then restart R:
 
 ```
 IUCN_REDLIST_KEY="your_iucn_api_key_here"
 ```
 
 Unzip the range polygons and the GEBCO grid, and set the paths to them in the
-next chunk. The rest of the code runs as it is. With the files in place, it
-took about a minute on a laptop.
+next chunk. After that, you only need to change the code if you have no API key
+(Step 1) or the WOA download fails (Step 3). Once all the files were
+downloaded, the code took about a minute on a laptop.
 
 ## Setup
 
@@ -142,9 +150,9 @@ sp_id <- 161709
 
 ## Step 2: Load the species range polygon
 
-The shapefile holds every shark, ray and chimaera, so an SQL query reads only
-this species. It keeps the parts of the range where the species is extant,
-native or reintroduced, and resident or seasonal.
+The shapefile holds the ranges of all the sharks, rays and chimaeras that IUCN
+has mapped. The code reads only this species, and only the parts of its range
+where it is extant, native or reintroduced, and resident or seasonal.
 
 ```{r load-range}
 layer_name <- sf::st_layers(iucn_shp)$name[1]
@@ -164,10 +172,12 @@ sp_range <- sf::st_read(
 ## Step 3: Read WOA temperature and seafloor depth
 
 `woa_download()` saves the file in a cache folder, so it downloads only once.
-The first time, it asks before writing there; pass `output_dir` to use another
-folder. If it fails or hangs because NOAA's server isn't responding, get
+Run it in the R console the first time: you're asked for permission to write
+there, and type `y` to agree. To use another folder, pass `output_dir`.
+
+If the download fails or hangs, download
 [the same file from NOAA's archive](https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/temperature/netcdf/decav/0.25/woa23_decav_t00_04.nc)
-in a browser and set `t_annual_path` to where you saved it.
+in a browser, and replace the `woa_download()` call with the path to it.
 
 ```{r prepare-woa}
 # Annual mean temperature (0.25 deg) is both the environmental raster and the
@@ -396,31 +406,36 @@ the Banded Wobbegong (*Orectolobus halei*) at three depths: **(A)** the
 shallowest level in the species' envelope, **(B)** the level nearest halfway,
 and **(C)** the deepest level. The black outline is the IUCN range polygon.
 White areas inside it are mostly where the seafloor is shallower than that
-level. All
-panels share one colour scale, so temperatures can be compared between depths.
+level. Colour extends past it because every grid cell that the polygon touches
+is included. All panels share one colour scale, so temperatures can be compared
+between depths.
 
 ## Summary
 
-The water the Banded Wobbegong can use averages 17.4 °C over the year, and
-ranges from 11.6 °C to 24.9 °C. The mean falls from 18.9 °C at the surface to
-14.9 °C at 200 m. The habitat shrinks with depth too, from 1410 grid cells at
-the surface to 585 at 200 m, because much of the range lies over shallower
-seafloor. The warmest water is at the northern ends
-of the range, on both the west and east coasts of Australia (Figure 2).
+The water within the Banded Wobbegong's range and depth limits averages 17.4 °C
+over the year, and ranges from 11.6 °C to 24.9 °C. The warmest water is at the
+northern ends of the range, on both the west and east coasts of Australia
+(Figure 2).
 
-In `temp_summary`, `mean` and `sd` are weighted by volume, so thicker levels
-and larger cells count for more. `min` and `max` are the coldest and warmest
-single values, and `range` is the gap between them. `n` counts the values
-behind the row; a small `n` means a small or shallow habitat and a less
-reliable summary.
+The mean falls from 18.9 °C at the surface to 14.9 °C at 200 m, but these two
+means cover different areas. The habitat shrinks from 1410 grid cells at the
+surface to 585 at 200 m, because much of the range lies over shallower
+seafloor. In the 585 cells that reach 200 m, the surface mean is 19.4 °C, so
+the water does get colder with depth in the same places.
+
+In `temp_summary`, `min` and `max` are the coldest and warmest single values,
+and `range` is the difference between them. A small `n` means a small or
+shallow habitat, where each grid cell has more influence on the mean.
 
 These are long-term annual means on a 0.25° grid. They don't show seasonal
 extremes or conditions close to shore, and they describe the water available
 to the species, not where it spends its time.
 
-The same steps work for any species with a range polygon and depth limits:
-change `sp_name` and the IUCN query. For several species, run Steps 4 and 5
-once per species and bind the rows of `temp_summary`.
+The same steps work for any shark, ray or chimaera with a range polygon and
+depth limits. Change `sp_name` and, if you enter the depth limits by hand,
+`sp_depths` and `sp_id` too. For several species, run all of Steps 1 to 5 for
+each one, because every step uses that species' own data, then bind the rows of
+`temp_summary`.
 
 ## Data sources
 
