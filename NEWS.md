@@ -463,6 +463,16 @@ an exact match and stop otherwise. For the old behaviour, pass
 
 ## New features
 
+* `SpatProxy`, `as_proxy()` and the functions that take a `SpatProxy`, such
+  as `as_voxel()`, `terra::crop()`, `terra::extract()` and `volume()`, are
+  now stable, no longer experimental (#213). The slots of a `SpatProxy` are
+  internal and can still change. Read its CRS, extent, times and depths with
+  `crs()`, `ext()`, `time()`, `depths()` and `depth_bounds()`.
+* `depths()` and `depth_bounds()` now take a `SpatProxy`, without reading
+  values (#213). They return the depth levels, and the top and bottom of
+  each, from shallow to deep, the same as for a voxel read from the proxy.
+  For a variable without depth, `depths()` stops with an error and
+  `depth_bounds()` returns `NULL`.
 * `terra::crs()`, `terra::ext()` and `terra::time()` now work on a
   `SpatProxy` as on a `SpatRaster`, without reading values (#193). `crs()`
   gives the coordinate reference system (CRS) as WKT (Well-Known Text) by
@@ -568,7 +578,7 @@ an exact match and stop otherwise. For the old behaviour, pass
   (spatial, depth or time), with repeated reasons grouped by file. The time
   report now also explains outputs that are missing because no observation
   date was supplied for a file with a time dimension.
-* New experimental class `SpatProxy`, built with `as_proxy()`, describes one
+* New class `SpatProxy`, built with `as_proxy()`, describes one
   variable of gridded data without reading its values (#113): its axes,
   chunk sizes and coordinate reference system (CRS). Depth is in metres
   positive down with each level's edges, and time is a CFtime object. The
@@ -600,10 +610,6 @@ an exact match and stop otherwise. For the old behaviour, pass
   180 grid, is read from both ends of the grid, for files, series and
   voxels in memory: the cropped grid runs on across the edge (for example
   179 to 181 degrees), so `as_voxel()` gives one voxel (#115).
-
-  `SpatProxy`, `as_proxy()`, cropping a `SpatProxy` and reading one with
-  `as_voxel()` are experimental and may change without notice while the core
-  object is built.
 * New class `SpatVector3D` for 3D points, lines and polygons, built with
   `as_vector3d()` from a table, sf object or `terra::SpatVector`. Points
   and lines have a depth (positive metres down) and an optional time at
@@ -755,6 +761,10 @@ an exact match and stop otherwise. For the old behaviour, pass
   first (#93).
 
 ## Minor improvements
+
+* `as_proxy()` with several names in `var` now stops with an error that tells
+  you to call it once for each variable (#213). Before, the error was "the
+  condition has length > 1".
 
 * `intersect_3d()` and `intersects_3d()` are faster for two sets of
   `SpatVector3D` polygons and give the same pairs and shapes as before
