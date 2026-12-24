@@ -3,11 +3,10 @@
 #' Depths of a voxel's layers or a proxy's levels
 #'
 #' Read the depth of each layer of a [SpatVoxel-class], or of each depth level
-#' of a [SpatProxy-class] without reading its values. Depth is the layer
-#' index in a voxel, and each layer's depth is stored in terra's own per-layer
-#' field, [terra::depth()]. Layer names are labels for people to read: the
-#' depths are never read from them, so renaming the layers doesn't change
-#' them.
+#' of a [SpatProxy-class] without reading its values. In a voxel, each layer's
+#' depth is stored in terra's own per-layer field, [terra::depth()]. Layer
+#' names are labels for people to read: the depths aren't read from them, so
+#' renaming the layers doesn't change them.
 #'
 #' `x` can also be a plain [terra::SpatRaster] whose depths are set in
 #' [terra::depth()], such as a raster terra read from a netCDF file.
@@ -120,17 +119,18 @@ depths <- function(x) {
 
 #' Depth edges of a voxel's layers or a proxy's levels
 #'
-#' Read the slab of water each layer of a [SpatVoxel-class] stands for, when
-#' the voxel carries its own depth edges, or each depth level of a
-#' [SpatProxy-class], without reading its values. Set a voxel's edges with the `depth_bounds`
-#' argument of [as_voxel()] or [envelope_to_voxel()], for example from a
-#' netCDF file's depth bounds. A voxel read from a [SpatProxy-class] carries
-#' the proxy's edges, which are halfway between levels when the file has no
-#' depth bounds (see [as_voxel()]).
+#' Read the top and bottom depth of the slab of water that each layer of a
+#' voxel, or each depth level of a proxy, stands for.
 #'
-#' A proxy gives the same edges as the voxel [as_voxel()] reads from it. They
-#' don't say whether they come from the file or were placed halfway between
-#' levels: printing the proxy shows "edges from bounds" or "edges inferred".
+#' * **A [SpatVoxel-class]** gives the edges it carries. Set them with the
+#'   `depth_bounds` argument of [as_voxel()] or [envelope_to_voxel()], for
+#'   example from a netCDF file's depth bounds.
+#' * **A [SpatProxy-class]** gives the same edges as the voxel [as_voxel()]
+#'   reads from it, without reading values: the file's depth bounds, or edges
+#'   halfway between levels when the file has none. For netCDF files, print
+#'   the proxy to see which: "edges from bounds" or "edges inferred". A proxy
+#'   of a voxel in memory gives that voxel's own edges, or `NULL` if it
+#'   doesn't carry them.
 #'
 #' [volume()], [envelope_to_voxel()],
 #' [voxel_to_envelope()], [intersect_3d()], [intersects_3d()] and [mask()]
@@ -143,10 +143,10 @@ depths <- function(x) {
 #'
 #' @returns A data frame with one row per layer or level of `x`, shallow to
 #'   deep: `depth`, and `lower` and `upper`, the top and bottom of its slab,
-#'   in metres positive down. `NULL` when a voxel doesn't carry edges for
-#'   every layer, or when a proxy has no depth axis or a single level without
-#'   bounds. The data frame can be passed back as `depth_bounds` to
-#'   [as_voxel()] or [envelope_to_voxel()].
+#'   in metres positive down. `NULL` when a voxel, or the voxel in memory that
+#'   a proxy describes, doesn't carry edges for every layer, or when a proxy
+#'   has no depth axis or a single level without bounds. The data frame can be
+#'   passed back as `depth_bounds` to [as_voxel()] or [envelope_to_voxel()].
 #'
 #' @seealso [depths()] for the layer depths; [as_voxel()] to set the edges.
 #'

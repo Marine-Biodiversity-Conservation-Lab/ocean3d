@@ -127,8 +127,9 @@ grid mapping or from a voxel. Read it with \code{crs()}.}
 
 \section{Slots are internal}{
 
-The slots are documented for people working on the package, and can change
-without notice. In your own code, use the functions above instead of \code{@}.
+The slots are described here for people working on the package, and can
+change without notice. In your own code, use \code{crs()}, \code{ext()}, \code{time()},
+\code{\link[=depths]{depths()}} and \code{\link[=depth_bounds]{depth_bounds()}} instead of reading slots with \code{@}.
 }
 
 \examples{

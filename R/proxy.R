@@ -23,8 +23,9 @@ setOldClass(c("CFTime", "R6"))
 #' [depth_bounds()] give its depth levels and their edges.
 #'
 #' @section Slots are internal:
-#' The slots are documented for people working on the package, and can change
-#' without notice. In your own code, use the functions above instead of `@`.
+#' The slots are described here for people working on the package, and can
+#' change without notice. In your own code, use `crs()`, `ext()`, `time()`,
+#' [depths()] and [depth_bounds()] instead of reading slots with `@`.
 #'
 #' @slot source A list with `type` and where the data are: for `"netcdf"`,
 #'   `path`, the full path of the file (a path rather than an open connection,

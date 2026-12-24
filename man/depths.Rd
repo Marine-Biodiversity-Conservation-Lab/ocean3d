@@ -18,11 +18,10 @@ depth axis.
 }
 \description{
 Read the depth of each layer of a \link[=SpatVoxel-class]{SpatVoxel}, or of each depth level
-of a \link[=SpatProxy-class]{SpatProxy} without reading its values. Depth is the layer
-index in a voxel, and each layer's depth is stored in terra's own per-layer
-field, \code{\link[terra:depth]{terra::depth()}}. Layer names are labels for people to read: the
-depths are never read from them, so renaming the layers doesn't change
-them.
+of a \link[=SpatProxy-class]{SpatProxy} without reading its values. In a voxel, each layer's
+depth is stored in terra's own per-layer field, \code{\link[terra:depth]{terra::depth()}}. Layer
+names are labels for people to read: the depths aren't read from them, so
+renaming the layers doesn't change them.
 }
 \details{
 \code{x} can also be a plain \link[terra:SpatRaster]{terra::SpatRaster} whose depths are set in

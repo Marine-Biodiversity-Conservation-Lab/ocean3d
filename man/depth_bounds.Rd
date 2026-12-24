@@ -12,24 +12,27 @@ depth_bounds(x)
 \value{
 A data frame with one row per layer or level of \code{x}, shallow to
 deep: \code{depth}, and \code{lower} and \code{upper}, the top and bottom of its slab,
-in metres positive down. \code{NULL} when a voxel doesn't carry edges for
-every layer, or when a proxy has no depth axis or a single level without
-bounds. The data frame can be passed back as \code{depth_bounds} to
-\code{\link[=as_voxel]{as_voxel()}} or \code{\link[=envelope_to_voxel]{envelope_to_voxel()}}.
+in metres positive down. \code{NULL} when a voxel, or the voxel in memory that
+a proxy describes, doesn't carry edges for every layer, or when a proxy
+has no depth axis or a single level without bounds. The data frame can be
+passed back as \code{depth_bounds} to \code{\link[=as_voxel]{as_voxel()}} or \code{\link[=envelope_to_voxel]{envelope_to_voxel()}}.
 }
 \description{
-Read the slab of water each layer of a \link[=SpatVoxel-class]{SpatVoxel} stands for, when
-the voxel carries its own depth edges, or each depth level of a
-\link[=SpatProxy-class]{SpatProxy}, without reading its values. Set a voxel's edges with the \code{depth_bounds}
-argument of \code{\link[=as_voxel]{as_voxel()}} or \code{\link[=envelope_to_voxel]{envelope_to_voxel()}}, for example from a
-netCDF file's depth bounds. A voxel read from a \link[=SpatProxy-class]{SpatProxy} carries
-the proxy's edges, which are halfway between levels when the file has no
-depth bounds (see \code{\link[=as_voxel]{as_voxel()}}).
+Read the top and bottom depth of the slab of water that each layer of a
+voxel, or each depth level of a proxy, stands for.
 }
 \details{
-A proxy gives the same edges as the voxel \code{\link[=as_voxel]{as_voxel()}} reads from it. They
-don't say whether they come from the file or were placed halfway between
-levels: printing the proxy shows "edges from bounds" or "edges inferred".
+\itemize{
+\item \strong{A \link[=SpatVoxel-class]{SpatVoxel}} gives the edges it carries. Set them with the
+\code{depth_bounds} argument of \code{\link[=as_voxel]{as_voxel()}} or \code{\link[=envelope_to_voxel]{envelope_to_voxel()}}, for
+example from a netCDF file's depth bounds.
+\item \strong{A \link[=SpatProxy-class]{SpatProxy}} gives the same edges as the voxel \code{\link[=as_voxel]{as_voxel()}}
+reads from it, without reading values: the file's depth bounds, or edges
+halfway between levels when the file has none. For netCDF files, print
+the proxy to see which: "edges from bounds" or "edges inferred". A proxy
+of a voxel in memory gives that voxel's own edges, or \code{NULL} if it
+doesn't carry them.
+}
 
 \code{\link[=volume]{volume()}}, \code{\link[=envelope_to_voxel]{envelope_to_voxel()}},
 \code{\link[=voxel_to_envelope]{voxel_to_envelope()}}, \code{\link[=intersect_3d]{intersect_3d()}}, \code{\link[=intersects_3d]{intersects_3d()}} and \code{\link[terra:mask]{mask()}}
