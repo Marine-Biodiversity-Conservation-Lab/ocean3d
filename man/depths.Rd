@@ -2,20 +2,23 @@
 % Please edit documentation in R/accessors.R
 \name{depths}
 \alias{depths}
-\title{Depths of a voxel's layers}
+\title{Depths of a voxel's layers or a proxy's levels}
 \usage{
 depths(x)
 }
 \arguments{
-\item{x}{A \link[=SpatVoxel-class]{SpatVoxel}, or a \link[terra:SpatRaster]{terra::SpatRaster} with its depths set.}
+\item{x}{A \link[=SpatVoxel-class]{SpatVoxel}, a \link[=SpatProxy-class]{SpatProxy}, or a
+\link[terra:SpatRaster]{terra::SpatRaster} with its depths set.}
 }
 \value{
-Numeric vector, one depth per layer of \code{x}. An error when the
-depths aren't set, for example after a terra operation that drops them
-(see \link[=SpatVoxel-class]{SpatVoxel}).
+Numeric vector, one depth per layer or level of \code{x}. An error when
+a raster's depths aren't set, for example after a terra operation that
+drops them (see \link[=SpatVoxel-class]{SpatVoxel}), or when a proxy's variable has no
+depth axis.
 }
 \description{
-Read the depth of each layer of a \link[=SpatVoxel-class]{SpatVoxel}. Depth is the layer
+Read the depth of each layer of a \link[=SpatVoxel-class]{SpatVoxel}, or of each depth level
+of a \link[=SpatProxy-class]{SpatProxy} without reading its values. Depth is the layer
 index in a voxel, and each layer's depth is stored in terra's own per-layer
 field, \code{\link[terra:depth]{terra::depth()}}. Layer names are labels for people to read: the
 depths are never read from them, so renaming the layers doesn't change
@@ -25,7 +28,9 @@ them.
 \code{x} can also be a plain \link[terra:SpatRaster]{terra::SpatRaster} whose depths are set in
 \code{\link[terra:depth]{terra::depth()}}, such as a raster terra read from a netCDF file.
 
-Depths are positive metres increasing downward.
+Depths are positive metres increasing downward. A proxy's depths are given
+shallow to deep, whatever order the file stores them in, as in the voxel
+\code{\link[=as_voxel]{as_voxel()}} reads from it.
 }
 \examples{
 r <- terra::rast(nrows = 2, ncols = 2, nlyrs = 3)
@@ -40,7 +45,12 @@ depths(v)
 per_depth <- terra::global(v, "mean", na.rm = TRUE)
 per_depth$depth <- depths(v)
 per_depth
+
+# The depth levels of a netCDF file, before reading any values.
+p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
+depths(p)
 }
 \seealso{
-\code{\link[=as_voxel]{as_voxel()}}, which sets the depths.
+\code{\link[=as_voxel]{as_voxel()}}, which sets the depths; \code{\link[=depth_bounds]{depth_bounds()}} for the top
+and bottom of each layer.
 }

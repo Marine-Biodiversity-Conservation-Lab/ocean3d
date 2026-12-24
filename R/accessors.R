@@ -1,8 +1,9 @@
 # Accessors for the package's 3D classes.
 
-#' Depths of a voxel's layers
+#' Depths of a voxel's layers or a proxy's levels
 #'
-#' Read the depth of each layer of a [SpatVoxel-class]. Depth is the layer
+#' Read the depth of each layer of a [SpatVoxel-class], or of each depth level
+#' of a [SpatProxy-class] without reading its values. Depth is the layer
 #' index in a voxel, and each layer's depth is stored in terra's own per-layer
 #' field, [terra::depth()]. Layer names are labels for people to read: the
 #' depths are never read from them, so renaming the layers doesn't change
@@ -11,15 +12,20 @@
 #' `x` can also be a plain [terra::SpatRaster] whose depths are set in
 #' [terra::depth()], such as a raster terra read from a netCDF file.
 #'
-#' Depths are positive metres increasing downward.
+#' Depths are positive metres increasing downward. A proxy's depths are given
+#' shallow to deep, whatever order the file stores them in, as in the voxel
+#' [as_voxel()] reads from it.
 #'
-#' @param x A [SpatVoxel-class], or a [terra::SpatRaster] with its depths set.
+#' @param x A [SpatVoxel-class], a [SpatProxy-class], or a
+#'   [terra::SpatRaster] with its depths set.
 #'
-#' @returns Numeric vector, one depth per layer of `x`. An error when the
-#'   depths aren't set, for example after a terra operation that drops them
-#'   (see [SpatVoxel-class]).
+#' @returns Numeric vector, one depth per layer or level of `x`. An error when
+#'   a raster's depths aren't set, for example after a terra operation that
+#'   drops them (see [SpatVoxel-class]), or when a proxy's variable has no
+#'   depth axis.
 #'
-#' @seealso [as_voxel()], which sets the depths.
+#' @seealso [as_voxel()], which sets the depths; [depth_bounds()] for the top
+#'   and bottom of each layer.
 #'
 #' @examples
 #' r <- terra::rast(nrows = 2, ncols = 2, nlyrs = 3)
@@ -34,11 +40,24 @@
 #' per_depth <- terra::global(v, "mean", na.rm = TRUE)
 #' per_depth$depth <- depths(v)
 #' per_depth
+#'
+#' # The depth levels of a netCDF file, before reading any values.
+#' p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
+#' depths(p)
 #' @export
 depths <- function(x) {
+  if (methods::is(x, "SpatProxy")) {
+    if (is.null(x@axes$depth)) {
+      rlang::abort(glue::glue(
+        "The proxy's variable `{x@variable$name}` has no depth axis. Read it ",
+        "with terra::rast()."
+      ), class = "ocean3d_error_no_depths", call = NULL)
+    }
+    return(sort(as.numeric(x@axes$depth$centres)))
+  }
   if (!methods::is(x, "SpatRaster")) {
     rlang::abort(glue::glue(
-      "`x` must be a SpatVoxel or a SpatRaster; got ",
+      "`x` must be a SpatVoxel, a SpatProxy or a SpatRaster; got ",
       "{paste(class(x), collapse = '/')}."
     ), class = "ocean3d_error_depths_input", call = NULL)
   }
@@ -92,14 +111,19 @@ depths <- function(x) {
   isTRUE(tryCatch(x@pntr$hasDepth, error = function(e) FALSE))
 }
 
-#' Depth edges of a voxel's layers
+#' Depth edges of a voxel's layers or a proxy's levels
 #'
 #' Read the slab of water each layer of a [SpatVoxel-class] stands for, when
-#' the voxel carries its own depth edges. Set them with the `depth_bounds`
+#' the voxel carries its own depth edges, or each depth level of a
+#' [SpatProxy-class], without reading its values. Set a voxel's edges with the `depth_bounds`
 #' argument of [as_voxel()] or [envelope_to_voxel()], for example from a
 #' netCDF file's depth bounds. A voxel read from a [SpatProxy-class] carries
 #' the proxy's edges, which are halfway between levels when the file has no
 #' depth bounds (see [as_voxel()]).
+#'
+#' A proxy gives the same edges as the voxel [as_voxel()] reads from it. They
+#' don't say whether they come from the file or were placed halfway between
+#' levels: printing the proxy shows "edges from bounds" or "edges inferred".
 #'
 #' [volume()], [envelope_to_voxel()],
 #' [voxel_to_envelope()], [intersect_3d()], [intersects_3d()] and [mask()]
@@ -108,12 +132,13 @@ depths <- function(x) {
 #' voxel that has none), gives `NULL`, and those functions work the edges out
 #' from the depths with `bounds` instead.
 #'
-#' @param x A [SpatVoxel-class].
+#' @param x A [SpatVoxel-class] or a [SpatProxy-class].
 #'
-#' @returns A data frame with one row per layer of `x`, shallow to deep:
-#'   `depth`, and `lower` and `upper`, the top and bottom of the layer's slab,
-#'   in metres positive down. `NULL` when `x` doesn't carry edges for every
-#'   layer. The data frame can be passed back as `depth_bounds` to
+#' @returns A data frame with one row per layer or level of `x`, shallow to
+#'   deep: `depth`, and `lower` and `upper`, the top and bottom of its slab,
+#'   in metres positive down. `NULL` when a voxel doesn't carry edges for
+#'   every layer, or when a proxy has no depth axis or a single level without
+#'   bounds. The data frame can be passed back as `depth_bounds` to
 #'   [as_voxel()] or [envelope_to_voxel()].
 #'
 #' @seealso [depths()] for the layer depths; [as_voxel()] to set the edges.
@@ -129,8 +154,25 @@ depths <- function(x) {
 #'
 #' # A voxel without edges gives NULL, so `bounds` applies.
 #' depth_bounds(as_voxel(r, depths = c(0.5, 1.5, 3)))
+#'
+#' # The slabs of a netCDF file's depth levels, before reading any values.
+#' p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
+#' depth_bounds(p)
 #' @export
 depth_bounds <- function(x) {
+  if (methods::is(x, "SpatProxy")) {
+    # as_voxel() returns a voxel source itself, so its own edges apply, not
+    # the midpoint slabs the proxy fills in for a voxel without edges.
+    if (identical(x@source$type, "voxel")) return(depth_bounds(x@source$voxel))
+    axis <- x@axes$depth
+    if (is.null(axis) || identical(axis$edges, "none")) return(NULL)
+    shallow_first <- order(axis$centres)
+    return(data.frame(
+      depth = as.numeric(axis$centres)[shallow_first],
+      lower = as.numeric(axis$lower)[shallow_first],
+      upper = as.numeric(axis$upper)[shallow_first]
+    ))
+  }
   .check_3d(x, "x", "SpatVoxel")
   # The table is keyed by depth and may hold rows for dropped layers, in any
   # order, or lack rows for some layers: return the rows for the current

@@ -2,29 +2,35 @@
 % Please edit documentation in R/accessors.R
 \name{depth_bounds}
 \alias{depth_bounds}
-\title{Depth edges of a voxel's layers}
+\title{Depth edges of a voxel's layers or a proxy's levels}
 \usage{
 depth_bounds(x)
 }
 \arguments{
-\item{x}{A \link[=SpatVoxel-class]{SpatVoxel}.}
+\item{x}{A \link[=SpatVoxel-class]{SpatVoxel} or a \link[=SpatProxy-class]{SpatProxy}.}
 }
 \value{
-A data frame with one row per layer of \code{x}, shallow to deep:
-\code{depth}, and \code{lower} and \code{upper}, the top and bottom of the layer's slab,
-in metres positive down. \code{NULL} when \code{x} doesn't carry edges for every
-layer. The data frame can be passed back as \code{depth_bounds} to
+A data frame with one row per layer or level of \code{x}, shallow to
+deep: \code{depth}, and \code{lower} and \code{upper}, the top and bottom of its slab,
+in metres positive down. \code{NULL} when a voxel doesn't carry edges for
+every layer, or when a proxy has no depth axis or a single level without
+bounds. The data frame can be passed back as \code{depth_bounds} to
 \code{\link[=as_voxel]{as_voxel()}} or \code{\link[=envelope_to_voxel]{envelope_to_voxel()}}.
 }
 \description{
 Read the slab of water each layer of a \link[=SpatVoxel-class]{SpatVoxel} stands for, when
-the voxel carries its own depth edges. Set them with the \code{depth_bounds}
+the voxel carries its own depth edges, or each depth level of a
+\link[=SpatProxy-class]{SpatProxy}, without reading its values. Set a voxel's edges with the \code{depth_bounds}
 argument of \code{\link[=as_voxel]{as_voxel()}} or \code{\link[=envelope_to_voxel]{envelope_to_voxel()}}, for example from a
 netCDF file's depth bounds. A voxel read from a \link[=SpatProxy-class]{SpatProxy} carries
 the proxy's edges, which are halfway between levels when the file has no
 depth bounds (see \code{\link[=as_voxel]{as_voxel()}}).
 }
 \details{
+A proxy gives the same edges as the voxel \code{\link[=as_voxel]{as_voxel()}} reads from it. They
+don't say whether they come from the file or were placed halfway between
+levels: printing the proxy shows "edges from bounds" or "edges inferred".
+
 \code{\link[=volume]{volume()}}, \code{\link[=envelope_to_voxel]{envelope_to_voxel()}},
 \code{\link[=voxel_to_envelope]{voxel_to_envelope()}}, \code{\link[=intersect_3d]{intersect_3d()}}, \code{\link[=intersects_3d]{intersects_3d()}} and \code{\link[terra:mask]{mask()}}
 use these edges before their \code{bounds} argument. A voxel without edges, or
@@ -43,6 +49,10 @@ depth_bounds(v[[2:3]])
 
 # A voxel without edges gives NULL, so `bounds` applies.
 depth_bounds(as_voxel(r, depths = c(0.5, 1.5, 3)))
+
+# The slabs of a netCDF file's depth levels, before reading any values.
+p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
+depth_bounds(p)
 }
 \seealso{
 \code{\link[=depths]{depths()}} for the layer depths; \code{\link[=as_voxel]{as_voxel()}} to set the edges.

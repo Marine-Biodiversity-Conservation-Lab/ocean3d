@@ -33,7 +33,8 @@ test_that("depths() never reads layer names", {
 test_that("depths() rejects input that isn't a raster", {
   for (x in list(1:3, NULL, "t_an_depth=0")) {
     err <- expect_error(depths(x), class = "ocean3d_error_depths_input")
-    expect_match(conditionMessage(err), "must be a SpatVoxel or a SpatRaster")
+    expect_match(conditionMessage(err),
+                 "must be a SpatVoxel, a SpatProxy or a SpatRaster")
   }
 })
 
@@ -82,4 +83,55 @@ test_that("depth_bounds() needs a SpatVoxel", {
   names(r) <- c("t_depth=0", "t_depth=100")
   err <- expect_error(depth_bounds(r), class = "ocean3d_error_not_3d")
   expect_match(conditionMessage(err), "must be a SpatVoxel; got SpatRaster")
+})
+
+test_that("depths() and depth_bounds() of a proxy match its voxel", {
+  edges <- rbind(c(0, 12), c(12, 30), c(30, 70))
+  cases <- list(
+    list(label = "inferred edges", args = list(depth = c(5, 15, 50)),
+         lower = c(0, 10, 32.5), upper = c(10, 32.5, 67.5)),
+    list(label = "edges from bounds",
+         args = list(depth = c(5, 15, 50), depth_bounds = t(edges)),
+         lower = edges[, 1], upper = edges[, 2]),
+    list(label = "stored deep first",
+         args = list(depth = c(50, 15, 5), depth_bounds = t(edges[3:1, ])),
+         lower = edges[, 1], upper = edges[, 2])
+  )
+  for (case in cases) {
+    made <- do.call(proxy_and_file, case$args)
+    b <- depth_bounds(made$proxy)
+    expect_equal(depths(made$proxy), c(5, 15, 50), label = case$label)
+    expect_equal(b, data.frame(depth = c(5, 15, 50), lower = case$lower,
+                               upper = case$upper), label = case$label)
+    v <- as_voxel(made$proxy, time = 1)
+    expect_equal(depths(made$proxy), depths(v), label = case$label)
+    expect_equal(b, depth_bounds(v), label = case$label)
+    unlink(made$file)
+  }
+})
+
+test_that("a proxy's single level without bounds has a depth but no edges", {
+  made <- proxy_and_file(depth = 5)
+  on.exit(unlink(made$file))
+  expect_equal(depths(made$proxy), 5)
+  expect_null(depth_bounds(made$proxy))
+  expect_null(depth_bounds(as_voxel(made$proxy, time = 1)))
+})
+
+test_that("a proxy without a depth axis has no depths", {
+  made <- proxy_and_file(depth = NULL)
+  on.exit(unlink(made$file))
+  expect_error(depths(made$proxy), "`temp` has no depth axis",
+               class = "ocean3d_error_no_depths")
+  expect_null(depth_bounds(made$proxy))
+})
+
+test_that("a proxy of a voxel gives the voxel's own depths and edges", {
+  r <- terra::rast(make_grid(), nlyrs = 2, vals = 1)
+  plain <- as_voxel(r, depths = c(0, 100))
+  edged <- as_voxel(r, depths = c(0, 100),
+                    depth_bounds = cbind(c(0, 40), c(40, 150)))
+  expect_equal(depths(as_proxy(plain)), c(0, 100))
+  expect_null(depth_bounds(as_proxy(plain)))
+  expect_equal(depth_bounds(as_proxy(edged)), depth_bounds(edged))
 })
