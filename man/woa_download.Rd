@@ -40,7 +40,10 @@ Default \code{FALSE}.}
 \code{FALSE}.}
 }
 \value{
-Character vector of paths to downloaded .nc files.
+Character vector of paths to downloaded .nc files. The files have
+NOAA's names, except that oxygen saturation has \code{o2sat} in place of \code{O}
+(such as \code{woa23_all_o2sat00_01.nc}). On disks that ignore case, NOAA's name
+would be the same as that of the dissolved oxygen file.
 }
 \description{
 Download World Ocean Atlas 2023 NetCDF files from NOAA's NCEI archive,

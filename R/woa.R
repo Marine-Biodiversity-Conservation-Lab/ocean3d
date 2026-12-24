@@ -81,7 +81,8 @@ woa_cache_clear <- function(confirm = TRUE) {
 # to. `code` is the one-letter code used both in WOA filenames and in the
 # `{code}_{field}` variable names inside the netCDF files (such as `t_an`).
 # Note that codes are case-sensitive: "o"/"O" and "i"/"I" are different
-# variables.
+# variables. `file_code` replaces `code` in the names of the saved files, so
+# that they also differ on disks that ignore case (macOS and Windows).
 .woa_variables <- function() {
   data.frame(
     name = c("temperature", "salinity", "dissolved_oxygen",
@@ -93,6 +94,9 @@ woa_cache_clear <- function(confirm = TRUE) {
     code = c("t", "s", "o",
              "O", "A", "n", "p",
              "i", "I"),
+    file_code = c("t", "s", "o",
+                  "o2sat", "A", "n", "p",
+                  "i", "density"),
     decade = c("decav", "decav", "all",
                "all", "all", "all", "all",
                "all", "decav"),
@@ -280,7 +284,10 @@ woa_cache_clear <- function(confirm = TRUE) {
 #' @param quiet Logical. Suppress messages and download progress. Default
 #'   `FALSE`.
 #'
-#' @returns Character vector of paths to downloaded .nc files.
+#' @returns Character vector of paths to downloaded .nc files. The files have
+#'   NOAA's names, except that oxygen saturation has `o2sat` in place of `O`
+#'   (such as `woa23_all_o2sat00_01.nc`). On disks that ignore case, NOAA's name
+#'   would be the same as that of the dissolved oxygen file.
 #' @examples
 #' \dontrun{
 #' # Annual temperature climatology at 1-degree resolution, cached in a
@@ -336,11 +343,12 @@ woa_download <- function(variable,
   if (using_default_cache) .woa_cache_consent(output_dir)
   base <- "https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA"
   plan <- lapply(period_codes, function(pc) {
-    filename <- sprintf("woa23_%s_%s%s_%s.nc",
-                        decade, vspec$code, pc, rspec$code)
+    name <- "woa23_%s_%s%s_%s.nc"
+    filename <- sprintf(name, decade, vspec$file_code, pc, rspec$code)
     list(
-      url = sprintf("%s/%s/netcdf/%s/%s/%s",
-                    base, vspec$dir, decade, rspec$dir, filename),
+      url = sprintf(paste0("%s/%s/netcdf/%s/%s/", name),
+                    base, vspec$dir, decade, rspec$dir,
+                    decade, vspec$code, pc, rspec$code),
       dest = file.path(output_dir, filename),
       filename = filename
     )

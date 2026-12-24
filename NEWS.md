@@ -777,6 +777,12 @@ an exact match and stop otherwise. For the old behaviour, pass
   * A cached file is downloaded again if it is smaller than on the server, even
     by one byte. Before, differences under 1 MB weren't noticed, and a file
     larger than on the server was also replaced.
+  * Oxygen saturation files are now saved with `o2sat` in place of `O` in the
+    name, such as `woa23_all_o2sat00_01.nc`. On disks that ignore case (the
+    default on macOS and Windows), the old name was the same as that of the
+    dissolved oxygen file, so one could be returned for the other. Oxygen
+    saturation files saved under the old name are no longer used, and are
+    downloaded again.
 
 ## Minor improvements
 

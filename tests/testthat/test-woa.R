@@ -124,6 +124,24 @@ test_that("woa_download builds the NCEI URL for each resolution", {
   }
 })
 
+test_that("each variable has its own local file when case is ignored", {
+  # Silicate and density (`i` and `I`) only clash with the same decade.
+  log <- local_mocked_woa()
+  tmp <- tempfile("woa_")
+  paths <- vapply(.woa_variables()$name, woa_download, character(1),
+                  resolution = "1", decade = "all", output_dir = tmp,
+                  quiet = TRUE)
+  expect_identical(anyDuplicated(tolower(paths)), 0L)
+  expect_length(log$urls, length(paths))
+
+  # Existing oxygen files are still found, and the URLs keep NCEI's names.
+  expect_identical(basename(paths[["dissolved_oxygen"]]), "woa23_all_o00_01.nc")
+  expect_identical(basename(paths[["oxygen_saturation"]]),
+                   "woa23_all_o2sat00_01.nc")
+  expect_true(all(c("woa23_all_o00_01.nc", "woa23_all_O00_01.nc") %in%
+                    basename(log$urls)))
+})
+
 test_that("woa_download uses a cached file when the server gives no size", {
   log <- local_mocked_woa(remote = NA_real_)
   tmp <- tempfile("woa_")
