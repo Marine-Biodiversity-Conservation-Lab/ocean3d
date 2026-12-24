@@ -463,15 +463,16 @@ an exact match and stop otherwise. For the old behaviour, pass
 
 ## New features
 
-* `SpatProxy` and `as_proxy()` are no longer experimental (#213). The slots of
-  a `SpatProxy` are internal and can still change: use `crs()`, `ext()`,
-  `time()`, `depths()` and `depth_bounds()` to read what it holds.
+* `SpatProxy`, `as_proxy()` and the functions that take a `SpatProxy`, such
+  as `as_voxel()`, `terra::crop()`, `terra::extract()` and `volume()`, are
+  now stable, no longer experimental (#213). The slots of a `SpatProxy` are
+  internal and can still change. Read its CRS, extent, times and depths with
+  `crs()`, `ext()`, `time()`, `depths()` and `depth_bounds()`.
 * `depths()` and `depth_bounds()` now take a `SpatProxy`, without reading
-  values (#213). They give what the voxel read from it gives, shallow to
-  deep. For a variable without depth, `depths()` stops with an error and
+  values (#213). They return the depth levels, and the top and bottom of
+  each, from shallow to deep, the same as for a voxel read from the proxy.
+  For a variable without depth, `depths()` stops with an error and
   `depth_bounds()` returns `NULL`.
-* `as_proxy()` now says that `var` must be one name when it is given several
-  (#213). Before, it stopped with "the condition has length > 1".
 * `terra::crs()`, `terra::ext()` and `terra::time()` now work on a
   `SpatProxy` as on a `SpatRaster`, without reading values (#193). `crs()`
   gives the coordinate reference system (CRS) as WKT (Well-Known Text) by
@@ -760,6 +761,10 @@ an exact match and stop otherwise. For the old behaviour, pass
   first (#93).
 
 ## Minor improvements
+
+* `as_proxy()` with several names in `var` now stops with an error that tells
+  you to call it once for each variable (#213). Before, the error was "the
+  condition has length > 1".
 
 * `intersect_3d()` and `intersects_3d()` are faster for two sets of
   `SpatVector3D` polygons and give the same pairs and shapes as before

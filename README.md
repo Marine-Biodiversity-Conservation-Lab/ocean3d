@@ -42,7 +42,7 @@ example, which temperatures occur within a species' 3D distribution.
 
 ![A species' range as a 2D polygon on a bathymetry map (A) and as a 3D distribution between the surface and the seafloor in a vertical cross-section (B). Panel C shows the inputs ocean3d combines: the range polygon, the depth range, bathymetry and temperature at several depths, to find the temperatures within the 3D distribution.](vignettes/figures/Figure1_conceptual3Ddistribution.png)
 
-In order to represent the 3D space in the ocean, we use a stacked-raster approach built on `terra`. We call this the Spatial Voxel Model, with the class `SpatVoxel`. Using this `SpatVoxel`, we can represent any number of spatial phenomena in the ocean, including species distributions, fishing effort, and oceanographic variables. 
+To represent 3D space in the ocean, we use a stacked-raster approach built on `terra`. We call this the Spatial Voxel Model, with the class `SpatVoxel`. A `SpatVoxel` can represent spatial data such as species distributions, fishing effort and oceanographic variables.
 
 `ocean3d` has three representations for 3D geometry:
 
@@ -115,9 +115,10 @@ below are grouped by step (see the [package design in SPEC.md](SPEC.md#package-d
 ### Which input each function takes
 
 `ocean3d` has one data model. Gridded values, such as temperature by
-longitude, latitude, depth and time, are described on disk by a `SpatProxy`
-and read into memory one time step at a time as a `SpatVoxel`. Shapes are `SpatVector3D` points, lines or polygons, with exact
-outlines, or a `SpatEnvelope`, a shape on a grid:
+longitude, latitude, depth and time, are described on disk by a `SpatProxy`.
+You read them into memory one time step at a time as a `SpatVoxel`. Shapes
+are `SpatVector3D` points, lines or polygons, with exact outlines, or a
+`SpatEnvelope`, a shape on a grid:
 
 | | Values | Shape |
 |---|---|---|
@@ -177,7 +178,8 @@ Input: `SpatRaster` layers, tables of points or lines, and polygons (`sf`,
 - `occupied()` — turn a voxel of values (e.g. temperature) into a presence
   voxel, using a predicate on the cell values.
 - `depths()` — read the depth of each layer of a voxel, or of each level of
-  a `SpatProxy`. `depth_bounds()` gives the top and bottom of each.
+  a `SpatProxy`.
+- `depth_bounds()` — read the top and bottom depth of each layer or level.
 
 ### Intersect: 3D spatial query
 
@@ -215,7 +217,7 @@ its depth range, measured from the outline rather than a grid.
 
 ### Summarise: environmental extraction from a `SpatVoxel`
 
-Input: a `SpatVoxel` already loaded with terra.
+Input: a `SpatVoxel`. `extract_to_area()` also takes a `SpatProxy`.
 
 - `extract_to_area()` — keep the values of a `SpatVoxel`, or of a netCDF
   file described with `as_proxy()`, inside an area polygon and a depth band.
