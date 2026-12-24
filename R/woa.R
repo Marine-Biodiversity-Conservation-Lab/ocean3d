@@ -184,7 +184,9 @@ woa_cache_clear <- function(confirm = TRUE) {
 # 404, whose Content-Length is that of the error page), isn't answered in time
 # or doesn't report Content-Length (unusual for static NCEI files).
 .woa_remote_size <- function(urls, timeout = 5) {
-  sizes <- rep(NA_real_, length(urls))
+  # An environment, so that the callbacks can change what it holds.
+  state <- new.env()
+  state$sizes <- rep(NA_real_, length(urls))
   pool <- curl::new_pool()
   lapply(seq_along(urls), function(i) {
     curl::multi_add(
@@ -192,14 +194,14 @@ woa_cache_clear <- function(confirm = TRUE) {
       done = function(resp) {
         len <- curl::parse_headers_list(resp$headers)[["content-length"]]
         if (resp$status_code == 200L && !is.null(len)) {
-          sizes[i] <<- as.numeric(len)
+          state$sizes[i] <- as.numeric(len)
         }
       },
       pool = pool
     )
   })
   curl::multi_run(timeout = timeout, pool = pool)
-  replace(sizes, sizes %in% 0, NA_real_)
+  replace(state$sizes, state$sizes %in% 0, NA_real_)
 }
 
 #' Download a WOA NetCDF file (with caching)
@@ -414,13 +416,15 @@ woa_download <- function(variable,
   parts <- tempfile(paste0(filenames, "-"), tmpdir = dirname(dests),
                     fileext = ".part")
   cons <- lapply(parts, file, open = "wb")
-  open <- rep(TRUE, length(items))
+  # An environment, so that the callbacks can change what it holds.
+  state <- new.env()
+  state$open <- rep(TRUE, length(items))
+  state$received <- numeric(length(items))
+  state$problem <- rep(NA_character_, length(items))
   on.exit({
-    for (con in cons[open]) close(con)
+    for (con in cons[state$open]) close(con)
     unlink(parts)
   })
-  received <- numeric(length(items))
-  problem <- rep(NA_character_, length(items))
   not_written <- "the file couldn't be written in full, is the disk full?"
   pool <- curl::new_pool(multiplex = FALSE)
 
@@ -429,27 +433,27 @@ woa_download <- function(variable,
       curl::new_handle(url = urls[i], connecttimeout = 15L,
                        low_speed_limit = 1L, low_speed_time = 60L),
       data = function(buf, ...) {
-        received[i] <<- received[i] + length(buf)
+        state$received[i] <- state$received[i] + length(buf)
         # A failed write is only a warning. The error makes curl stop this
         # download and call `fail`.
         tryCatch(writeBin(buf, cons[[i]]), warning = function(w) {
-          problem[i] <<- not_written
+          state$problem[i] <- not_written
           stop(conditionMessage(w), call. = FALSE)
         })
       },
       done = function(resp) {
         close(cons[[i]])
-        open[i] <<- FALSE
+        state$open[i] <- FALSE
         status <- resp$status_code
-        problem[i] <<- if (status == 404) {
+        state$problem[i] <- if (status == 404) {
           "file not found on the server, HTTP status 404"
         } else if (status >= 500) {
           paste("server error, HTTP status", status)
         } else if (status != 200) {
           paste("HTTP status", status)
-        } else if (received[i] == 0) {
+        } else if (state$received[i] == 0) {
           "the server sent an empty file"
-        } else if (file.size(parts[i]) != received[i]) {
+        } else if (file.size(parts[i]) != state$received[i]) {
           not_written
         } else if (!suppressWarnings(file.rename(parts[i], dests[i]))) {
           "the file couldn't be saved, is it open in another program?"
@@ -458,31 +462,32 @@ woa_download <- function(variable,
         }
       },
       fail = function(message) {
-        if (is.na(problem[i])) problem[i] <<- gsub("\\s+", " ", message)
+        if (is.na(state$problem[i])) {
+          state$problem[i] <- gsub("\\s+", " ", message)
+        }
       },
       pool = pool
     )
   })
   while (curl::multi_run(timeout = 1, pool = pool)$pending > 0) {
     if (!quiet && interactive()) {
-      message(sprintf("\rDownloaded %.1f MB", sum(received) / 1024^2),
+      message(sprintf("\rDownloaded %.1f MB", sum(state$received) / 1024^2),
               appendLF = FALSE)
     }
   }
   if (!quiet && interactive()) message()
 
-  failed <- !is.na(problem)
+  failed <- !is.na(state$problem)
   if (any(failed)) {
     header <- glue::glue("Download failed for {sum(failed)} of ",
                          "{length(items)} file(s) from ",
                          "{dirname(urls[failed][1])}:")
     unusable <- ifelse(incomplete, "; the cached copy is incomplete", "")
+    lines <- paste0("  ", filenames, " (", state$problem, unusable, ")")
     advice <- paste("Files that finished downloading are saved. Run the same",
                     "call again to retry, later if the server is down.")
     rlang::abort(
-      paste(c(header,
-              paste0("  ", filenames, " (", problem, unusable, ")")[failed],
-              advice), collapse = "\n"),
+      paste(c(header, lines[failed], advice), collapse = "\n"),
       class = "ocean3d_error_woa_download", call = NULL
     )
   }
