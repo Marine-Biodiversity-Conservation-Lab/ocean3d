@@ -49,8 +49,8 @@ depths <- function(x) {
   if (methods::is(x, "SpatProxy")) {
     if (is.null(x@axes$depth)) {
       rlang::abort(glue::glue(
-        "The proxy's variable `{x@variable$name}` has no depth axis. Read it ",
-        "with terra::rast()."
+        "Variable `{x@variable$name}` has no depth axis. Read it as a plain ",
+        "SpatRaster with terra::rast() on the proxy."
       ), class = "ocean3d_error_no_depths", call = NULL)
     }
     # as_voxel() returns a voxel source itself, so read its current depths:

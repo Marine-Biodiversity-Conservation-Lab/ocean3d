@@ -206,11 +206,10 @@ as_proxy <- function(x, var = NULL, lon_dim = NULL, lat_dim = NULL,
       "ncdf4 connection or a SpatVoxel."
     ), class = "ocean3d_error_proxy_input", call = NULL)
   }
-  if (!is.null(var) && (!is.character(var) || length(var) != 1L ||
-                          is.na(var))) {
+  if (!is.null(var) && !rlang::is_string(var)) {
     rlang::abort(paste(
-      "`var` must be the name of one variable. A proxy describes one",
-      "variable: for several, call as_proxy() once for each."
+      "`var` must be the name of one variable. For several variables, call",
+      "as_proxy() once for each."
     ), class = "ocean3d_error_proxy_var", call = NULL)
   }
   if (paths && length(x) > 1L) {
