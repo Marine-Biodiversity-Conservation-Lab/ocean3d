@@ -50,7 +50,7 @@ output and figures shown are from a run on 24 December 2026.
 |---|---|---|
 | Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) | Fetched in Step 1 |
 | Range polygons | "Sharks, rays and chimaeras" from the [IUCN spatial data page](https://www.iucnredlist.org/resources/spatial-data-download) (free account) | 0.7 GB unzipped |
-| Seafloor depth | The global GEBCO 2025 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) | 7.5 GB unzipped |
+| Seafloor depth | The global GEBCO 2026 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) | 4.4 GB zipped, 7.5 GB unzipped |
 | Temperature | WOA 2023, downloaded by `woa_download()` in Step 3 | 1.1 GB |
 
 Save your API key in your `.Renviron` file, which `usethis::edit_r_environ()`
@@ -85,7 +85,7 @@ sp_name <- "Orectolobus halei"
 
 # Change these two paths to where you saved the files.
 iucn_shp <- "data/SHARKS_RAYS_CHIMAERAS/SHARKS_RAYS_CHIMAERAS.shp"
-gebco_file <- "data/GEBCO_2025_sub_ice.nc"
+gebco_file <- "data/GEBCO_2026_sub_ice.nc"
 
 # Figures 1 and 2 are saved in this folder.
 dir.create("figures", showWarnings = FALSE)
@@ -254,15 +254,15 @@ temp_by_depth
 
 ```
 #>     scientific_name time     mean       sd     min      max    range     n
-#> 1 Orectolobus halei <NA> 17.35534 2.900394 11.5603 24.90009 13.33979 25685
+#> 1 Orectolobus halei <NA> 17.35887 2.901925 11.5603 24.90009 13.33979 25654
 #>
 #>    time depth     mean    n
 #> 1  <NA>     0 18.91739 1410
 #> 2  <NA>     5 18.88656 1404
-#> 3  <NA>    10 18.84946 1387
+#> 3  <NA>    10 18.84709 1390
 #> ...
-#> 21 <NA>   100 17.04401  779
-#> 22 <NA>   125 16.53484  666
+#> 21 <NA>   100 17.05868  772
+#> 22 <NA>   125 16.54093  663
 #> 23 <NA>   150 15.98566  622
 #> 24 <NA>   175 15.41504  594
 #> 25 <NA>   200 14.85157  585
@@ -430,7 +430,10 @@ once per species and bind the rows of `temp_summary`.
   <https://dx.doi.org/10.83278/IUCN.UK.2026-2.RLTS.T161709A124531644>.
   Accessed on 24 December 2026.
 - **Range polygon:** IUCN Shark Specialist Group, in the IUCN Red List of
-  Threatened Species spatial data (compiled 2015).
+  Threatened Species spatial data, "Sharks, rays and chimaeras" shapefile. The
+  file's metadata gives a creation date of 20 March 2025, and this species'
+  polygon was compiled in 2015.
 - **Temperature:** NOAA World Ocean Atlas 2023, annual mean at 0.25°
   (`woa23_decav_t00_04.nc`, variable `t_an`).
-- **Seafloor depth:** GEBCO 2025 Grid, sub-ice version.
+- **Seafloor depth:** GEBCO Bathymetric Compilation Group 2026. The GEBCO 2026
+  Grid, sub-ice version. <https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa>.
