@@ -174,50 +174,34 @@ woa_cache_clear <- function(confirm = TRUE) {
   invisible(TRUE)
 }
 
-# Internal: fetch a single URL to `dest` via curl (no artificial timeout,
-# resumable). Partial files are removed on failure so they don't masquerade
-# as cached on the next call.
-.woa_fetch <- function(url, dest, quiet = FALSE) {
-  cleanup <- function() if (file.exists(dest)) file.remove(dest)
-
-  tryCatch(
-    curl::curl_download(url, destfile = dest, mode = "wb", quiet = quiet),
-    error = function(e) {
-      cleanup()
-      stop("Download failed for ", url, ": ", conditionMessage(e),
-           call. = FALSE)
-    },
-    interrupt = function(e) {
-      cleanup()
-      stop("Download interrupted.", call. = FALSE)
-    }
-  )
-
-  if (!file.exists(dest) || file.size(dest) == 0) {
-    cleanup()
-    stop("Download produced empty file: ", url, call. = FALSE)
-  }
-  invisible(dest)
-}
-
-# Internal: HEAD request for remote file size in MB. Returns NA if the request
-# fails (such as a 404, whose Content-Length is that of the error page) or the
-# server doesn't report Content-Length (unusual for static NCEI files).
-.woa_remote_size_mb <- function(url) {
-  tryCatch({
-    h <- curl::new_handle()
-    curl::handle_setopt(h, nobody = TRUE)
-    resp <- curl::curl_fetch_memory(url, handle = h)
-    if (resp$status_code != 200L) return(NA_real_)
-    hdrs <- curl::parse_headers_list(resp$headers)
-    len <- as.numeric(hdrs[["content-length"]])
-    if (is.na(len) || len <= 0) NA_real_ else len / 1024^2
-  }, error = function(e) NA_real_)
+# Internal: remote file sizes in MB, from HEAD requests sent together. All of
+# them share one time limit in seconds, so a server that doesn't answer can't
+# hold up a cached file. Gives NA for a file whose request fails (such as a
+# 404, whose Content-Length is that of the error page), isn't answered in time
+# or doesn't report Content-Length (unusual for static NCEI files).
+.woa_remote_size_mb <- function(urls, timeout = 5) {
+  sizes <- rep(NA_real_, length(urls))
+  pool <- curl::new_pool()
+  lapply(seq_along(urls), function(i) {
+    curl::multi_add(
+      curl::new_handle(url = urls[i], nobody = TRUE),
+      done = function(resp) {
+        len <- curl::parse_headers_list(resp$headers)[["content-length"]]
+        if (resp$status_code == 200L && !is.null(len)) {
+          sizes[i] <<- as.numeric(len) / 1024^2
+        }
+      },
+      pool = pool
+    )
+  })
+  curl::multi_run(timeout = timeout, pool = pool)
+  replace(sizes, sizes %in% 0, NA_real_)
 }
 
 #' Download a WOA NetCDF file (with caching)
 #'
-#' Download World Ocean Atlas 2023 NetCDF files from the NCEI THREDDS server.
+#' Download World Ocean Atlas 2023 NetCDF files from NOAA's NCEI archive,
+#' <https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/>.
 #' Files are cached in [woa_cache_dir()] (or a user-supplied `output_dir`) and
 #' skipped on subsequent calls unless `force = TRUE`.
 #'
@@ -227,6 +211,17 @@ woa_cache_clear <- function(confirm = TRUE) {
 #' file is reported before downloading. A full set of WOA files can be many
 #' gigabytes — supply `output_dir` to direct the cache elsewhere (HPC scratch,
 #' external drive, etc.).
+#'
+#' @section When the server doesn't answer:
+#' The size of a cached file is compared with the size on the server, and a
+#' truncated file is downloaded again. If the server gives no size within 5
+#' seconds, the cached file is used as it is.
+#'
+#' A download stops with an error if the server can't be reached within 15
+#' seconds or sends nothing for 60 seconds. There is no limit on the total
+#' time, so a large file on a slow connection can finish. Each file is saved
+#' under its final name only once it is complete, so if a download with
+#' `force = TRUE` fails, the cached file is kept.
 #'
 #' @section Reading the files:
 #' Describe a downloaded file with [as_proxy()], naming the field's variable,
@@ -328,7 +323,7 @@ woa_download <- function(variable,
   # Only gate consent on the persistent default cache — user-supplied paths
   # are an explicit opt-in already.
   if (using_default_cache) .woa_cache_consent(output_dir)
-  base <- "https://www.ncei.noaa.gov/thredds-ocean/fileServer/woa23/DATA"
+  base <- "https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA"
   plan <- lapply(period_codes, function(pc) {
     filename <- sprintf("woa23_%s_%s%s_%s.nc",
                         decade, vspec$code, pc, rspec$code)
@@ -343,77 +338,83 @@ woa_download <- function(variable,
   # Partition into already-cached vs. needs-download. Re-download any cached
   # file whose size disagrees with the remote (i.e., truncated from a prior
   # interrupted run).
-  to_fetch <- Filter(Negate(is.null), lapply(plan, function(p) {
-    if (!force && file.exists(p$dest) && file.size(p$dest) > 0) {
-      remote_mb <- .woa_remote_size_mb(p$url)
-      local_mb <- file.size(p$dest) / 1024^2
-      if (is.na(remote_mb) || abs(local_mb - remote_mb) < 1) {
-        if (!quiet) message("Cached: ", p$filename)
-        return(NULL)
-      }
-      if (!quiet) {
-        message(sprintf(
-          "Cached file is truncated (%.1f / %.1f MB); re-downloading: %s",
-          local_mb, remote_mb, p$filename
-        ))
-      }
+  dests <- vapply(plan, `[[`, character(1), "dest")
+  urls <- vapply(plan, `[[`, character(1), "url")
+  cached <- !force & file.exists(dests) & file.size(dests) > 0
+  remote_mb <- rep(NA_real_, length(plan))
+  remote_mb[cached] <- .woa_remote_size_mb(urls[cached])
+  for (i in which(cached)) {
+    local_mb <- file.size(dests[i]) / 1024^2
+    if (is.na(remote_mb[i]) || abs(local_mb - remote_mb[i]) < 1) {
+      if (!quiet) message("Cached: ", plan[[i]]$filename)
+      next
     }
-    p
-  }))
-
-  if (length(to_fetch) == 1) {
-    p <- to_fetch[[1]]
     if (!quiet) {
-      size_mb <- .woa_remote_size_mb(p$url)
-      size_str <- if (is.na(size_mb)) "unknown size" else
-        sprintf("%.1f MB", size_mb)
-      message("Downloading (", size_str, "): ", p$filename)
+      message(sprintf(
+        "Cached file is truncated (%.1f / %.1f MB); re-downloading: %s",
+        local_mb, remote_mb[i], plan[[i]]$filename
+      ))
     }
-    .woa_fetch(p$url, p$dest, quiet = quiet)
-  } else if (length(to_fetch) > 1) {
-    .woa_fetch_parallel(to_fetch, quiet = quiet)
+    # Remove it now: if the download fails, a later call that gets no size from
+    # the server would return the truncated file.
+    file.remove(dests[i])
+    cached[i] <- FALSE
   }
 
-  unname(vapply(plan, `[[`, character(1), "dest"))
+  if (!all(cached)) .woa_fetch(plan[!cached], quiet = quiet)
+
+  dests
 }
 
-# Internal: download multiple files concurrently via curl::multi_download.
-# NCEI THREDDS throttles per-connection rather than per-client, so several
-# parallel streams typically give 3-5x aggregate throughput over serial.
-.woa_fetch_parallel <- function(items, quiet = FALSE) {
+# Internal: download one or more files concurrently via curl::multi_download.
+# Each goes to a ".part" file next to its destination and is renamed once
+# complete, so a failed download leaves no partial file and keeps the file it
+# would have replaced. The time limits apply to connecting and to receiving
+# nothing, not to the whole download, which can take hours for a 1 GB file.
+# multiplex = FALSE opens the connections at once: otherwise curl holds the
+# other files back until the first one's server answers.
+.woa_fetch <- function(items, quiet = FALSE) {
   urls <- vapply(items, `[[`, character(1), "url")
   dests <- vapply(items, `[[`, character(1), "dest")
   filenames <- vapply(items, `[[`, character(1), "filename")
 
   if (!quiet) {
-    message("Downloading ", length(items), " files in parallel:")
-    for (fn in filenames) message("  - ", fn)
-  }
-
-  cleanup <- function() {
-    for (d in dests) if (file.exists(d)) file.remove(d)
-  }
-
-  res <- tryCatch(
-    curl::multi_download(urls, destfiles = dests,
-                         resume = TRUE, progress = !quiet),
-    error = function(e) {
-      cleanup()
-      stop("Parallel download failed: ", conditionMessage(e), call. = FALSE)
-    },
-    interrupt = function(e) {
-      cleanup()
-      stop("Download interrupted.", call. = FALSE)
+    if (length(items) == 1) {
+      size_mb <- .woa_remote_size_mb(urls)
+      size_str <- if (is.na(size_mb)) "unknown size" else
+        sprintf("%.1f MB", size_mb)
+      message("Downloading (", size_str, "): ", filenames)
+    } else {
+      message("Downloading ", length(items), " files in parallel:")
+      for (fn in filenames) message("  - ", fn)
     }
+  }
+
+  parts <- paste0(dests, ".part")
+  on.exit(unlink(parts))
+  res <- curl::multi_download(
+    urls, destfiles = parts, progress = !quiet, multiplex = FALSE,
+    connecttimeout = 15L, low_speed_limit = 1L, low_speed_time = 60L
   )
 
-  failed <- is.na(res$success) | !res$success
-  if (any(failed)) {
-    for (d in dests[failed]) if (file.exists(d)) file.remove(d)
-    stop(
-      "Download failed for ", sum(failed), " file(s):\n  ",
-      paste(filenames[failed], collapse = "\n  "),
-      call. = FALSE
+  # An HTTP error page also counts as a success for multi_download(), and
+  # `success` is NA for a download the user interrupted.
+  ok <- res$success %in% TRUE & res$status_code == 200 &
+    file.exists(parts) & !file.size(parts) %in% 0
+  file.rename(parts[ok], dests[ok])
+
+  if (!all(ok)) {
+    reason <- ifelse(
+      is.na(res$success), "interrupted",
+      ifelse(res$success, paste("HTTP status", res$status_code),
+             gsub("\\s+", " ", res$error))
+    )
+    header <- glue::glue("Download failed for {sum(!ok)} of {length(ok)} ",
+                         "file(s) from {dirname(urls[!ok][1])}:")
+    rlang::abort(
+      paste(c(header, paste0("  ", filenames, " (", reason, ")")[!ok]),
+            collapse = "\n"),
+      class = "ocean3d_error_woa_download", call = NULL
     )
   }
   invisible(dests)

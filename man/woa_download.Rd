@@ -41,7 +41,8 @@ Default \code{FALSE}.}
 Character vector of paths to downloaded .nc files.
 }
 \description{
-Download World Ocean Atlas 2023 NetCDF files from the NCEI THREDDS server.
+Download World Ocean Atlas 2023 NetCDF files from NOAA's NCEI archive,
+\url{https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/}.
 Files are cached in \code{\link[=woa_cache_dir]{woa_cache_dir()}} (or a user-supplied \code{output_dir}) and
 skipped on subsequent calls unless \code{force = TRUE}.
 }
@@ -53,6 +54,19 @@ file is reported before downloading. A full set of WOA files can be many
 gigabytes — supply \code{output_dir} to direct the cache elsewhere (HPC scratch,
 external drive, etc.).
 }
+\section{When the server doesn't answer}{
+
+The size of a cached file is compared with the size on the server, and a
+truncated file is downloaded again. If the server gives no size within 5
+seconds, the cached file is used as it is.
+
+A download stops with an error if the server can't be reached within 15
+seconds or sends nothing for 60 seconds. There is no limit on the total
+time, so a large file on a slow connection can finish. Each file is saved
+under its final name only once it is complete, so if a download with
+\code{force = TRUE} fails, the cached file is kept.
+}
+
 \section{Reading the files}{
 
 Describe a downloaded file with \code{\link[=as_proxy]{as_proxy()}}, naming the field's variable,

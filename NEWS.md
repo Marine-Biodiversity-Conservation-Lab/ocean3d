@@ -759,6 +759,20 @@ an exact match and stop otherwise. For the old behaviour, pass
   `degrees_north`). They used to be read with the grid indices as longitude
   and latitude. Regrid such data to a regular longitude/latitude grid
   first (#93).
+* `woa_download()` no longer hangs when NOAA's server doesn't answer (#215):
+  * A cached file is returned within about 5 seconds if the server doesn't
+    give its size. Before, the call could wait for minutes.
+  * Files now come from NOAA's archive
+    (<https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/>) instead of its
+    THREDDS server, which was down when this was found. The file names are the
+    same, so files already in the cache are still used.
+  * A download that receives nothing for 60 seconds stops with an error that
+    names the file and the reason. There is no limit on the total time.
+  * When several files are downloaded at once, a server error page is no
+    longer saved as a `.nc` file, and `force = TRUE` downloads complete files
+    again instead of leaving them as they were.
+  * If a download with `force = TRUE` fails, the cached file is kept. Before,
+    it was deleted.
 
 ## Minor improvements
 
