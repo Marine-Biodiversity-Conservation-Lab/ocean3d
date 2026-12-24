@@ -33,32 +33,43 @@ test_that("woa_download errors on an unknown variable, resolution or period", {
   }
 })
 
-# Stands in for curl::multi_download() and the HEAD requests, so no request
-# reaches NCEI. Files listed in `status` (by name) get that HTTP status, or no
-# response when it is NA. `size` is the size in bytes of every remote file.
-local_mocked_woa <- function(size = 1024, status = NULL,
-                             head_mb = size / 1024^2,
+# Stands in for curl's downloads and the HEAD requests, so no request reaches
+# NCEI. Every file is `size` bytes, and the server reports `remote` bytes.
+# `response` says how a file's download ends, by file name: an HTTP status, or
+# "stalled" (no response), "short" (fewer bytes reach the disk than arrived) or
+# "killed" (R stops during the download). Other files get status 200.
+local_mocked_woa <- function(size = 1024, remote = size, response = list(),
                              env = parent.frame()) {
   log <- new.env()
   log$urls <- character()
-  log$options <- NULL
   testthat::local_mocked_bindings(
-    multi_download = function(urls, destfiles, ...) {
-      log$urls <- c(log$urls, urls)
-      log$options <- list(...)
-      code <- rep(200, length(urls))
-      known <- basename(urls) %in% names(status)
-      code[known] <- status[basename(urls)[known]]
-      for (i in which(!is.na(code))) {
-        writeBin(raw(if (code[i] == 200) size else 100), destfiles[i])
-      }
-      data.frame(success = !is.na(code), status_code = code,
-                 error = ifelse(is.na(code), "Operation too slow", NA))
+    new_handle = function(url, ...) list(url = url, options = list(...)),
+    multi_add = function(handle, data, done, fail, ...) {
+      log$urls <- c(log$urls, handle$url)
+      log$options <- handle$options
+      result <- response[[basename(handle$url)]]
+      if (is.null(result)) result <- 200
+      switch(
+        as.character(result),
+        stalled = fail("Operation too\nslow"),
+        killed = stop("R was killed"),
+        short = {
+          # An integer takes 4 bytes on disk but counts as 1, so the file's
+          # size doesn't match what arrived.
+          data(1:100, FALSE)
+          done(list(status_code = 200))
+        },
+        {
+          data(raw(if (result == 200) size else 100), FALSE)
+          done(list(status_code = result))
+        }
+      )
     },
+    multi_run = function(...) list(pending = 0),
     .package = "curl", .env = env
   )
   testthat::local_mocked_bindings(
-    .woa_remote_size_mb = function(urls, ...) rep(head_mb, length(urls)),
+    .woa_remote_size = function(urls, ...) rep(remote, length(urls)),
     .env = env
   )
   log
@@ -78,7 +89,7 @@ test_that("woa_download caches files and skips re-download", {
   # A stalled download is stopped, but the total time has no limit.
   expect_true(all(c("connecttimeout", "low_speed_limit", "low_speed_time") %in%
                     names(log$options)))
-  expect_false(any(c("timeout", "multi_timeout") %in% names(log$options)))
+  expect_false("timeout" %in% names(log$options))
 
   # The second call finds the file cached at the remote size.
   expect_message(
@@ -114,7 +125,7 @@ test_that("woa_download builds the NCEI URL for each resolution", {
 })
 
 test_that("woa_download uses a cached file when the server gives no size", {
-  log <- local_mocked_woa(size = 2 * 1024^2, head_mb = NA_real_)
+  log <- local_mocked_woa(remote = NA_real_)
   tmp <- tempfile("woa_")
   expect_message(
     path <- woa_download("temperature", resolution = "1", output_dir = tmp),
@@ -122,65 +133,123 @@ test_that("woa_download uses a cached file when the server gives no size", {
   )
   expect_message(
     woa_download("temperature", resolution = "1", output_dir = tmp),
-    "Cached: woa23_decav_t00_01.nc", fixed = TRUE
+    paste("Cached (the server gave no size, so the file wasn't checked):",
+          "woa23_decav_t00_01.nc"), fixed = TRUE
   )
   expect_length(log$urls, 1)
-  expect_identical(file.size(path), 2 * 1024^2)
+  expect_identical(file.size(path), 1024)
 })
 
-test_that("woa_download downloads only the truncated files again", {
+test_that("woa_download downloads only the incomplete files again", {
   log <- local_mocked_woa(size = 3 * 1024^2)
   tmp <- tempfile("woa_")
-  paths <- woa_download("temperature", period = 1:3, resolution = "1",
+  paths <- woa_download("temperature", period = 1:4, resolution = "1",
                         output_dir = tmp, quiet = TRUE)
-  writeBin(raw(1024^2), paths[2])
+  # One byte short is incomplete. A larger file isn't: the size may be that of
+  # a notice page.
+  writeBin(raw(3 * 1024^2 - 1), paths[2])
+  writeBin(raw(1024^2), paths[3])
+  writeBin(raw(3 * 1024^2 + 1), paths[4])
   log$urls <- character()
   expect_message(
-    again <- woa_download("temperature", period = 1:3, resolution = "1",
+    again <- woa_download("temperature", period = 1:4, resolution = "1",
                           output_dir = tmp),
-    "truncated (1.0 / 3.0 MB); re-downloading: woa23_decav_t02_01.nc",
-    fixed = TRUE
+    "incomplete (1.0 of 3.0 MB): woa23_decav_t03_01.nc", fixed = TRUE
   )
   expect_identical(again, paths)
-  expect_identical(basename(log$urls), "woa23_decav_t02_01.nc")
-  expect_identical(file.size(paths), rep(3 * 1024^2, 3))
+  expect_identical(basename(log$urls),
+                   c("woa23_decav_t02_01.nc", "woa23_decav_t03_01.nc"))
+  expect_identical(file.size(paths), 3 * 1024^2 + c(0, 0, 0, 1))
 })
 
-test_that("a failed download keeps cached files and saves no error page", {
+test_that("a failed download saves nothing and keeps the cached file", {
   jan <- "woa23_decav_t01_01.nc"
   feb <- "woa23_decav_t02_01.nc"
-  # `status` is what the server gives for each file, NA for no response.
   cases <- list(
-    list(label = "one file, no response", period = 1,
-         status = setNames(NA_real_, jan), saved = character(),
-         pattern = "1 of 1 file.*t01_01.nc \\(Operation too slow\\)"),
-    list(label = "one file, error page", period = 1,
-         status = setNames(503, jan), saved = character(),
-         pattern = "t01_01.nc \\(HTTP status 503\\)"),
-    list(label = "two files, one error page", period = 1:2,
-         status = setNames(503, feb), saved = jan,
-         pattern = "1 of 2 file.*t02_01.nc \\(HTTP status 503\\)")
+    list(result = "stalled", pattern = "Operation too slow"),
+    list(result = "short", pattern = "the file couldn't be written in full"),
+    list(result = 404, pattern = "file not found on the server"),
+    list(result = 503, pattern = "server error, HTTP status 503"),
+    list(result = 403, pattern = "HTTP status 403")
   )
   for (case in cases) {
+    label <- paste("result", case$result)
     local({
-      local_mocked_woa(status = case$status)
+      local_mocked_woa(response = setNames(list(case$result), feb))
       tmp <- tempfile("woa_")
-      download <- function() {
-        woa_download("temperature", period = case$period, resolution = "1",
-                     output_dir = tmp, force = TRUE, quiet = TRUE)
+      download <- function(...) {
+        woa_download("temperature", period = 1:2, resolution = "1",
+                     output_dir = tmp, quiet = TRUE, ...)
       }
-      expect_error(download(), case$pattern,
-                   class = "ocean3d_error_woa_download", label = case$label)
-      expect_identical(list.files(tmp), case$saved, label = case$label)
+      error <- expect_error(download(), class = "ocean3d_error_woa_download",
+                            label = label)
+      expect_match(conditionMessage(error), "1 of 2 file", label = label)
+      expect_match(conditionMessage(error),
+                   paste0(feb, " (", case$pattern), fixed = TRUE,
+                   label = label)
+      expect_match(conditionMessage(error), "again to retry", label = label)
+      # January is saved, and no temporary file is left.
+      expect_identical(list.files(tmp), jan, label = label)
 
-      # With complete files already there, the ones that fail are kept.
-      failing <- file.path(tmp, names(case$status))
-      writeBin(raw(5000), failing)
-      expect_error(download(), class = "ocean3d_error_woa_download",
-                   label = case$label)
-      expect_identical(file.size(failing), 5000, label = case$label)
+      # A complete cached file is kept when `force = TRUE` fails.
+      writeBin(raw(1024), file.path(tmp, feb))
+      expect_error(download(force = TRUE), feb,
+                   class = "ocean3d_error_woa_download", label = label)
+      expect_identical(file.size(file.path(tmp, feb)), 1024, label = label)
+      expect_identical(list.files(tmp), c(jan, feb), label = label)
     })
   }
+})
+
+test_that("an incomplete cached file is kept but never returned as good", {
+  name <- "woa23_decav_t00_01.nc"
+  local_mocked_woa(response = setNames(list("stalled"), name))
+  tmp <- tempfile("woa_")
+  dir.create(tmp)
+  writeBin(raw(500), file.path(tmp, name))
+  # The second call finds the same incomplete file and stops again.
+  for (call in 1:2) {
+    expect_error(
+      woa_download("temperature", resolution = "1", output_dir = tmp,
+                   quiet = TRUE),
+      "the cached copy is incomplete", class = "ocean3d_error_woa_download"
+    )
+    expect_identical(file.size(file.path(tmp, name)), 500)
+  }
+})
+
+test_that("woa_download stops when a finished file can't be saved", {
+  local_mocked_woa()
+  tmp <- tempfile("woa_")
+  # A folder with the file's name stands in for a file that is locked.
+  dir.create(file.path(tmp, "woa23_decav_t00_01.nc", "x"), recursive = TRUE)
+  expect_error(
+    woa_download("temperature", resolution = "1", output_dir = tmp,
+                 force = TRUE, quiet = TRUE),
+    "couldn't be saved", class = "ocean3d_error_woa_download"
+  )
+  expect_identical(list.files(tmp), "woa23_decav_t00_01.nc")
+})
+
+test_that("finished files have their final name before the others end", {
+  local_mocked_woa(response = list(woa23_decav_t02_01.nc = "killed"))
+  tmp <- tempfile("woa_")
+  expect_error(
+    woa_download("temperature", period = 1:2, resolution = "1",
+                 output_dir = tmp, quiet = TRUE),
+    "R was killed"
+  )
+  expect_identical(list.files(tmp), "woa23_decav_t01_01.nc")
+})
+
+test_that("a download leaves another session's temporary file alone", {
+  local_mocked_woa()
+  tmp <- tempfile("woa_")
+  dir.create(tmp)
+  other <- file.path(tmp, "woa23_decav_t00_01.nc.part")
+  writeLines("other session", other)
+  woa_download("temperature", resolution = "1", output_dir = tmp, quiet = TRUE)
+  expect_identical(readLines(other), "other session")
 })
 
 test_that("the size check reads only the size of a file that was found", {
@@ -203,8 +272,8 @@ test_that("the size check reads only the size of a file that was found", {
     multi_run = function(...) NULL,
     .package = "curl"
   )
-  expect_identical(.woa_remote_size_mb(paste0("http://localhost/", 1:4)),
-                   c(3, NA, NA, NA))
+  expect_identical(.woa_remote_size(paste0("http://localhost/", 1:4)),
+                   c(3145728, NA, NA, NA))
 })
 
 test_that("the size check gives up on a server that never answers", {
@@ -217,7 +286,7 @@ test_that("the size check gives up on a server that never answers", {
   on.exit(close(server))
   urls <- sprintf("http://127.0.0.1:%d/%d.nc", port, 1:3)
   elapsed <- system.time(
-    sizes <- .woa_remote_size_mb(urls, timeout = 0.3)
+    sizes <- .woa_remote_size(urls, timeout = 0.3)
   )[["elapsed"]]
   expect_identical(sizes, rep(NA_real_, 3))
   # The files share one limit, rather than waiting for each in turn.

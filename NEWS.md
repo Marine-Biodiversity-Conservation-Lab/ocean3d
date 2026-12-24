@@ -761,18 +761,22 @@ an exact match and stop otherwise. For the old behaviour, pass
   first (#93).
 * `woa_download()` no longer hangs when NOAA's server doesn't answer (#215):
   * A cached file is returned within about 5 seconds if the server doesn't
-    give its size. Before, the call could wait for minutes.
+    give its size, with a message that it wasn't checked. Before, the call
+    could wait for minutes.
   * Files now come from NOAA's archive
-    (<https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/>) instead of its
-    THREDDS server, which was down when this was found. The file names are the
-    same, so files already in the cache are still used.
-  * A download that receives nothing for 60 seconds stops with an error that
-    names the file and the reason. There is no limit on the total time.
+    (<https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/>), because the
+    server used before was down. Files already in the cache are still used.
+  * A download stops with an error if the server can't be reached within 15
+    seconds or sends nothing for 60 seconds. The error gives the reason for
+    each file. Slow downloads aren't cut off.
   * When several files are downloaded at once, a server error page is no
-    longer saved as a `.nc` file, and `force = TRUE` downloads complete files
-    again instead of leaving them as they were.
-  * If a download with `force = TRUE` fails, the cached file is kept. Before,
-    it was deleted.
+    longer saved as a `.nc` file, and `force = TRUE` replaces complete files.
+    Before, it left them as they were.
+  * A cached file is replaced only once its new copy is complete. Before, it
+    was deleted if the download failed.
+  * A cached file is downloaded again if it is smaller than on the server, even
+    by one byte. Before, differences under 1 MB weren't noticed, and a file
+    larger than on the server was also replaced.
 
 ## Minor improvements
 
@@ -809,6 +813,7 @@ an exact match and stop otherwise. For the old behaviour, pass
 ## Dependencies
 
 * CFtime (>= 1.7.3) is now imported, for decoding CF time units.
+* curl 4.3.3 or later is now needed, for `woa_download()`.
 
 # ocean3d 0.1.1.9009
 
