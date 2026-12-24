@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9004</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9005</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -87,14 +87,14 @@
           <code><a href="depths.html">depths()</a></code>
 
         </dt>
-        <dd>Depths of a voxel's layers</dd>
+        <dd>Depths of a voxel's layers or a proxy's levels</dd>
 
         <dt>
 
           <code><a href="depth_bounds.html">depth_bounds()</a></code>
 
         </dt>
-        <dd>Depth edges of a voxel's layers</dd>
+        <dd>Depth edges of a voxel's layers or a proxy's levels</dd>
       </dl></div><div class="section level2">
       <h2 id="build">Build<a class="anchor" aria-label="anchor" href="#build"></a></h2>
 
@@ -344,7 +344,7 @@
         </dt>
         <dd>Fill missing depth values</dd>
       </dl></div><div class="section level2">
-      <h2 id="core-data-object-experimental-">Core data object (experimental)<a class="anchor" aria-label="anchor" href="#core-data-object-experimental-"></a></h2>
+      <h2 id="core-data-object">Core data object<a class="anchor" aria-label="anchor" href="#core-data-object"></a></h2>
 
       <div class="section-desc"><p>Describe a gridded netCDF variable without reading its values, then read time steps of it with <code><a href="../reference/as_voxel.html">as_voxel()</a></code> or, for a variable without depth, <code><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">terra::rast()</a></code>.</p></div>
 
@@ -358,14 +358,14 @@
           <code><a href="SpatProxy-class.html">crop(<i>&lt;SpatProxy&gt;</i>)</a></code> <code><a href="SpatProxy-class.html">crs(<i>&lt;SpatProxy&gt;</i>)</a></code> <code><a href="SpatProxy-class.html">ext(<i>&lt;SpatProxy&gt;</i>)</a></code> <code><a href="SpatProxy-class.html">time(<i>&lt;SpatProxy&gt;</i>)</a></code> <code><a href="SpatProxy-class.html">show(<i>&lt;SpatProxy&gt;</i>)</a></code>
 
         </dt>
-        <dd>A gridded dataset described but not loaded (experimental)</dd>
+        <dd>A gridded dataset described but not loaded</dd>
 
         <dt>
 
           <code><a href="as_proxy.html">as_proxy()</a></code>
 
         </dt>
-        <dd>Describe gridded data without reading its values (experimental)</dd>
+        <dd>Describe gridded data without reading its values</dd>
 
         <dt>
 

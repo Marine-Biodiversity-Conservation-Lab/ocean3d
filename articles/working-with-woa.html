@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9004</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9005</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -270,7 +270,7 @@ the coordinate reference system (CRS).</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">temp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_proxy.html">as_proxy</a></span><span class="op">(</span><span class="va">f</span>, var <span class="op">=</span> <span class="st">"t_an"</span><span class="op">)</span></span>
 <span><span class="va">temp</span></span>
-<span><span class="co">#&gt; class      : SpatProxy (experimental)</span></span>
+<span><span class="co">#&gt; class      : SpatProxy</span></span>
 <span><span class="co">#&gt; source     : woa23_decav_t00_04.nc</span></span>
 <span><span class="co">#&gt; variable   : t_an (degrees_celsius), chunks 360 x 180 x 26 x 1</span></span>
 <span><span class="co">#&gt; dimensions : 1440 x 720 x 102 x 1 (lon x lat x depth x time)</span></span>
@@ -294,7 +294,7 @@ read.</p>
 <code class="sourceCode R"><span><span class="va">area</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/ext.html" class="external-link">ext</a></span><span class="op">(</span><span class="op">-</span><span class="fl">30</span>, <span class="op">-</span><span class="fl">10</span>, <span class="fl">20</span>, <span class="fl">40</span><span class="op">)</span></span>
 <span><span class="va">small</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crop.html" class="external-link">crop</a></span><span class="op">(</span><span class="va">temp</span>, <span class="va">area</span><span class="op">)</span></span>
 <span><span class="va">small</span></span>
-<span><span class="co">#&gt; class      : SpatProxy (experimental)</span></span>
+<span><span class="co">#&gt; class      : SpatProxy</span></span>
 <span><span class="co">#&gt; source     : woa23_decav_t00_04.nc</span></span>
 <span><span class="co">#&gt; variable   : t_an (degrees_celsius), chunks 360 x 180 x 26 x 1</span></span>
 <span><span class="co">#&gt; dimensions : 80 x 80 x 102 x 1 (lon x lat x depth x time)</span></span>
@@ -427,7 +427,7 @@ for dissolved oxygen is <code>o</code>, and its default decade is
 <span><span class="co">#&gt; [1] "woa23_all_o00_01.nc"</span></span>
 <span><span class="va">oxygen</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_proxy.html">as_proxy</a></span><span class="op">(</span><span class="va">o</span>, var <span class="op">=</span> <span class="st">"o_an"</span><span class="op">)</span></span>
 <span><span class="va">oxygen</span></span>
-<span><span class="co">#&gt; class      : SpatProxy (experimental)</span></span>
+<span><span class="co">#&gt; class      : SpatProxy</span></span>
 <span><span class="co">#&gt; source     : woa23_all_o00_01.nc</span></span>
 <span><span class="co">#&gt; variable   : o_an (micromoles_per_kilogram), chunks 180 x 90 x 51 x 1</span></span>
 <span><span class="co">#&gt; dimensions : 360 x 180 x 102 x 1 (lon x lat x depth x time)</span></span>

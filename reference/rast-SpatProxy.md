@@ -68,13 +68,6 @@ positions, not their depths.
 [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)
 also takes the one-layer raster and weights each cell by its area.
 
-## Experimental
-
-`SpatProxy` and
-[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
-are experimental. Their slots and behaviour may change without notice
-while the core object is built.
-
 ## See also
 
 [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)

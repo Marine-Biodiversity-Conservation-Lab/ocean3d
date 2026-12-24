@@ -1,4 +1,4 @@
-# Describe gridded data without reading its values (experimental)
+# Describe gridded data without reading its values
 
 `as_proxy()` describes one variable of gridded data and returns a
 [SpatProxy](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md).
@@ -36,7 +36,8 @@ as_proxy(
 - var:
 
   Name of the variable. `NULL` (the default) detects it when the file
-  holds exactly one data variable.
+  holds exactly one data variable. A proxy describes one variable, so
+  for several, call `as_proxy()` once for each.
 
 - lon_dim, lat_dim, depth_dim, time_dim:
 
@@ -110,11 +111,6 @@ bounds (cells that don't contain their centre, have no width or overlap)
 stop with an error, and so does a variable with no values along a
 dimension (for example an unlimited time dimension with no records).
 
-## Experimental
-
-`SpatProxy` and `as_proxy()` are experimental. Their slots and behaviour
-may change without notice while the core object is built.
-
 ## See also
 
 [SpatProxy](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
@@ -124,7 +120,7 @@ may change without notice while the core object is built.
 ``` r
 x <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
 x
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : example_3d.nc
 #> variable   : temp (degrees_C)
 #> dimensions : 2 x 2 x 3 x 3 (lon x lat x depth x time)
@@ -134,18 +130,11 @@ x
 #> time       : 2020-01-01 to 2020-01-06, 3 steps, standard calendar, no bounds
 #> crs        : EPSG:4326
 
-# Each axis in its fixed form: depth in metres, time as a CFtime object.
-x@axes$depth$centres
+# Its depth levels in metres and the date-time of each step.
+depths(x)
 #> [1]   0  50 100
-x@axes$time$cftime
-#> CF calendar:
-#>   Origin  : 2020-01-01T00:00:00
-#>   Units   : days
-#>   Type    : standard
-#> 
-#> Time series:
-#>   Elements: [2020-01-01 .. 2020-01-06] (average of 2.500000 days between 3 elements)
-#>   Bounds  : not set
+terra::time(x)
+#> [1] "2020-01-01 UTC" "2020-01-03 UTC" "2020-01-06 UTC"
 
 # Read one time step into memory as a SpatVoxel.
 v <- as_voxel(x, time = 1)

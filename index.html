@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9004</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9005</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -80,7 +80,7 @@
 <div class="float">
 <img src="articles/figures/Figure1_conceptual3Ddistribution.png" alt="A species’ range as a 2D polygon on a bathymetry map (A) and as a 3D distribution between the surface and the seafloor in a vertical cross-section (B). Panel C shows the inputs ocean3d combines: the range polygon, the depth range, bathymetry and temperature at several depths, to find the temperatures within the 3D distribution."><div class="figcaption">A species’ range as a 2D polygon on a bathymetry map (A) and as a 3D distribution between the surface and the seafloor in a vertical cross-section (B). Panel C shows the inputs ocean3d combines: the range polygon, the depth range, bathymetry and temperature at several depths, to find the temperatures within the 3D distribution.</div>
 </div>
-<p>In order to represent the 3D space in the ocean, we use a stacked-raster approach built on <code>terra</code>. We call this the Spatial Voxel Model, with the class <code>SpatVoxel</code>. Using this <code>SpatVoxel</code>, we can represent any number of spatial phenomena in the ocean, including species distributions, fishing effort, and oceanographic variables.</p>
+<p>To represent 3D space in the ocean, we use a stacked-raster approach built on <code>terra</code>. We call this the Spatial Voxel Model, with the class <code>SpatVoxel</code>. A <code>SpatVoxel</code> can represent spatial data such as species distributions, fishing effort and oceanographic variables.</p>
 <p><code>ocean3d</code> has three representations for 3D geometry:</p>
 <ul>
 <li>A <code>SpatVector3D</code> holds points, lines and polygons with depth and time, such as tag detections, dive tracks or a protected area from 0 to 200 m. Each polygon has a top and a bottom depth. Build one with <code><a href="reference/as_vector3d.html">as_vector3d()</a></code>.</li>
@@ -168,7 +168,7 @@
 <div class="section level3">
 <h3 id="which-input-each-function-takes">Which input each function takes<a class="anchor" aria-label="anchor" href="#which-input-each-function-takes"></a>
 </h3>
-<p><code>ocean3d</code> has one data model. Gridded values, such as temperature by longitude, latitude, depth and time, are described on disk by a <code>SpatProxy</code> (experimental) and read into memory one time step at a time as a <code>SpatVoxel</code>. Shapes are <code>SpatVector3D</code> points, lines or polygons, with exact outlines, or a <code>SpatEnvelope</code>, a shape on a grid:</p>
+<p><code>ocean3d</code> has one data model. Gridded values, such as temperature by longitude, latitude, depth and time, are described on disk by a <code>SpatProxy</code>. You read them into memory one time step at a time as a <code>SpatVoxel</code>. Shapes are <code>SpatVector3D</code> points, lines or polygons, with exact outlines, or a <code>SpatEnvelope</code>, a shape on a grid:</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -227,7 +227,9 @@
 <li>
 <code><a href="reference/occupied.html">occupied()</a></code> — turn a voxel of values (e.g. temperature) into a presence voxel, using a predicate on the cell values.</li>
 <li>
-<code><a href="reference/depths.html">depths()</a></code> — read the depth of each layer of a voxel.</li>
+<code><a href="reference/depths.html">depths()</a></code> — read the depth of each layer of a voxel, or of each level of a <code>SpatProxy</code>.</li>
+<li>
+<code><a href="reference/depth_bounds.html">depth_bounds()</a></code> — read the top and bottom depth of each layer or level.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -257,7 +259,7 @@
 <h3 id="summarise-environmental-extraction-from-a-spatvoxel">Summarise: environmental extraction from a <code>SpatVoxel</code>
 <a class="anchor" aria-label="anchor" href="#summarise-environmental-extraction-from-a-spatvoxel"></a>
 </h3>
-<p>Input: a <code>SpatVoxel</code> already loaded with terra.</p>
+<p>Input: a <code>SpatVoxel</code>. <code><a href="reference/extract_to_area.html">extract_to_area()</a></code> also takes a <code>SpatProxy</code>.</p>
 <ul>
 <li>
 <code><a href="reference/extract_to_area.html">extract_to_area()</a></code> — keep the values of a <code>SpatVoxel</code>, or of a netCDF file described with <code><a href="reference/as_proxy.html">as_proxy()</a></code>, inside an area polygon and a depth band.</li>

@@ -122,7 +122,7 @@ system (CRS).
 
 temp <- as_proxy(f, var = "t_an")
 temp
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : woa23_decav_t00_04.nc
 #> variable   : t_an (degrees_celsius), chunks 360 x 180 x 26 x 1
 #> dimensions : 1440 x 720 x 102 x 1 (lon x lat x depth x time)
@@ -151,7 +151,7 @@ will read.
 area <- terra::ext(-30, -10, 20, 40)
 small <- terra::crop(temp, area)
 small
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : woa23_decav_t00_04.nc
 #> variable   : t_an (degrees_celsius), chunks 360 x 180 x 26 x 1
 #> dimensions : 80 x 80 x 102 x 1 (lon x lat x depth x time)
@@ -311,7 +311,7 @@ basename(o)
 #> [1] "woa23_all_o00_01.nc"
 oxygen <- as_proxy(o, var = "o_an")
 oxygen
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : woa23_all_o00_01.nc
 #> variable   : o_an (micromoles_per_kilogram), chunks 180 x 90 x 51 x 1
 #> dimensions : 360 x 180 x 102 x 1 (lon x lat x depth x time)

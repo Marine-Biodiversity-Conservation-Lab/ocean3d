@@ -1,17 +1,7 @@
-# Depth edges of a voxel's layers
+# Depth edges of a voxel's layers or a proxy's levels
 
-Read the slab of water each layer of a
-[SpatVoxel](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatVoxel-class.md)
-stands for, when the voxel carries its own depth edges. Set them with
-the `depth_bounds` argument of
-[`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
-or
-[`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md),
-for example from a netCDF file's depth bounds. A voxel read from a
-[SpatProxy](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
-carries the proxy's edges, which are halfway between levels when the
-file has no depth bounds (see
-[`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)).
+Read the top and bottom depth of the slab of water that each layer of a
+voxel, or each depth level of a proxy, stands for.
 
 ## Usage
 
@@ -24,19 +14,42 @@ depth_bounds(x)
 - x:
 
   A
-  [SpatVoxel](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatVoxel-class.md).
+  [SpatVoxel](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatVoxel-class.md)
+  or a
+  [SpatProxy](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md).
 
 ## Value
 
-A data frame with one row per layer of `x`, shallow to deep: `depth`,
-and `lower` and `upper`, the top and bottom of the layer's slab, in
-metres positive down. `NULL` when `x` doesn't carry edges for every
-layer. The data frame can be passed back as `depth_bounds` to
+A data frame with one row per layer or level of `x`, shallow to deep:
+`depth`, and `lower` and `upper`, the top and bottom of its slab, in
+metres positive down. `NULL` when a voxel, or the voxel in memory that a
+proxy describes, doesn't carry edges for every layer, or when a proxy
+has no depth axis or a single level without bounds. The data frame can
+be passed back as `depth_bounds` to
 [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
 or
 [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md).
 
 ## Details
+
+- **A
+  [SpatVoxel](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatVoxel-class.md)**
+  gives the edges it carries. Set them with the `depth_bounds` argument
+  of
+  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
+  or
+  [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md),
+  for example from a netCDF file's depth bounds.
+
+- **A
+  [SpatProxy](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)**
+  gives the same edges as the voxel
+  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
+  reads from it, without reading values: the file's depth bounds, or
+  edges halfway between levels when the file has none. For netCDF files,
+  print the proxy to see which: "edges from bounds" or "edges inferred".
+  A proxy of a voxel in memory gives that voxel's own edges, or `NULL`
+  if it doesn't carry them.
 
 [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md),
 [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md),
@@ -78,4 +91,12 @@ depth_bounds(v[[2:3]])
 # A voxel without edges gives NULL, so `bounds` applies.
 depth_bounds(as_voxel(r, depths = c(0.5, 1.5, 3)))
 #> NULL
+
+# The slabs of a netCDF file's depth levels, before reading any values.
+p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
+depth_bounds(p)
+#>   depth lower upper
+#> 1     0     0    25
+#> 2    50    25    75
+#> 3   100    75   125
 ```

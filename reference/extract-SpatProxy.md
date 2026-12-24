@@ -128,13 +128,6 @@ by default), or would hold more than 10,000 cells and depth levels for
 each point, so that points far apart aren't read with the water between
 them. The values are the same.
 
-## Experimental
-
-`SpatProxy` and
-[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
-are experimental. Their slots and behaviour may change without notice
-while the core object is built.
-
 ## See also
 
 [mask()](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/mask-3d.md)

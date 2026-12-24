@@ -649,6 +649,38 @@ match, pass `max_time_diff` in days (no cap by default).
 
 ### New features
 
+- `SpatProxy`,
+  [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+  and the functions that take a `SpatProxy`, such as
+  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md),
+  [`terra::crop()`](https://rspatial.github.io/terra/reference/crop.html),
+  [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html)
+  and
+  [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md),
+  are now stable, no longer experimental
+  ([\#213](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/213)).
+  The slots of a `SpatProxy` are internal and can still change. Read its
+  CRS, extent, times and depths with
+  [`crs()`](https://rspatial.github.io/terra/reference/crs.html),
+  [`ext()`](https://rspatial.github.io/terra/reference/ext.html),
+  [`time()`](https://rspatial.github.io/terra/reference/time.html),
+  [`depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depths.md)
+  and
+  [`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md).
+
+- [`depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depths.md)
+  and
+  [`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md)
+  now take a `SpatProxy`, without reading values
+  ([\#213](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/213)).
+  They return the depth levels, and the top and bottom of each, from
+  shallow to deep, the same as for a voxel read from the proxy. For a
+  variable without depth,
+  [`depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depths.md)
+  stops with an error and
+  [`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md)
+  returns `NULL`.
+
 - [`terra::crs()`](https://rspatial.github.io/terra/reference/crs.html),
   [`terra::ext()`](https://rspatial.github.io/terra/reference/ext.html)
   and
@@ -824,7 +856,7 @@ match, pass `max_time_diff` in days (no cap by default).
   time report now also explains outputs that are missing because no
   observation date was supplied for a file with a time dimension.
 
-- New experimental class `SpatProxy`, built with
+- New class `SpatProxy`, built with
   [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
   describes one variable of gridded data without reading its values
   ([\#113](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/113)):
@@ -873,13 +905,6 @@ match, pass `max_time_diff` in days (no cap by default).
   [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
   gives one voxel
   ([\#115](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/115)).
-
-  `SpatProxy`,
-  [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
-  cropping a `SpatProxy` and reading one with
-  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)
-  are experimental and may change without notice while the core object
-  is built.
 
 - New class `SpatVector3D` for 3D points, lines and polygons, built with
   [`as_vector3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_vector3d.md)
@@ -1119,6 +1144,12 @@ match, pass `max_time_diff` in days (no cap by default).
   ([\#93](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/93)).
 
 ### Minor improvements
+
+- [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+  with several names in `var` now stops with an error that tells you to
+  call it once for each variable
+  ([\#213](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/213)).
+  Before, the error was “the condition has length \> 1”.
 
 - [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
   and

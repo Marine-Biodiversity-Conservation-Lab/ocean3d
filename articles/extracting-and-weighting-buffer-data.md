@@ -61,7 +61,7 @@ placed halfway between neighbouring centres.
 
 temperature <- as_proxy(nc_file, var = "thetao")
 temperature
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : temperature-subset.nc
 #> variable   : thetao (degrees_C)
 #> dimensions : 9 x 8 x 6 x 5 (lon x lat x depth x time)

@@ -46,11 +46,10 @@ cross-section (B). Panel C shows the inputs ocean3d combines: the range
 polygon, the depth range, bathymetry and temperature at several depths,
 to find the temperatures within the 3D distribution.
 
-In order to represent the 3D space in the ocean, we use a stacked-raster
-approach built on `terra`. We call this the Spatial Voxel Model, with
-the class `SpatVoxel`. Using this `SpatVoxel`, we can represent any
-number of spatial phenomena in the ocean, including species
-distributions, fishing effort, and oceanographic variables.
+To represent 3D space in the ocean, we use a stacked-raster approach
+built on `terra`. We call this the Spatial Voxel Model, with the class
+`SpatVoxel`. A `SpatVoxel` can represent spatial data such as species
+distributions, fishing effort and oceanographic variables.
 
 `ocean3d` has three representations for 3D geometry:
 
@@ -145,9 +144,9 @@ SPEC.md](https://marine-biodiversity-conservation-lab.github.io/ocean3d/SPEC.htm
 
 `ocean3d` has one data model. Gridded values, such as temperature by
 longitude, latitude, depth and time, are described on disk by a
-`SpatProxy` (experimental) and read into memory one time step at a time
-as a `SpatVoxel`. Shapes are `SpatVector3D` points, lines or polygons,
-with exact outlines, or a `SpatEnvelope`, a shape on a grid:
+`SpatProxy`. You read them into memory one time step at a time as a
+`SpatVoxel`. Shapes are `SpatVector3D` points, lines or polygons, with
+exact outlines, or a `SpatEnvelope`, a shape on a grid:
 
 |  | Values | Shape |
 |----|----|----|
@@ -232,7 +231,10 @@ Input: `SpatRaster` layers, tables of points or lines, and polygons
   — turn a voxel of values (e.g. temperature) into a presence voxel,
   using a predicate on the cell values.
 - [`depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depths.md)
-  — read the depth of each layer of a voxel.
+  — read the depth of each layer of a voxel, or of each level of a
+  `SpatProxy`.
+- [`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md)
+  — read the top and bottom depth of each layer or level.
 
 ### Intersect: 3D spatial query
 
@@ -282,7 +284,9 @@ grid.
 
 ### Summarise: environmental extraction from a `SpatVoxel`
 
-Input: a `SpatVoxel` already loaded with terra.
+Input: a `SpatVoxel`.
+[`extract_to_area()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_area.md)
+also takes a `SpatProxy`.
 
 - [`extract_to_area()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/extract_to_area.md)
   — keep the values of a `SpatVoxel`, or of a netCDF file described with

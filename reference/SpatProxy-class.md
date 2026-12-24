@@ -1,4 +1,4 @@
-# A gridded dataset described but not loaded (experimental)
+# A gridded dataset described but not loaded
 
 A `SpatProxy` describes one variable of a netCDF file without reading
 its values: where the data are, how they are stored, and each axis in a
@@ -142,6 +142,10 @@ Like a
 a proxy has `crs()`, `ext()` and
 [`time()`](https://rdrr.io/r/stats/time.html) methods, which describe it
 without reading its values.
+[`depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depths.md)
+and
+[`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md)
+give its depth levels and their edges.
 
 ## Slots
 
@@ -182,12 +186,15 @@ without reading its values.
   without a grid mapping, or WKT (Well-Known Text) from the file's grid
   mapping or from a voxel. Read it with `crs()`.
 
-## Experimental
+## Slots are internal
 
-`SpatProxy` and
-[`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
-are experimental. Their slots and behaviour may change without notice
-while the core object is built.
+The slots are described here for people working on the package, and can
+change without notice. In your own code, use `crs()`, `ext()`,
+[`time()`](https://rdrr.io/r/stats/time.html),
+[`depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depths.md)
+and
+[`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md)
+instead of reading slots with `@`.
 
 ## See also
 
@@ -198,7 +205,7 @@ while the core object is built.
 ``` r
 p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
 p
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : example_3d.nc
 #> variable   : temp (degrees_C)
 #> dimensions : 2 x 2 x 3 x 3 (lon x lat x depth x time)

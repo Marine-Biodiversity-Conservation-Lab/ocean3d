@@ -294,12 +294,12 @@ its min and max depth.
 
 `ocean3d` has one data model, with two kinds of object. **Gridded
 values**, such as temperature by longitude, latitude, depth and time,
-are described on disk by the core object, `SpatProxy` (experimental),
-and read into memory one time step at a time as a `SpatVoxel`.
-**Shapes**, the places you ask about in an analysis, are either
-`SpatVector3D` features, with exact outlines and their own depths and
-times, or a `SpatEnvelope`, a shape on a grid. Exported functions read
-netCDF files with depth or time only through
+are described on disk by the core object, `SpatProxy`, and read into
+memory one time step at a time as a `SpatVoxel`. **Shapes**, the places
+you ask about in an analysis, are either `SpatVector3D` features, with
+exact outlines and their own depths and times, or a `SpatEnvelope`, a
+shape on a grid. Exported functions read netCDF files with depth or time
+only through
 [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
 (#116); terra reads 2D netCDF files without time, such as GEBCO
 bathymetry
@@ -311,10 +311,10 @@ bathymetry
 | **Exact outline, not on a grid** | — | `SpatVector3D` |
 
 - **`SpatProxy`**
-  ([`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
-  experimental): one variable of a netCDF file, a series of files on one
-  grid, or a `SpatVoxel` already in memory, with its grid, depths and
-  time steps, holding no values (see [Direction](#direction-a-hybrid)).
+  ([`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)):
+  one variable of a netCDF file, a series of files on one grid, or a
+  `SpatVoxel` already in memory, with its grid, depths and time steps,
+  holding no values (see [Direction](#direction-a-hybrid)).
 - **`SpatVoxel`**: the values of one time step at a set of depth levels,
   a
   [`terra::SpatRaster`](https://rspatial.github.io/terra/reference/SpatRaster-class.html)
@@ -505,6 +505,19 @@ Jay Matsushiba on 2 November 2026 (#112).
   - **Name:** in terra, “proxy” means described but not loaded, as in
     `SpatVectorProxy`. A `SpatVoxel` is one time step of a `SpatProxy`
     loaded into memory. Named by Jay Matsushiba on 3 November 2026.
+  - **Stability:**
+    [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
+    and the functions that take a `SpatProxy` are stable. The slots of a
+    `SpatProxy` are internal and can change, for example for remote Zarr
+    (#151). In your own code, read its CRS, extent, times and depths
+    with `crs()`, `ext()`,
+    [`time()`](https://rdrr.io/r/stats/time.html),
+    [`depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depths.md)
+    and
+    [`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md).
+    A proxy describes one variable; for several variables, build one
+    proxy for each. Decided by Jay Matsushiba on 24 December 2026
+    (#213).
   - **Sources:** one netCDF file, a series of files, a remote Zarr
     store, or a `SpatVoxel` already in memory, so files and voxels are
     read the same way. Files, series and voxels are read (#152); remote
@@ -1157,14 +1170,14 @@ issues.
 5.  **Build the core object** (#113). *Done:* time bounds are decoded
     with CFtime’s bounds support (#123), and the time tests call the
     shared helpers directly (#127). The first PR (#131) adds the
-    experimental `SpatProxy` class and
-    [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md).
-    It describes one variable of one netCDF file without reading values:
-    its chunk sizes, the axes in fixed form, time running forwards only
-    (see Direction, Time decoding) and the CRS. The second PR (#143)
-    adds the internal reader for one read window, which returns the
-    values with the axes in the order lon, lat, depth, time. The third
-    (#152) moves voxel depths to
+    `SpatProxy` class and
+    [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
+    which were experimental until \#213. It describes one variable of
+    one netCDF file without reading values: its chunk sizes, the axes in
+    fixed form, time running forwards only (see Direction, Time
+    decoding) and the CRS. The second PR (#143) adds the internal reader
+    for one read window, which returns the values with the axes in the
+    order lon, lat, depth, time. The third (#152) moves voxel depths to
     [`terra::depth()`](https://rspatial.github.io/terra/reference/depth.html),
     adds the voxel builder
     ([`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md)

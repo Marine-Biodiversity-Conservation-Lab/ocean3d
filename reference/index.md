@@ -25,9 +25,9 @@ with a depth and time at each vertex, or polygons with a depth range.
 - [`SpatVolume-class`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatVolume-class.md)
   : Union of the package's 3D domain representations
 - [`depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depths.md)
-  : Depths of a voxel's layers
+  : Depths of a voxel's layers or a proxy's levels
 - [`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md)
-  : Depth edges of a voxel's layers
+  : Depth edges of a voxel's layers or a proxy's levels
 
 ## Build
 
@@ -121,7 +121,7 @@ Download, cache and load public datasets.
 - [`fill_missing_depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/fill_missing_depths.md)
   : Fill missing depth values
 
-## Core data object (experimental)
+## Core data object
 
 Describe a gridded netCDF variable without reading its values, then read
 time steps of it with
@@ -134,8 +134,8 @@ or, for a variable without depth,
   [`ext(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
   [`time(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
   [`show(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/SpatProxy-class.md)
-  : A gridded dataset described but not loaded (experimental)
+  : A gridded dataset described but not loaded
 - [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
-  : Describe gridded data without reading its values (experimental)
+  : Describe gridded data without reading its values
 - [`rast(`*`<SpatProxy>`*`)`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/rast-SpatProxy.md)
   : Read a variable without depth from a SpatProxy
