@@ -18,9 +18,9 @@ knitr::opts_chunk$set(
 # Depth-Stratified Fishing Effort from Global Fishing Watch
 
 This article turns Global Fishing Watch (GFW) fishing-effort data from a flat
-2D map into a **3D stack with one layer per depth**. You can then overlap that
-stack with shark and ray ranges using `mask()`, `intersect_3d()` and
-`volume()`.
+2D map into a **3D stack with one layer per depth**. You can then measure how
+much of that effort, and how much water, falls inside a shark's or ray's range
+at the depths it uses.
 
 Three tools do the work:
 
@@ -53,7 +53,8 @@ The workflow has four steps:
    result is a `SpatVoxel` whose layers are labelled
    `effort_<geartype>_depth=<value>`.
 4. **Overlap** it with a species range: `mask()` keeps the effort inside the
-   range, and `intersect_3d()` and `volume()` measure the water the two share.
+   range, and `intersect_3d()` and `volume()` measure the volume of water both
+   cover, in km³.
 
 ## Before you start
 
@@ -76,7 +77,7 @@ library(terra)
 library(gfwr)
 
 # Replace these with the paths to your copies of the files.
-gebco_file <- "data/GEBCO_2025_sub_ice.nc"
+gebco_file <- "data/GEBCO_2026_sub_ice.nc"
 iucn_shp <- "data/SHARKS_RAYS_CHIMAERAS/SHARKS_RAYS_CHIMAERAS.shp"
 ```
 
@@ -122,9 +123,8 @@ them.
 ## Step 2: Rasterise onto the study grid
 
 Choose a target grid, then rasterise the effort tibble onto it. Use the same
-grid you use for species ranges and for the environmental data you compare
-with. The function returns one layer per level of `layer_by`, in alphabetical
-order.
+grid as your species ranges and environmental data. The function returns one
+layer per level of `layer_by`, in alphabetical order.
 
 ```{r effort-to-raster}
 # Use the bathymetry grid as the canonical study grid.
@@ -223,17 +223,17 @@ The two modes differ only in where the depth limits come from:
 - **Benthic** gears fish close to the seafloor, so the limits are rasters:
   `[seafloor − buffer, seafloor]`.
 
-Two arguments to `envelope_to_voxel()` carry assumptions you should know
-about:
+Two arguments to `envelope_to_voxel()` carry assumptions:
 
 - `profile = profile_equal` splits each cell's hours evenly across the depths
   its window reaches, so the total number of hours is preserved. Use
   `profile_flat()` to write the full value at every depth instead. That
-  double-counts, and suits footprint maps only.
+  double-counts hours, so use it for footprint maps rather than totals.
 - `bounds = "midpoint"` treats each depth level as the water halfway to its
   neighbours. This is the World Ocean Atlas convention, which the
   `standard_depths` below follow. A window that falls between two levels still
-  lands in the level whose band contains it, so no hours are lost.
+  lands in the level whose band contains it, so its hours are kept. The
+  trawler example below shows the two cases where hours are lost.
 
 ```{r vertical-grid}
 # Use WOA's 57 standard depths (0–1500 m) as the vertical grid.
@@ -262,7 +262,7 @@ trawl_buffer <- depth_lookup$benthic_buffer[depth_lookup$geartype == "trawlers"]
 trawl_buffer
 #> [1] 50
 
-# Step 1 — the 2.5D envelope. A band `trawl_buffer` metres thick riding the
+# Step 1 — the envelope. A band `trawl_buffer` metres thick riding the
 # seafloor, clamped at the surface so a cell shallower than the buffer does
 # not produce a negative depth. `trawl_effort` is also the footprint: cells
 # with no trawling are NA, so they get no window.
@@ -294,7 +294,7 @@ names(trawlers_3d)[1:5]
 #> [4] "effort_trawlers_depth=15"
 #> [5] "effort_trawlers_depth=20"
 
-# Nothing created, nothing lost, as long as every window lies within the
+# Nothing created, nothing lost, as long as every window overlaps the
 # standard depths (see below).
 sum(terra::global(trawlers_3d, "sum", na.rm = TRUE)$sum, na.rm = TRUE)
 #> [1] <hours>
@@ -309,17 +309,17 @@ cell at 1200 m spreads them over two or three. A band that contains no
 standard depth at all still lands in the level whose band holds it, so its
 hours are kept.
 
-A window that lies wholly outside the standard depths is left out, and
-`envelope_to_voxel()` warns how many cells that affects. Two kinds of cell
-cause it here:
+If a cell's window lies wholly outside the standard depths, or has no
+thickness, its hours are dropped, and `envelope_to_voxel()` warns how many
+cells that affects. Two kinds of cell cause this here:
 
-- **Deeper than the last level.** A trawl band below 1500 m reaches no
+- **Deeper than the last level.** A trawl band wholly below 1500 m reaches no
   level. Extend `standard_depths` to cover the deepest seafloor you fish.
-- **Coastal cells that average to land.** `study_grid` averages 10 x 10
-  GEBCO cells, so a cell that is mostly land can have a mean elevation above
-  sea level. `seafloor` sets it to 0, its window is `[0, 0]`, and its hours
-  are dropped, even though GFW recorded fishing there. A finer study grid
-  keeps more of them.
+- **Coastal cells that average to land.** Each `study_grid` cell averages
+  10 × 10 GEBCO cells, so a cell that is mostly land can have a mean elevation
+  above sea level. Its seafloor depth is set to 0, so its window is `[0, 0]`.
+  That window has no thickness, so its hours are dropped, even though GFW
+  recorded fishing there. A finer study grid keeps more of these cells.
 
 ### Pelagic gear: purse seines
 
@@ -335,7 +335,7 @@ seine_band[, c("depth_min", "depth_max")]
 #>   depth_min depth_max
 #> 8         0       200
 
-# Step 1 — the 2.5D envelope. Constant limits, so `as_envelope()` broadcasts
+# Step 1 — the envelope. Constant limits, so `as_envelope()` broadcasts
 # them across the footprint instead of reading a raster per cell.
 seine_env <- as_envelope(
   seine_effort,
@@ -389,9 +389,9 @@ their effort at the surface would invent a result rather than estimate one.
 
 ## Visualising the benthic stack
 
-A 3D scene is the clearest way to read `trawlers_3d`. The cubes sit on the
-seafloor, so you can see whether effort concentrates on the shelf or in deeper
-canyons, and the bathymetry surface gives each cube a reference. We use
+A 3D scene shows where the effort in `trawlers_3d` sits relative to the
+seafloor. The cubes sit on the seafloor, so you can see whether effort
+concentrates on the shelf or in deeper canyons. We use
 `plotly` to keep the scene interactive in the rendered article.
 
 Only benthic effort is drawn. `purse_seines_3d` has twenty-five layers under
@@ -578,10 +578,9 @@ the bottom.
 ## Overlapping with a species range
 
 `trawlers_3d` and `purse_seines_3d` are `SpatVoxel` objects, so they work
-with the rest of the package as any other voxel does, such as one read from a
-netCDF file with `as_proxy()` and `as_voxel()`. The species range is a
-`SpatEnvelope` from `vect_to_envelope()`, and `mask()` keeps the effort inside
-it.
+with the rest of the package like any other voxel. Here the silky shark's range
+becomes a `SpatEnvelope` with `vect_to_envelope()`, and `mask()` keeps the
+purse-seine effort inside it.
 
 ```{r species-overlap}
 # Example: silky shark (epipelagic, and heavily taken as bycatch in
@@ -633,14 +632,13 @@ per_depth[!is.na(per_depth$sum) & per_depth$sum > 0,
           c("depth", "sum")]
 ```
 
-Effort-hours add up, so the chunk above sums them with `terra::global()`.
-`summarise_3d()` gives the mean and other statistics of a voxel's values
-instead, weighted by volume, which suits values such as temperature.
+The chunk above sums effort-hours with `terra::global()`. For values that
+should be averaged rather than summed, such as temperature, `summarise_3d()`
+gives volume-weighted means and other statistics.
 
-The overlap can also be measured as water rather than hours: the volume both
-the purse-seine band and the silky shark's range occupy. `intersect_3d()`
-keeps, in each cell, the depths both envelopes cover, and `volume()` measures
-the result in km³.
+To measure the overlap as a volume of water rather than hours,
+`intersect_3d()` keeps, in each cell, the depths that both the purse-seine band
+and the silky shark's range cover, and `volume()` gives the result in km³.
 
 ```{r overlap-volume}
 seine_overlap <- intersect_3d(seine_env, range_env)
@@ -696,17 +694,19 @@ of the depth step added here. The first group is drawn from the
   water column. Whatever you assign in `depth_lookup` carries that
   uncertainty.
 - **`profile_equal()` preserves total effort-hours** but assumes gear
-  distributes evenly across the depths its window reaches; `profile_flat()`
-  double counts and is only appropriate for footprint maps.
+  distributes evenly across the depths its window reaches. `profile_flat()`
+  double-counts hours, so use it for footprint maps rather than totals.
 - **Depth windows are widened to whole levels.** A 10 m benthic band can be
   assigned to a level tens of metres thick. This keeps the hours in the stack,
-  but it means the vertical precision of the result is the spacing of
+  apart from the dropped windows described under the trawler example, but it
+  means the vertical precision of the result is the spacing of
   `standard_depths`, not the precision of `depth_lookup`.
 - **Pelagic bands don't stop at the seafloor.** The purse-seine band is
   0–200 m in every cell, so in a cell 80 m deep part of its hours sit below
-  the seabed. They count in the stack's total, but `mask()` with a range
-  bounded by the seafloor drops them. To keep a band above the seabed, pass a
-  raster limit, such as `depth_max = terra::clamp(seafloor, upper = 200)`.
+  the seabed. They count in the stack's total but not in `exposed_effort`,
+  because the silky shark's range stops at the seafloor. To keep a band above
+  the seabed, pass a raster limit, such as
+  `depth_max = terra::clamp(seafloor, upper = 200)`.
 
 ## Function summary
 
@@ -714,10 +714,10 @@ of the depth step added here. The first group is drawn from the
 |---|---|
 | `gfwr::gfw_ais_fishing_hours()` | Fetch GFW apparent fishing effort for a region, aggregated server-side by `group_by` |
 | `gfw_effort_to_raster()` | Rasterise the gfwr tibble onto the study grid, one layer per group level |
-| `as_envelope()` | Turn a gear's effort footprint plus its depth limits into a 2.5D envelope |
+| `as_envelope()` | Turn a gear's effort footprint plus its depth limits into an envelope (a depth range per cell) |
 | `envelope_to_voxel()` | Spread each cell's effort down the standard depths its window reaches |
 | `profile_equal()` | Allocation that splits a cell's hours evenly, conserving the total |
 | `vect_to_envelope()` | Turn a species range polygon plus its depth limits into an envelope on the study grid |
 | `mask()` | Keep the effort in the cells and depths a range covers |
-| `intersect_3d()` | The space two envelopes share, cell by cell |
+| `intersect_3d()` | Keep the depths two envelopes both cover, cell by cell |
 | `volume()` | Measure an envelope or voxel in km³, in total or per cell |
