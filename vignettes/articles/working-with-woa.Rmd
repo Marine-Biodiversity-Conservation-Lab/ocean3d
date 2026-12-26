@@ -48,8 +48,8 @@ basename(f)
 You choose the file with three arguments:
 
 - **`variable`**: `"temperature"`, `"salinity"`, `"dissolved_oxygen"`,
-  `"oxygen_saturation"`, `"AOU"`, `"nitrate"`, `"phosphate"`, `"silicate"` or
-  `"density"`.
+  `"oxygen_saturation"`, `"AOU"`, `"nitrate"`, `"phosphate"` or
+  `"silicate"`.
 - **`period`**: `"annual"` (the default), `"monthly"` (12 files), `"seasonal"`
   (4 files), or numbers: 0 for annual, 1 to 12 for the months, and 13 to 16
   for the seasons January–March, April–June, July–September and
@@ -61,7 +61,9 @@ You choose the file with three arguments:
 Together, these make up the file name,
 `woa23_{decade}_{code}{period}_{resolution}.nc`: here `decav` (the average of
 all decades, the default for temperature), `t` (temperature), `00` (annual)
-and `04` (0.25°).
+and `04` (0.25°). Oxygen saturation files have `o2sat` as the code instead of
+NOAA's `O`, so that they can't be mistaken for dissolved oxygen files (`o`) on
+computers that ignore case in file names.
 
 ## What a file holds
 
@@ -91,10 +93,9 @@ The variable codes are:
 | Nitrate | `n` | `all` |
 | Phosphate | `p` | `all` |
 | Silicate | `i` | `all` |
-| Density | `I` | `decav` |
 
-The codes are case-sensitive: `o` and `O`, and `i` and `I`, are different
-variables. The fields are:
+The codes are case-sensitive: `o` is dissolved oxygen and `O` is oxygen
+saturation. The fields are:
 
 | Field | What it holds |
 |---|---|
@@ -124,7 +125,7 @@ system (CRS).
 ```{r proxy}
 temp <- as_proxy(f, var = "t_an")
 temp
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : woa23_decav_t00_04.nc
 #> variable   : t_an (degrees_celsius), chunks 360 x 180 x 26 x 1
 #> dimensions : 1440 x 720 x 102 x 1 (lon x lat x depth x time)
@@ -149,7 +150,7 @@ narrows what `as_voxel()` will read.
 area <- terra::ext(-30, -10, 20, 40)
 small <- terra::crop(temp, area)
 small
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : woa23_decav_t00_04.nc
 #> variable   : t_an (degrees_celsius), chunks 360 x 180 x 26 x 1
 #> dimensions : 80 x 80 x 102 x 1 (lon x lat x depth x time)
@@ -294,7 +295,7 @@ basename(o)
 #> [1] "woa23_all_o00_01.nc"
 oxygen <- as_proxy(o, var = "o_an")
 oxygen
-#> class      : SpatProxy (experimental)
+#> class      : SpatProxy
 #> source     : woa23_all_o00_01.nc
 #> variable   : o_an (micromoles_per_kilogram), chunks 180 x 90 x 51 x 1
 #> dimensions : 360 x 180 x 102 x 1 (lon x lat x depth x time)

@@ -361,6 +361,11 @@ codes, and the new article "Working with World Ocean Atlas data" shows how
 to read each variable and statistical field, monthly and seasonal files
 included.
 
+`woa_download()` no longer accepts `"density"` (#217). NOAA's World Ocean
+Atlas 2023 archive has no density files, so the download always failed.
+`woa_download("density")` now stops with an "Unknown variable" error that
+lists the variables you can download. Remove `"density"` from your calls.
+
 `bounds` now defaults to `"midpoint"` instead of `"top"` in `volume()`,
 `envelope_to_voxel()`, `intersect_3d()`,
 `intersects_3d()` and `mask()` (#138). The slab of water each depth level
@@ -463,6 +468,16 @@ an exact match and stop otherwise. For the old behaviour, pass
 
 ## New features
 
+* `SpatProxy`, `as_proxy()` and the functions that take a `SpatProxy`, such
+  as `as_voxel()`, `terra::crop()`, `terra::extract()` and `volume()`, are
+  now stable, no longer experimental (#213). The slots of a `SpatProxy` are
+  internal and can still change. Read its CRS, extent, times and depths with
+  `crs()`, `ext()`, `time()`, `depths()` and `depth_bounds()`.
+* `depths()` and `depth_bounds()` now take a `SpatProxy`, without reading
+  values (#213). They return the depth levels, and the top and bottom of
+  each, from shallow to deep, the same as for a voxel read from the proxy.
+  For a variable without depth, `depths()` stops with an error and
+  `depth_bounds()` returns `NULL`.
 * `terra::crs()`, `terra::ext()` and `terra::time()` now work on a
   `SpatProxy` as on a `SpatRaster`, without reading values (#193). `crs()`
   gives the coordinate reference system (CRS) as WKT (Well-Known Text) by
@@ -568,7 +583,7 @@ an exact match and stop otherwise. For the old behaviour, pass
   (spatial, depth or time), with repeated reasons grouped by file. The time
   report now also explains outputs that are missing because no observation
   date was supplied for a file with a time dimension.
-* New experimental class `SpatProxy`, built with `as_proxy()`, describes one
+* New class `SpatProxy`, built with `as_proxy()`, describes one
   variable of gridded data without reading its values (#113): its axes,
   chunk sizes and coordinate reference system (CRS). Depth is in metres
   positive down with each level's edges, and time is a CFtime object. The
@@ -600,10 +615,6 @@ an exact match and stop otherwise. For the old behaviour, pass
   180 grid, is read from both ends of the grid, for files, series and
   voxels in memory: the cropped grid runs on across the edge (for example
   179 to 181 degrees), so `as_voxel()` gives one voxel (#115).
-
-  `SpatProxy`, `as_proxy()`, cropping a `SpatProxy` and reading one with
-  `as_voxel()` are experimental and may change without notice while the core
-  object is built.
 * New class `SpatVector3D` for 3D points, lines and polygons, built with
   `as_vector3d()` from a table, sf object or `terra::SpatVector`. Points
   and lines have a depth (positive metres down) and an optional time at
@@ -753,8 +764,38 @@ an exact match and stop otherwise. For the old behaviour, pass
   `degrees_north`). They used to be read with the grid indices as longitude
   and latitude. Regrid such data to a regular longitude/latitude grid
   first (#93).
+* `woa_download()` no longer hangs when NOAA's server doesn't answer (#215):
+  * A cached file is returned within about 5 seconds if the server doesn't
+    give its size, with a message that it wasn't checked. Before, the call
+    could wait for minutes.
+  * Files now come from NOAA's archive
+    (<https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/>), because the
+    server used before was down. Files already in the cache are still used.
+  * A download stops with an error if the server can't be reached within 15
+    seconds or sends nothing for 60 seconds. The error gives the reason for
+    each file. Slow downloads aren't cut off.
+  * When several files are downloaded at once, a server error page is no
+    longer saved as a `.nc` file, and `force = TRUE` replaces complete files.
+    Before, it left them as they were.
+  * A download is saved only if it is a netCDF file, so a web page such as a
+    maintenance notice gives an error instead.
+  * A cached file is replaced only once its new copy is complete. Before, it
+    was deleted if the download failed.
+  * A cached file is downloaded again if it is smaller than on the server, even
+    by one byte. Before, differences under 1 MB weren't noticed, and a file
+    larger than on the server was also replaced.
+  * Oxygen saturation files are now saved with `o2sat` in place of `O` in the
+    name, such as `woa23_all_o2sat00_01.nc`. On disks that ignore case (the
+    default on macOS and Windows), the old name was the same as that of the
+    dissolved oxygen file, so one could be returned for the other. Oxygen
+    saturation files saved under the old name are no longer used, and are
+    downloaded again.
 
 ## Minor improvements
+
+* `as_proxy()` with several names in `var` now stops with an error that tells
+  you to call it once for each variable (#213). Before, the error was "the
+  condition has length > 1".
 
 * `intersect_3d()` and `intersects_3d()` are faster for two sets of
   `SpatVector3D` polygons and give the same pairs and shapes as before
@@ -785,6 +826,7 @@ an exact match and stop otherwise. For the old behaviour, pass
 ## Dependencies
 
 * CFtime (>= 1.7.3) is now imported, for decoding CF time units.
+* curl 4.3.3 or later is now needed, for `woa_download()`.
 
 # ocean3d 0.1.1.9009
 
