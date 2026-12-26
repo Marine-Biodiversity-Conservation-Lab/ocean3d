@@ -26,6 +26,10 @@ test_that("woa_download errors on an unknown variable, resolution or period", {
     list(label = "unknown variable",
          args = list("nonsense_variable", period = "annual"),
          pattern = "Unknown variable"),
+    # NCEI has no WOA 2023 density files (#217).
+    list(label = "density",
+         args = list("density"),
+         pattern = "Unknown variable 'density'. Supported: temperature"),
     list(label = "unknown resolution",
          args = list("temperature", resolution = "7"),
          pattern = "Unknown resolution"),
@@ -141,12 +145,10 @@ test_that("woa_download builds the NCEI URL for each resolution", {
 })
 
 test_that("each variable has its own local file when case is ignored", {
-  # Silicate and density (`i` and `I`) only clash with the same decade.
   log <- local_mocked_woa()
   tmp <- tempfile("woa_")
   paths <- vapply(.woa_variables()$name, woa_download, character(1),
-                  resolution = "1", decade = "all", output_dir = tmp,
-                  quiet = TRUE)
+                  resolution = "1", output_dir = tmp, quiet = TRUE)
   expect_identical(anyDuplicated(tolower(paths)), 0L)
   expect_length(log$urls, length(paths))
 

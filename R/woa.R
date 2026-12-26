@@ -80,26 +80,26 @@ woa_cache_clear <- function(confirm = TRUE) {
 # Internal: accepted variable names and the URL/filename components each maps
 # to. `code` is the one-letter code used both in WOA filenames and in the
 # `{code}_{field}` variable names inside the netCDF files (such as `t_an`).
-# Note that codes are case-sensitive: "o"/"O" and "i"/"I" are different
-# variables. `file_code` replaces `code` in the names of the saved files, so
-# that they also differ on disks that ignore case (macOS and Windows).
+# Note that codes are case-sensitive: "o" and "O" are different variables.
+# `file_code` replaces `code` in the names of the saved files, so that they also
+# differ on disks that ignore case (macOS and Windows).
 .woa_variables <- function() {
   data.frame(
     name = c("temperature", "salinity", "dissolved_oxygen",
              "oxygen_saturation", "AOU", "nitrate", "phosphate",
-             "silicate", "density"),
+             "silicate"),
     dir = c("temperature", "salinity", "oxygen",
             "o2sat", "AOU", "nitrate", "phosphate",
-            "silicate", "density"),
+            "silicate"),
     code = c("t", "s", "o",
              "O", "A", "n", "p",
-             "i", "I"),
+             "i"),
     file_code = c("t", "s", "o",
                   "o2sat", "A", "n", "p",
-                  "i", "density"),
+                  "i"),
     decade = c("decav", "decav", "all",
                "all", "all", "all", "all",
-               "all", "decav"),
+               "all"),
     stringsAsFactors = FALSE
   )
 }
@@ -249,9 +249,9 @@ woa_cache_clear <- function(confirm = TRUE) {
 #'
 #' The variable codes are `t` (temperature), `s` (salinity), `o` (dissolved
 #' oxygen), `O` (oxygen saturation), `A` (AOU), `n` (nitrate), `p`
-#' (phosphate), `i` (silicate) and `I` (density). The field codes are `an`
-#' (objectively analyzed climatology), `mn` (statistical mean), `dd` (number
-#' of observations), `sd` (standard deviation), `se` (standard error), `oa`
+#' (phosphate) and `i` (silicate). The field codes are `an` (objectively
+#' analyzed climatology), `mn` (statistical mean), `dd` (number of
+#' observations), `sd` (standard deviation), `se` (standard error), `oa`
 #' (statistical mean minus the objectively analyzed mean), `ma` (the period's
 #' objectively analyzed mean minus the annual one), `gp` (number of grid
 #' squares with a statistical mean within the radius of influence), `sdo`
@@ -271,7 +271,7 @@ woa_cache_clear <- function(confirm = TRUE) {
 #'
 #' @param variable Character. One of `"temperature"`, `"salinity"`,
 #'   `"dissolved_oxygen"`, `"oxygen_saturation"`, `"AOU"`, `"nitrate"`,
-#'   `"phosphate"`, `"silicate"`, `"density"`.
+#'   `"phosphate"` or `"silicate"`.
 #' @param period Character or numeric. `"annual"` (default), `"monthly"`
 #'   (all 12 months), `"seasonal"` (4 seasons), or a numeric vector where 0 =
 #'   annual, 1:12 = monthly, 13:16 = seasonal.

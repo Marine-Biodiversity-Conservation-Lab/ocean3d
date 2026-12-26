@@ -361,6 +361,12 @@ codes, and the new article "Working with World Ocean Atlas data" shows how
 to read each variable and statistical field, monthly and seasonal files
 included.
 
+`woa_download()` no longer accepts `"density"` (#217). NOAA's World Ocean
+Atlas 2023 archive has no density files, so they were never available and the
+download always failed. The call now stops with the "Unknown variable" error,
+which lists the variables you can download. Remove any call that asks for
+density.
+
 `bounds` now defaults to `"midpoint"` instead of `"top"` in `volume()`,
 `envelope_to_voxel()`, `intersect_3d()`,
 `intersects_3d()` and `mask()` (#138). The slab of water each depth level

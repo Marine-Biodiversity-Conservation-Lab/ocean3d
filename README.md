@@ -282,7 +282,7 @@ usethis::edit_r_environ()
 
 - `woa_download()` — download WOA 2023 NetCDF files (temperature,
   salinity, dissolved oxygen, oxygen saturation, AOU, nitrate,
-  phosphate, silicate, density) at 0.25°, 1°, or 5° resolution, with
+  phosphate and silicate) at 0.25°, 1°, or 5° resolution, with
   caching. Read a field with `as_proxy(file, var = "t_an")`, crop it, and
   read it with `as_voxel()`; its help page lists the variable and field
   codes.

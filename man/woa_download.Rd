@@ -17,7 +17,7 @@ woa_download(
 \arguments{
 \item{variable}{Character. One of \code{"temperature"}, \code{"salinity"},
 \code{"dissolved_oxygen"}, \code{"oxygen_saturation"}, \code{"AOU"}, \code{"nitrate"},
-\code{"phosphate"}, \code{"silicate"}, \code{"density"}.}
+\code{"phosphate"} or \code{"silicate"}.}
 
 \item{period}{Character or numeric. \code{"annual"} (default), \code{"monthly"}
 (all 12 months), \code{"seasonal"} (4 seasons), or a numeric vector where 0 =
@@ -93,9 +93,9 @@ as \code{t_an} for the objectively analyzed temperature. Leave out \code{var} an
 
 The variable codes are \code{t} (temperature), \code{s} (salinity), \code{o} (dissolved
 oxygen), \code{O} (oxygen saturation), \code{A} (AOU), \code{n} (nitrate), \code{p}
-(phosphate), \code{i} (silicate) and \code{I} (density). The field codes are \code{an}
-(objectively analyzed climatology), \code{mn} (statistical mean), \code{dd} (number
-of observations), \code{sd} (standard deviation), \code{se} (standard error), \code{oa}
+(phosphate) and \code{i} (silicate). The field codes are \code{an} (objectively
+analyzed climatology), \code{mn} (statistical mean), \code{dd} (number of
+observations), \code{sd} (standard deviation), \code{se} (standard error), \code{oa}
 (statistical mean minus the objectively analyzed mean), \code{ma} (the period's
 objectively analyzed mean minus the annual one), \code{gp} (number of grid
 squares with a statistical mean within the radius of influence), \code{sdo}
