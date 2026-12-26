@@ -1,14 +1,23 @@
-test_that("woa_cache_dir returns a writable path", {
+test_that("woa_cache_dir returns the same writable path on each call", {
+  # A temporary folder, so that the user's own cache isn't touched.
+  old <- Sys.getenv("R_USER_CACHE_DIR", unset = NA)
+  on.exit({
+    if (is.na(old)) {
+      Sys.unsetenv("R_USER_CACHE_DIR")
+    } else {
+      Sys.setenv(R_USER_CACHE_DIR = old)
+    }
+  })
+  root <- tempfile("cache_")
+  Sys.setenv(R_USER_CACHE_DIR = root)
+
   path <- woa_cache_dir()
+  expect_true(startsWith(path, root))
   expect_true(dir.exists(path))
   test_file <- file.path(path, ".write_test")
   writeLines("ok", test_file)
   expect_true(file.exists(test_file))
-  unlink(test_file)
-})
-
-test_that("woa_cache_dir is stable across calls", {
-  expect_identical(woa_cache_dir(), woa_cache_dir())
+  expect_identical(woa_cache_dir(), path)
 })
 
 test_that("woa_download errors on an unknown variable, resolution or period", {
