@@ -6,9 +6,11 @@ output: html_document
 <!--
 This is NOT a package vignette. It is the source that builds Figure 2 of the
 accompanying manuscript (figures/fig-species-voxel.png). It lives in figures/ and
-is excluded from the built package via .Rbuildignore. Render it to regenerate the
-figure (ggsave writes into figures/ whether run from the project root or here); it
-depends on rayrender, patchwork, and sf. It reuses the same synthetic study area
+is excluded from the built package via .Rbuildignore. The chunks are
+`eval = FALSE`, so rendering shows only the code; to regenerate the figure, run
+the chunks in order in an R session (ggsave writes into figures/ whether run
+from the project root or here). It depends on ggplot2, sf, rayrender, patchwork
+and png. It reuses the same synthetic study area
 (grid, bathymetry, standard depths) as figures/voxel-model-visualization.Rmd
 (Figure 1), so the two figures share one worked example.
 -->
@@ -38,11 +40,12 @@ Two functions perform the intersection. `vect_to_envelope()` reduces the
 polygon, the depth band, and the seafloor to a `SpatEnvelope` — one continuous
 `[depth_min, depth_max]` interval per cell — and `envelope_to_voxel()` expands
 that envelope onto the standard depths. Between them, a voxel is *present* when
-its cell lies inside the polygon **and** its standard depth falls within the
-species' depth band **and** the water column there reaches that depth. The
-result (Panel D) is a raster stack whose cells are coloured where the species is
-present and left empty (NA) where it is not — the object `volume()` and
-`calc_volume_overlap()` measure.
+its cell touches the polygon **and** its slab of water (see below) overlaps the
+species' depth band above the seafloor. The result is a `SpatVoxel`: a stack of
+raster layers, one per standard depth, that is 1 where the species is present
+and empty (NA) where it is not. Panel D draws the present voxels.
+`intersect_3d()` finds where the species range overlaps another feature, and
+`volume()` measures how much water it fills.
 
 Both 3D panels use [rayrender](https://www.rayrender.net/), rendering each voxel
 as a solid plate exactly as in Figure 1.
@@ -197,58 +200,68 @@ p_depthrange <- ggplot() +
 p_depthrange
 ```
 
-## Expanding the voxel model and masking to the species
+## Voxelizing the species with the package
 
-We expand the seafloor and the standard depths into one row per (ocean cell x
-standard-depth layer), exactly as in Figure 1, then flag which voxels the
-species occupies: the cell must fall inside the range polygon and the depth must
-lie within the band. Reachability (depth <= seafloor) is already guaranteed by
-the expansion.
+`vect_to_envelope()` puts the range polygon on the grid and gives each cell the
+species' depth band, cut off at the seafloor. The seafloor is passed as a second
+maximum depth (`depth_max`), and in each cell the shallower of the two wins.
+Every cell the polygon touches counts as in the range, including cells whose
+centre lies outside it. The result is a `SpatEnvelope`: one depth interval per
+cell.
+
+Each standard depth stands for a slab of water that runs halfway to the standard
+depths above and below it. `envelope_to_voxel()` marks a voxel present where its
+slab overlaps the cell's interval, which gives the `SpatVoxel` described above.
+`bounds = "midpoint"` names this rule, so the result doesn't depend on the
+default of the installed ocean3d version.
+
+```{r voxelize-species}
+sp_env <- vect_to_envelope(
+  sp_poly, template,
+  depth_min = depth_min,
+  depth_max = list(depth_max, seafloor)
+)
+sp_vox <- envelope_to_voxel(sp_env, depths, bounds = "midpoint")
+sp_vox
+```
+
+## Expanding the voxel model for drawing
+
+For drawing, we build the voxel ocean as Figure 1 does: `as_envelope()` runs
+each wet cell from the surface to the seafloor, and `envelope_to_voxel()`
+slices it at the standard depths. We then list each ocean voxel and mark as
+present the voxels that are 1 in `sp_vox`.
 
 ```{r voxel-columns}
-depth_bands <- function(standard_depths) {
-  sd <- sort(unique(standard_depths))
-  n  <- length(sd)
-  mids <- (sd[-n] + sd[-1]) / 2
-  data.frame(
-    depth  = sd,
-    z_low  = c(0, mids),
-    z_high = c(mids, sd[n] + (sd[n] - sd[n - 1]) / 2)
-  )
-}
+ocean <- envelope_to_voxel(
+  as_envelope(
+    terra::ifel(seafloor > 0, 1, NA),   # footprint: wet cells only
+    depth_min = 0,
+    depth_max = seafloor
+  ),
+  depths, bounds = "midpoint"
+)
 
-voxel_columns <- function(seafloor, standard_depths) {
-  bands <- depth_bands(standard_depths)
-  cells <- terra::as.data.frame(seafloor, xy = TRUE, na.rm = FALSE)
-  do.call(rbind, lapply(seq_len(nrow(cells)), function(i) {
-    sfd <- cells$seafloor[i]
-    if (is.na(sfd) || sfd <= 0) return(NULL)      # skip land / dry cells
-    keep <- bands$z_low < sfd
-    if (!any(keep)) return(NULL)
-    b <- bands[keep, , drop = FALSE]
-    b$z_high <- pmin(b$z_high, sfd)               # clamp deepest voxel to seafloor
-    data.frame(x = cells$x[i], y = cells$y[i],
-               depth = b$depth, z_low = b$z_low, z_high = b$z_high)
-  }))
-}
-
-vox <- voxel_columns(seafloor, depths)
-
-# Which voxels the species occupies: cell inside the polygon AND depth in band.
-sp_mask   <- terra::rasterize(terra::vect(sp_poly), template, field = 1)
-in_poly   <- !is.na(terra::extract(sp_mask, cbind(vox$x, vox$y))[, 1])
-vox$present <- in_poly & vox$depth >= depth_min & vox$depth <= depth_max
+# One row per ocean voxel: its cell centre, its standard depth, and whether the
+# species is present there. Cells outside the ocean are NA on every layer.
+wet <- which(!is.na(terra::values(ocean)), arr.ind = TRUE)
+vox <- data.frame(
+  terra::xyFromCell(ocean, wet[, "row"]),
+  depth   = depths(ocean)[wet[, "col"]],
+  present = !is.na(terra::values(sp_vox)[wet])
+)
 
 c(total_voxels = nrow(vox), present_voxels = sum(vox$present))
 #> total_voxels present_voxels
-#>          558             83
+#>          558            133
 ```
 
 ## Rendering the 3D panels (C and D)
 
 The rayrender machinery is identical to Figure 1: one solid plate per voxel,
-placed at its true depth, viewed down the same camera angles so the panels line
-up. Both panels wireframe the bounding box of the study extent so the voxels read
+placed at its standard depth, viewed down the same camera angles so the panels
+line up. Plates don't show the slab's thickness, so a column's deepest plate
+marks the deepest level it reaches, not the seafloor. Both panels wireframe the bounding box of the study extent so the voxels read
 as cells inside a defined volume: Panel C colours every ocean voxel by depth (the
 voxel model), while Panel D colours only the *present* voxels in the species
 highlight colour and leaves the rest empty.
@@ -263,20 +276,20 @@ depth_to_colour <- function(d, dmin, dmax) {
   depth_palette[idx]
 }
 
-res     <- terra::res(voxel$grid)
+res     <- terra::res(template)
 dx      <- res[1]
 dy      <- res[2]
-vscale  <- 6 / max(vox$z_high)          # true depths -> ~6 scene units at the seafloor
+vscale  <- 6 / max(vox$depth)           # deepest level -> ~6 scene units deep
 hgap    <- 0.94                         # horizontal seams so raster cells stay visible
 plate_h <- 0.07                         # thickness of each solid layer plate
-dmin    <- min(voxel$depths)
-dmax    <- max(voxel$depths)
+dmin    <- min(depths)
+dmax    <- max(depths)
 
-# One solid plate per voxel at its true depth (clamped to the seafloor), in a
-# given colour. Shared by both scenes.
+# One solid plate per voxel at its standard depth, in a given colour. Shared by
+# both scenes.
 voxel_plate <- function(r, colour) {
   rayrender::cube(
-    x = r$x, y = -pmin(r$depth, r$z_high) * vscale, z = r$y,
+    x = r$x, y = -r$depth * vscale, z = r$y,
     xwidth = dx * hgap, ywidth = plate_h, zwidth = dy * hgap,
     material = rayrender::diffuse(color = colour)
   )
@@ -299,7 +312,7 @@ species_cubes  <- lapply(seq_len(nrow(present_vox)), function(i) {
 # inside a defined volume rather than shapes floating in space. Just a rectangle
 # at the surface and at the deepest standard depth, joined by four vertical corner
 # edges (thin cylinders via rayrender::segment). Shared by both 3D panels.
-ext      <- as.vector(terra::ext(voxel$grid))   # xmin, xmax, ymin(=z), ymax(=z)
+ext      <- as.vector(terra::ext(template))     # xmin, xmax, ymin(=z), ymax(=z)
 y_bottom <- -max(depths) * vscale
 wire_col <- "#404040"   # dark grey: clearly visible against the white background
 wire_r   <- 0.012
@@ -395,12 +408,12 @@ p_species <- patchwork::wrap_elements(
         plot.title = element_text(family = title_font, colour = "black", size = 12))
 ```
 
-Panel D is the intersection of the three inputs: the species' plates sit inside
-the polygon's footprint (Panel A), span only the 50–250 m band (Panel B), and are
-clamped to the seafloor of the voxel ocean (Panel C). The light bounding-box
-wireframe (shared with Panel C) marks the study extent, so the coloured voxels
-read as a subset of a defined volume; everywhere else the stack is empty, the NA
-cells the package skips when it sums presence into a volume.
+Panel D combines the three inputs. The species' plates fill every cell the
+polygon touches (Panel A), so some cells along the edge reach just past its
+outline. They sit only at the standard depths from 50 m to 250 m (Panel B) and
+stop at the seafloor (Panel C). The bounding-box wireframe (shared with Panel C)
+marks the study extent; everywhere else the stack is empty, the NA cells the
+package skips when it sums presence into a volume.
 
 ## Composing the manuscript figure
 
@@ -450,13 +463,13 @@ the final `fig-species-voxel.pdf` / `.png` used in the manuscript.
 
 ## Recap
 
-- A voxelized range is the voxel model masked to a species: cells inside the
-  **range polygon**, at depths within the species' **depth band**, clamped to the
-  seafloor of the **voxel ocean**.
-- [vect_to_envelope()] performs that intersection in 2.5D, with the seafloor
-  passed as one more `depth_max` constraint, and [envelope_to_voxel()] expands
-  the result onto the standard depths; present cells carry the species, absent
-  cells are NA (empty space).
-- The resulting stack is what [volume()] and [calc_volume_overlap()] measure
-  — the same representation as the environmental stacks in Figure 1.
-```
+- A voxelized range is the part of the voxel model the species occupies: cells
+  the **range polygon** touches, at standard depths whose slabs overlap the
+  species' **depth band**, cut off at the seafloor of the **voxel ocean**.
+- `vect_to_envelope()` combines the polygon, the depth band and the seafloor
+  into one depth interval per cell, and `envelope_to_voxel()` turns those
+  intervals into voxels at the standard depths: 1 where the species is present,
+  empty (NA) where it is not.
+- The result has the same form as Figure 1's voxel ocean, so `intersect_3d()`
+  can find where it overlaps another feature and `volume()` can measure how
+  much water it fills.
