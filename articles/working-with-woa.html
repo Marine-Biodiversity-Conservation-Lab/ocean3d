@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9006</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9007</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -106,8 +106,8 @@ the cache in an interactive session, you’re asked for permission.</p>
 <strong><code>variable</code></strong>: <code>"temperature"</code>,
 <code>"salinity"</code>, <code>"dissolved_oxygen"</code>,
 <code>"oxygen_saturation"</code>, <code>"AOU"</code>,
-<code>"nitrate"</code>, <code>"phosphate"</code>,
-<code>"silicate"</code> or <code>"density"</code>.</li>
+<code>"nitrate"</code>, <code>"phosphate"</code> or
+<code>"silicate"</code>.</li>
 <li>
 <strong><code>period</code></strong>: <code>"annual"</code> (the
 default), <code>"monthly"</code> (12 files), <code>"seasonal"</code> (4
@@ -192,16 +192,10 @@ named <code>{code}_{field}</code>, such as <code>t_an</code>. Without
 <td><code>i</code></td>
 <td><code>all</code></td>
 </tr>
-<tr class="odd">
-<td>Density</td>
-<td><code>I</code></td>
-<td><code>decav</code></td>
-</tr>
 </tbody>
 </table>
-<p>The codes are case-sensitive: <code>o</code> and <code>O</code>, and
-<code>i</code> and <code>I</code>, are different variables. The fields
-are:</p>
+<p>The codes are case-sensitive: <code>o</code> is dissolved oxygen and
+<code>O</code> is oxygen saturation. The fields are:</p>
 <table class="table">
 <colgroup>
 <col width="50%">

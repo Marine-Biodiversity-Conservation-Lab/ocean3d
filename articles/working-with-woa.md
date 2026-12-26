@@ -40,8 +40,8 @@ basename(f)
 You choose the file with three arguments:
 
 - **`variable`**: `"temperature"`, `"salinity"`, `"dissolved_oxygen"`,
-  `"oxygen_saturation"`, `"AOU"`, `"nitrate"`, `"phosphate"`,
-  `"silicate"` or `"density"`.
+  `"oxygen_saturation"`, `"AOU"`, `"nitrate"`, `"phosphate"` or
+  `"silicate"`.
 - **`period`**: `"annual"` (the default), `"monthly"` (12 files),
   `"seasonal"` (4 files), or numbers: 0 for annual, 1 to 12 for the
   months, and 13 to 16 for the seasons January–March, April–June,
@@ -90,10 +90,9 @@ The variable codes are:
 | Nitrate                           | `n`  | `all`          |
 | Phosphate                         | `p`  | `all`          |
 | Silicate                          | `i`  | `all`          |
-| Density                           | `I`  | `decav`        |
 
-The codes are case-sensitive: `o` and `O`, and `i` and `I`, are
-different variables. The fields are:
+The codes are case-sensitive: `o` is dissolved oxygen and `O` is oxygen
+saturation. The fields are:
 
 | Field | What it holds |
 |----|----|

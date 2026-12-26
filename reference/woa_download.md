@@ -26,8 +26,8 @@ woa_download(
 - variable:
 
   Character. One of `"temperature"`, `"salinity"`, `"dissolved_oxygen"`,
-  `"oxygen_saturation"`, `"AOU"`, `"nitrate"`, `"phosphate"`,
-  `"silicate"`, `"density"`.
+  `"oxygen_saturation"`, `"AOU"`, `"nitrate"`, `"phosphate"` or
+  `"silicate"`.
 
 - period:
 
@@ -114,17 +114,16 @@ lists the file's variables.
 
 The variable codes are `t` (temperature), `s` (salinity), `o` (dissolved
 oxygen), `O` (oxygen saturation), `A` (AOU), `n` (nitrate), `p`
-(phosphate), `i` (silicate) and `I` (density). The field codes are `an`
-(objectively analyzed climatology), `mn` (statistical mean), `dd`
-(number of observations), `sd` (standard deviation), `se` (standard
-error), `oa` (statistical mean minus the objectively analyzed mean),
-`ma` (the period's objectively analyzed mean minus the annual one), `gp`
-(number of grid squares with a statistical mean within the radius of
-influence), `sdo` (objectively analyzed standard deviation) and `sea`
-(standard error of the analysis). The article "Working with World Ocean
-Atlas data", on the package website, shows each step. See the WOA 2023
-Product Documentation:
-<https://repository.library.noaa.gov/view/noaa/70581>.
+(phosphate) and `i` (silicate). The field codes are `an` (objectively
+analyzed climatology), `mn` (statistical mean), `dd` (number of
+observations), `sd` (standard deviation), `se` (standard error), `oa`
+(statistical mean minus the objectively analyzed mean), `ma` (the
+period's objectively analyzed mean minus the annual one), `gp` (number
+of grid squares with a statistical mean within the radius of influence),
+`sdo` (objectively analyzed standard deviation) and `sea` (standard
+error of the analysis). The article "Working with World Ocean Atlas
+data", on the package website, shows each step. See the WOA 2023 Product
+Documentation: <https://repository.library.noaa.gov/view/noaa/70581>.
 
 The voxel carries WOA's own depth bounds
 ([`depth_bounds()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/depth_bounds.md)),

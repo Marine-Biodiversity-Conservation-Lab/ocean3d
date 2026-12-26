@@ -502,6 +502,14 @@ help page lists the variable and field codes, and the new article
 “Working with World Ocean Atlas data” shows how to read each variable
 and statistical field, monthly and seasonal files included.
 
+[`woa_download()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/woa_download.md)
+no longer accepts `"density"`
+([\#217](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/217)).
+NOAA’s World Ocean Atlas 2023 archive has no density files, so the
+download always failed. `woa_download("density")` now stops with an
+“Unknown variable” error that lists the variables you can download.
+Remove `"density"` from your calls.
+
 `bounds` now defaults to `"midpoint"` instead of `"top"` in
 [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md),
 [`envelope_to_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/envelope_to_voxel.md),
