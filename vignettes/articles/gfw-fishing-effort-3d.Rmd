@@ -19,8 +19,8 @@ knitr::opts_chunk$set(
 
 This article turns Global Fishing Watch (GFW) fishing-effort data from a flat
 2D map into a **3D stack with one layer per depth**. You can then measure how
-much of that effort, and how much water, falls inside a shark's or ray's range
-at the depths it uses.
+much of that effort falls inside a shark's or ray's range at the depths it
+uses, and the volume of water that the fishing gear and the species share.
 
 Three tools do the work:
 
@@ -309,16 +309,17 @@ cell at 1200 m spreads them over two or three. A band that contains no
 standard depth at all still lands in the level whose band holds it, so its
 hours are kept.
 
-If a cell's window lies wholly outside the standard depths, or has no
-thickness, its hours are dropped, and `envelope_to_voxel()` warns how many
+If a cell's window lies wholly outside the standard depths, or only touches
+the surface, its hours are dropped, and `envelope_to_voxel()` warns how many
 cells that affects. Two kinds of cell cause this here:
 
 - **Deeper than the last level.** A trawl band wholly below 1500 m reaches no
-  level. Extend `standard_depths` to cover the deepest seafloor you fish.
+  level. Extend `standard_depths` to cover the deepest seafloor with trawl
+  effort.
 - **Coastal cells that average to land.** Each `study_grid` cell averages
   10 × 10 GEBCO cells, so a cell that is mostly land can have a mean elevation
   above sea level. Its seafloor depth is set to 0, so its window is `[0, 0]`.
-  That window has no thickness, so its hours are dropped, even though GFW
+  That window contains no water, so its hours are dropped, even though GFW
   recorded fishing there. A finer study grid keeps more of these cells.
 
 ### Pelagic gear: purse seines
@@ -387,14 +388,13 @@ Two practical points:
 Gears with `mode = "unknown"` have no depth information, so skip them. Placing
 their effort at the surface would invent a result rather than estimate one.
 
-## Visualising the benthic stack
+## Visualising the trawl stack
 
-A 3D scene shows where the effort in `trawlers_3d` sits relative to the
-seafloor. The cubes sit on the seafloor, so you can see whether effort
-concentrates on the shelf or in deeper canyons. We use
-`plotly` to keep the scene interactive in the rendered article.
+The code below draws `trawlers_3d` as cubes on the seafloor in a 3D scene, so
+you can see whether effort concentrates on the shelf or in deeper canyons. It
+uses `plotly`, which makes the scene interactive.
 
-Only benthic effort is drawn. `purse_seines_3d` has twenty-five layers under
+Only the trawl stack is drawn. `purse_seines_3d` has twenty-five layers under
 every fished cell, and that many cubes exceeds what plotly can serialise.
 
 ```{r 3d-visualization}
@@ -402,7 +402,7 @@ library(plotly)
 library(tidyr)
 library(dplyr)
 
-# `trawlers_3d` comes from the benthic chunk above. Only the benthic stack
+# `trawlers_3d` comes from the benthic chunk above. Only the trawl stack
 # is rendered; the helpers below take any SpatVoxel, reading each layer's
 # depth with depths().
 
@@ -464,7 +464,7 @@ stack_to_cubes <- function(stack, dx, dy, bands) {
   make_cube_mesh(voxels, dx = dx, dy = dy)
 }
 
-# Only benthic effort is rendered. Pelagic gears fill dozens of depths per
+# Only the trawl stack is rendered. Pelagic gears fill dozens of depths per
 # cell, so the cube count exceeds plotly's JSON serializer (R's 2 GB string
 # limit) even after thinning by threshold.
 res           <- terra::res(study_grid)
@@ -566,10 +566,10 @@ build_benthic_scene <- function(camera = NULL) {
 build_benthic_scene()
 ```
 
-**Figure 1.** Depth-stratified benthic fishing effort in the Japanese EEZ
+**Figure 1.** Depth-stratified trawl effort in the Japanese EEZ
 (2022), rendered as an interactive 3D scene. Each cube is one study-grid cell
 spanning one World Ocean Atlas standard depth band, coloured by apparent
-fishing effort in hours — summed across benthic gear types — on a log₁₀ scale.
+trawl effort in hours, on a log₁₀ scale.
 The shaded surface is GEBCO bathymetry, from muted green land through tan
 shelf to dark brown deep water, and the dark line traces the coastline. The
 depth axis is reversed so the sea surface sits at the top and the seafloor at
@@ -697,16 +697,18 @@ of the depth step added here. The first group is drawn from the
   distributes evenly across the depths its window reaches. `profile_flat()`
   double-counts hours, so use it for footprint maps rather than totals.
 - **Depth windows are widened to whole levels.** A 10 m benthic band can be
-  assigned to a level tens of metres thick. This keeps the hours in the stack,
-  apart from the dropped windows described under the trawler example, but it
-  means the vertical precision of the result is the spacing of
-  `standard_depths`, not the precision of `depth_lookup`.
+  assigned to a level tens of metres thick. The vertical precision of the
+  result is therefore the spacing of `standard_depths`, not the precision of
+  `depth_lookup`. The hours stay in the stack, apart from the dropped windows
+  described under the trawler example.
 - **Pelagic bands don't stop at the seafloor.** The purse-seine band is
   0–200 m in every cell, so in a cell 80 m deep part of its hours sit below
   the seabed. They count in the stack's total but not in `exposed_effort`,
   because the silky shark's range stops at the seafloor. To keep a band above
   the seabed, pass a raster limit, such as
-  `depth_max = terra::clamp(seafloor, upper = 200)`.
+  `depth_max = terra::clamp(seafloor, upper = 200)`. Coastal cells that
+  average to land then get a `[0, 0]` window, so their purse-seine hours are
+  dropped from the stack, as in the trawler example.
 
 ## Function summary
 
