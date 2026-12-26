@@ -40,8 +40,8 @@ intersect, summarise), then compares and maps the results:
 3. **Intersect** each species-fishery pair with `intersect_3d()`, and
    **summarise** the overlap with `volume()`
 4. **Compare** the results with the original analysis
-5. **Map** how many fisheries overlap each species (and species each
-   fishery), and each pair's overlap by depth
+5. **Map** the number of fisheries overlapping each species, the number of
+   species overlapping each fishery, and each pair's overlap by depth
 
 ## Setup
 
@@ -168,6 +168,10 @@ heat maps of fishing effort) to define the spatial footprints and operating
 depth ranges of 7 artisanal sub-fisheries. These are loaded as polygons with
 associated gear depth ranges.
 
+The fisheries are small-mesh (SGN), medium-mesh (MGN) and large-mesh (LGN)
+gillnets, unbaited (ULL) and baited (BLL) longlines, set-bag nets (SBN) and
+prawn trawl nets (PTN).
+
 ```{r load-fisheries}
 # Load fishery depth information from Excel
 # Tidal correction: GEBCO bathymetry uses mean sea level (MSL) as its vertical
@@ -262,9 +266,8 @@ seafloor <- terra::clamp(-seafloor, lower = 0)
 `SpatEnvelope`: a two-layer raster (`depth_min`, `depth_max`) on the study
 grid. Depth limits are lists, and every entry narrows the envelope — per cell
 the deepest `depth_min` and the shallowest `depth_max` are used. Passing
-`seafloor` as a second `depth_max` is what keeps a species or fishery from
-extending below the actual bathymetry, and drops cells where the seafloor is
-shallower than the shallowest depth the animal occupies.
+`seafloor` as a second `depth_max` cuts each range off at the seafloor, and
+drops cells where the seafloor is shallower than the range's `depth_min`.
 
 `vect_to_envelope()` works one polygon at a time, so we loop with `lapply()`.
 
@@ -393,24 +396,35 @@ head(overlap_results)
 
 The key finding of the original study: horizontal (2D) overlap between a
 species range and a fishery can be large, but the actual 3D volume overlap
-is much smaller when the species occupies depths below the fishing gear.
-Here we quantify that **depth refuge** for every species × fishery pair by
-comparing the horizontal area overlap with the volume overlap.
+can be much smaller when the species occupies depths below the fishing gear.
+Species then have a **depth refuge** from the gear. Here we compare the
+horizontal area overlap with the volume overlap for every species × fishery
+pair.
 
 For each pair we compute the proportion of the species exposed to the
 fishery two ways: `area_overlap_prop` (share of the species' horizontal
 footprint that the fishery covers) and `volume_overlap_prop` (share of the
-species' 3D volume the fishery actually overlaps). The gap between them is
-the depth refuge: `depth_refuge = 1 - volume_overlap_prop / area_overlap_prop`
-(0 = no refuge, the 3D overlap matches the 2D footprint; close to 1 = strong
-refuge, the species shares the map with the fishery but sits below it).
-It is negative where the fishery overlaps a larger share of the species'
-volume than of its footprint, for example when the fishery covers the deeper
-cells of the species' range.
+species' 3D volume the fishery actually overlaps). `depth_refuge` compares
+the two: `depth_refuge = 1 - volume_overlap_prop / area_overlap_prop`.
+
+- **0**: the fishery overlaps the same share of the species' volume as of its
+  footprint.
+- **Above 0**: it overlaps a smaller share of the volume. At 1 the two share
+  no depth.
+- **Below 0**: it overlaps a larger share of the volume.
+
+The value depends on two things: how much of the species' depth range the gear
+misses, and how deep the shared cells are compared with the rest of the
+species' range. A positive value is therefore not always refuge from the gear.
+A fishery that covers only the shallower cells of a range gets a positive
+value even if its gear reaches all the species' water there, and one that
+covers only the deeper cells can get a negative value even if its gear misses
+some of it. A value of 1 can also mean that the species is above the gear, not
+below it.
 
 ```{r depth-refuge}
 # For each species x fishery pair, compare the 2D (area) overlap with the
-# 3D (volume) overlap to quantify depth refuge.
+# 3D (volume) overlap to calculate depth_refuge.
 depth_refuge <- lapply(seq_len(n_pairs), function(i) {
   sp <- pairs$species[i]
   fi <- pairs$fishery[i]
@@ -451,8 +465,9 @@ depth_refuge <- lapply(seq_len(n_pairs), function(i) {
     overlap_volume_km3 = overlap_volume_km3,
     area_overlap_prop = area_overlap_prop,
     volume_overlap_prop = volume_overlap_prop,
-    # Depth refuge: fraction of the horizontal exposure removed once depth is
-    # accounted for. 0 = no refuge; -> 1 = strong depth refuge.
+    # 0 = same share of volume as of footprint; above 0 = smaller share of
+    # volume; below 0 = larger share. Depends on the gear's depths and on how
+    # deep the shared cells are compared with the rest of the range.
     depth_refuge = ifelse(
       area_overlap_prop > 0,
       1 - volume_overlap_prop / area_overlap_prop,
@@ -468,8 +483,9 @@ depth_refuge_csv <- file.path(tmp_dir, "depth_refuge_area_vs_volume.csv")
 write.csv(depth_refuge, depth_refuge_csv, row.names = FALSE)
 message("Wrote depth refuge comparison to ", depth_refuge_csv)
 
-# Pairs with the greatest depth refuge: large horizontal overlap but small
-# volume overlap (species sits below the fishing gear).
+# Pairs with the highest depth_refuge: the fishery overlaps a much smaller share
+# of the species' volume than of its footprint. The gear may miss the species'
+# depths, or the fishery may cover only the shallower cells of the range.
 depth_refuge |>
   filter(overlap_area_km2 > 0) |>
   arrange(desc(depth_refuge)) |>
@@ -613,14 +629,13 @@ par(mfrow = c(1, 1))
 `ocean3d` produces lower volume estimates than the original analysis
 (median volume ratio ~0.33). The difference is driven primarily by per-cell
 seafloor cut-off (~56% of the reduction) and secondarily by raster vs
-hexagonal grid edge effects (~25%). The per-cell approach follows the
-seafloor: cells on the shallow continental shelf where the seafloor is
-shallower than the nominal depth range contribute proportionally less volume,
-rather than being assigned the full depth range of the species-fishery pair.
+hexagonal grid edge effects (~25%).
 
-## Step 5: Visualisation
+## Step 5: Map the Overlap
 
-This step recreates the three sets of maps from the original analysis:
+This step recreates the three sets of maps from the original analysis. The
+maps cover only the species listed as Critically Endangered on the IUCN Red
+List:
 
 - **Fishery richness per species**: For each species, how many fisheries
   have 3D overlap at each grid cell
@@ -682,16 +697,14 @@ theme_map <- function() {
 
 ### 5b: Fishery richness per species
 
-For each species, a map showing how many fisheries have 3D volume overlap
-at each grid cell. Cells are coloured only where the species is present
-and at least one fishery overlaps in depth. Recreates the original
-analysis's maps of fisheries per species.
+For each Critically Endangered species, a map showing how many fisheries
+overlap it in 3D at each grid cell. Recreates the original analysis's maps of
+fisheries per species.
 
-`intersects_3d()` returns `TRUE` where the species and a fishery share
-depth, `FALSE` where only one is present or they share no depth, and `NA`
-where neither is present. A count of `0` therefore means that the species or
-a fishery is present but they share no depth, and `NA` that neither is
-present. The colour scale starts at 1, so zeros are left uncoloured.
+The count adds up the `intersects_3d()` results for all the fisheries. Its
+colour scale starts at 1. Cells in the species' range where no fishery shares
+its depth have a count of `0` and show only the pale blue of the species'
+range.
 
 ```{r fishery-richness-maps, fig.width=18, fig.height=18}
 cr_species <- species_iucn |>
@@ -790,9 +803,9 @@ lapply(names(fishery_richness_plots), function(sp) {
 
 ### 5c: Species richness per fishery
 
-For each fishery, a map showing how many species have 3D volume overlap
-at each grid cell. Recreates the original analysis's maps of species per
-fishery.
+For each fishery, a map showing how many Critically Endangered species have
+3D volume overlap at each grid cell. Recreates the original analysis's maps of
+species per fishery. The tiled figure leaves out LGN.
 
 ```{r species-richness-maps, fig.width=18, fig.height=18}
 species_richness_plots <- lapply(names(fishery_rasters), function(fi) {
@@ -873,13 +886,14 @@ lapply(names(species_richness_plots), function(fi) {
 
 ### 5d: Individual species × fishery overlap maps
 
-For each species–fishery pair, a compound figure with a map panel (right)
-showing species range (purple), fishery footprint (yellow), and their 3D
-intersection (teal), plus a depth profile sidebar (left). The sidebar has
-one column per cell where both are present, ordered from shallowest to
-deepest seafloor, showing the seafloor (grey line), the species' depth range
-(purple), the fishery's (yellow) and their shared depth (teal). Recreates
-the original analysis's species × fishery overlap plots.
+For each pair of a Critically Endangered species and a fishery (except LGN), a
+compound figure with a map panel (right) showing species range (purple),
+fishery footprint (yellow), and their 3D intersection (teal), plus a depth
+profile sidebar (left). The sidebar has one column per cell where both are
+present, ordered from shallowest to deepest seafloor, showing the seafloor
+(grey line), the species' depth range (purple), the fishery's (yellow) and
+their shared depth (teal). Recreates the original analysis's species × fishery
+overlap plots.
 
 ```{r overlap-raster-filter}
 # Filter to CR species only, exclude LGN fishery
@@ -1025,6 +1039,7 @@ for (sp in cr_species_4d) {
 
 ## Conclusion
 
-The raster-based approach in `ocean3d` generalises the hexagonal grid
-method and uses `terra`'s raster operations, so the analysis can be rerun
-for other regions, species and fisheries.
+`ocean3d` replaces the original analysis's hexagonal grid and custom
+calculations with a raster grid and general functions. They take polygons and
+depth limits as inputs, so the analysis can be rerun for other regions,
+species and fisheries.
