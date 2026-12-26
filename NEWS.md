@@ -362,10 +362,9 @@ to read each variable and statistical field, monthly and seasonal files
 included.
 
 `woa_download()` no longer accepts `"density"` (#217). NOAA's World Ocean
-Atlas 2023 archive has no density files, so they were never available and the
-download always failed. The call now stops with the "Unknown variable" error,
-which lists the variables you can download. Remove any call that asks for
-density.
+Atlas 2023 archive has no density files, so the download always failed.
+`woa_download("density")` now stops with an "Unknown variable" error that
+lists the variables you can download. Remove `"density"` from your calls.
 
 `bounds` now defaults to `"midpoint"` instead of `"top"` in `volume()`,
 `envelope_to_voxel()`, `intersect_3d()`,

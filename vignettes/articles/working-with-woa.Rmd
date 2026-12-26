@@ -94,8 +94,8 @@ The variable codes are:
 | Phosphate | `p` | `all` |
 | Silicate | `i` | `all` |
 
-The codes are case-sensitive: `o` and `O` are different variables. The fields
-are:
+The codes are case-sensitive: `o` is dissolved oxygen and `O` is oxygen
+saturation. The fields are:
 
 | Field | What it holds |
 |---|---|
