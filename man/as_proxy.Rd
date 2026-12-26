@@ -2,7 +2,7 @@
 % Please edit documentation in R/proxy.R
 \name{as_proxy}
 \alias{as_proxy}
-\title{Describe gridded data without reading its values (experimental)}
+\title{Describe gridded data without reading its values}
 \usage{
 as_proxy(
   x,
@@ -19,7 +19,8 @@ paths for a series of files, a connection opened with
 \code{\link[ncdf4:nc_open]{ncdf4::nc_open()}} (left open), or a \link[=SpatVoxel-class]{SpatVoxel}. \code{var} and the dimension arguments apply to files.}
 
 \item{var}{Name of the variable. \code{NULL} (the default) detects it when the
-file holds exactly one data variable.}
+file holds exactly one data variable. A proxy describes one variable, so
+for several, call \code{as_proxy()} once for each.}
 
 \item{lon_dim, lat_dim, depth_dim, time_dim}{Names of the dimensions for each
 axis. \code{NULL} (the default) detects them from CF metadata (\code{axis},
@@ -89,19 +90,13 @@ curvilinear, projected and rotated-pole grids are rejected. Bad cell bounds
 an error, and so does a variable with no values along a dimension (for
 example an unlimited time dimension with no records).
 }
-\section{Experimental}{
-
-\code{SpatProxy} and \code{\link[=as_proxy]{as_proxy()}} are experimental. Their slots and behaviour
-may change without notice while the core object is built.
-}
-
 \examples{
 x <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
 x
 
-# Each axis in its fixed form: depth in metres, time as a CFtime object.
-x@axes$depth$centres
-x@axes$time$cftime
+# Its depth levels in metres and the date-time of each step.
+depths(x)
+terra::time(x)
 
 # Read one time step into memory as a SpatVoxel.
 v <- as_voxel(x, time = 1)

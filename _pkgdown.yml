@@ -66,7 +66,7 @@ reference:
   - gfw_effort_to_raster
   - fetch_species_assessments
   - fill_missing_depths
-- title: Core data object (experimental)
+- title: Core data object
   desc: >
     Describe a gridded netCDF variable without reading its values, then read
     time steps of it with `as_voxel()` or, for a variable without depth,

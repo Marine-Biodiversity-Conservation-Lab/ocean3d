@@ -465,6 +465,15 @@ test_that("a SpatProxy survives saveRDS() and checks its axes", {
   }
 })
 
+test_that("as_proxy() takes one variable name", {
+  f <- make_grid_file(extra_vars = list(oxy = 1))
+  on.exit(unlink(f))
+  for (var in list(c("temp", "oxy"), NA_character_, 1, character(0))) {
+    expect_error(as_proxy(f, var = var), "call as_proxy\\(\\) once for each",
+                 class = "ocean3d_error_proxy_var")
+  }
+})
+
 test_that("the print shows each axis", {
   x <- proxy_of(prec = "short", chunksizes = c(3, 1, 1, 1),
                 time_bounds = rbind(c(-0.5, 0.5), c(0.5, 1.5)))
@@ -473,7 +482,7 @@ test_that("the print shows each axis", {
   # The source line holds the temporary file's random name.
   expect_match(printed[2L], "^source     : file.*\\.nc$")
   expect_identical(printed[-2L], c(
-    "class      : SpatProxy (experimental)",
+    "class      : SpatProxy",
     "variable   : temp (degC), chunks 3 x 1 x 1 x 1",
     "dimensions : 3 x 2 x 2 x 2 (lon x lat x depth x time)",
     "lon        : 0.5 to 2.5, 3 cells, edges inferred",

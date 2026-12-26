@@ -97,12 +97,6 @@ by default), or would hold more than 10,000 cells and depth levels for
 each point, so that points far apart aren't read with the water between
 them. The values are the same.
 }
-\section{Experimental}{
-
-\code{SpatProxy} and \code{\link[=as_proxy]{as_proxy()}} are experimental. Their slots and behaviour
-may change without notice while the core object is built.
-}
-
 \examples{
 p <- as_proxy(system.file("extdata", "example_3d.nc", package = "ocean3d"))
 pts <- as_vector3d(data.frame(

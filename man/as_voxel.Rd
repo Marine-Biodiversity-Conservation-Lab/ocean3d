@@ -94,9 +94,7 @@ with its step's date in \code{\link[terra:time]{terra::time()}}, even when that 
 Wrap a multi-depth raster as a \link[=SpatVoxel-class]{SpatVoxel}: the validated 3D form used
 throughout the package, with one layer per standard depth. Each layer's
 depth is stored in \code{\link[terra:depth]{terra::depth()}}. Given a \link[=SpatProxy-class]{SpatProxy},
-\code{as_voxel()} reads one time step of it into memory instead. Reading a
-\code{SpatProxy} is experimental, like the class itself (see \link[=SpatProxy-class]{SpatProxy}),
-and may change without notice while the core object is built. A variable
+\code{as_voxel()} reads one time step of it into memory instead. A variable
 without depth, such as sea-surface temperature, isn't a voxel: read it as
 a plain \code{SpatRaster} with \link[=rast-SpatProxy]{rast()} on the proxy.
 }
