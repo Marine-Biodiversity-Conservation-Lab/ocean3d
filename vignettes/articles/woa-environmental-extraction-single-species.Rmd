@@ -69,8 +69,8 @@ IUCN_REDLIST_KEY="your_iucn_api_key_here"
 
 Unzip the range polygons and the GEBCO grid, and set the paths to them in the
 next chunk. After that, you only need to change the code if you have no API key
-(Step 1) or the WOA download fails (Step 3). Once all the files were
-downloaded, the code took about a minute on a laptop.
+(Step 1). Once all the files were downloaded, the code took about a minute on a
+laptop.
 
 ## Setup
 
@@ -174,10 +174,6 @@ sp_range <- sf::st_read(
 `woa_download()` saves the file in a cache folder, so it downloads only once.
 Run it in the R console the first time: you're asked for permission to write
 there, and type `y` to agree. To use another folder, pass `output_dir`.
-
-If the download fails or hangs, download
-[the same file from NOAA's archive](https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/temperature/netcdf/decav/0.25/woa23_decav_t00_04.nc)
-in a browser, and replace the `woa_download()` call with the path to it.
 
 ```{r prepare-woa}
 # Annual mean temperature (0.25 deg) is both the environmental raster and the
