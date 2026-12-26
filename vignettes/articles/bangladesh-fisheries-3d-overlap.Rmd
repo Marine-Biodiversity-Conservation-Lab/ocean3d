@@ -22,25 +22,26 @@ which quantified the three-dimensional overlap between critically endangered
 shark and ray species and artisanal fisheries in Bangladesh waters. The key
 insight from the original study was that horizontal (2D) overlap between
 species ranges and fisheries can be large, but the actual 3D volume overlap
-is often much smaller because species occupy depth ranges that provide
+can be much smaller because species occupy depth ranges that provide
 refuge from fishing gear.
 
 The original analysis used a hexagonal grid, custom depth-overlap
 calculations, and participatory mapping data. Here we reproduce the same
-methodology using the `ocean3d` raster-based volume functions.
+methodology using the `ocean3d` build, intersect and summarise functions.
 
 ## Overview
 
-The analysis follows the package's three steps, build, intersect and
-summarise, after loading the inputs:
+The analysis loads the inputs, runs the package's three steps (build,
+intersect, summarise), then compares and maps the results:
 
 1. **Load inputs**: species ranges, fishery footprints, bathymetry
-2. **Build** a `SpatEnvelope` for each species and fishery on a common grid,
-   with `vect_to_envelope()`, its depth range cut off at the seafloor
+2. **Build** a 3D range (a `SpatEnvelope`) for each species and fishery on a
+   common grid with `vect_to_envelope()`, cut off at the seafloor
 3. **Intersect** each species-fishery pair with `intersect_3d()`, and
    **summarise** the overlap with `volume()`
 4. **Compare** the results with the original analysis
-5. **Visualise** cumulative pressure and overlap by depth
+5. **Map** how many fisheries overlap each species (and species each
+   fishery), and each pair's overlap by depth
 
 ## Setup
 
@@ -59,9 +60,9 @@ sf::sf_use_s2(FALSE)
 ### 1a: Bathymetry and EEZ
 
 The original analysis used GEBCO bathymetry for the Bangladesh EEZ at 1 km
-resolution. `load_gebco_bathymetry()` loads the global GEBCO grid and checks
-that it is one. It returns elevations in metres, negative below sea level;
-Step 2 turns them into positive depths.
+resolution. `load_gebco_bathymetry()` loads the global GEBCO grid as
+elevations in metres, negative below sea level; Step 2 converts them to
+positive depths.
 
 ```{r load-layers}
 # Load bathymetry
@@ -162,10 +163,10 @@ bangladesh_species <- species_ranges |>
 
 ### 1c: Fishery footprints with depth ranges
 
-The original study used participatory mapping (fisher interviews + KDE
-heatmaps) to define the spatial footprints and operating depth ranges of
-7 artisanal sub-fisheries. These are loaded as polygons with associated
-gear depth ranges.
+The original study used participatory mapping (fisher interviews and
+heat maps of fishing effort) to define the spatial footprints and operating
+depth ranges of 7 artisanal sub-fisheries. These are loaded as polygons with
+associated gear depth ranges.
 
 ```{r load-fisheries}
 # Load fishery depth information from Excel
@@ -228,13 +229,12 @@ fisheries <- lapply(names(fishery_footprints), function(ft) {
   left_join(fishery_info, by = "fishery_type")
 ```
 
-## Step 2: Create Study Area Grid and Rasterize Layers
+## Step 2: Build Species and Fishery Ranges
 
 ### 2a: Create study area raster
 
 The study grid is an empty raster covering the EEZ at about 1 km resolution
-in an equal-area projection, built with `terra::rast()` from the projected
-EEZ's extent.
+in an equal-area projection.
 
 ```{r study-raster}
 # Lambert Azimuthal Equal Area centered on Bangladesh waters
@@ -256,19 +256,17 @@ seafloor <- terra::project(bathy_crop, study_grid)
 seafloor <- terra::clamp(-seafloor, lower = 0)
 ```
 
-### 2b: Rasterize species
+### 2b: Build species ranges
 
-`vect_to_envelope()` converts one polygon + its depth limits into a
+`vect_to_envelope()` converts one polygon and its depth limits into a
 `SpatEnvelope`: a two-layer raster (`depth_min`, `depth_max`) on the study
 grid. Depth limits are lists, and every entry narrows the envelope — per cell
-the deepest `depth_min` and the shallowest `depth_max` win. Passing `seafloor`
-as a second `depth_max` is what keeps a species or fishery from extending
-below the actual bathymetry, and drops cells where the bed sits above the
-shallowest depth the animal occupies.
+the deepest `depth_min` and the shallowest `depth_max` are used. Passing
+`seafloor` as a second `depth_max` is what keeps a species or fishery from
+extending below the actual bathymetry, and drops cells where the seafloor is shallower
+than the shallowest depth the animal occupies.
 
 `vect_to_envelope()` works one polygon at a time, so we loop with `lapply()`.
-It would project each polygon onto the grid's CRS itself; we transform the
-ranges once up front instead, so that isn't repeated for every polygon.
 
 If the seafloor is shallower than a species' or fishery's `depth_min` across
 its whole range, no water is left for it, and `vect_to_envelope()` stops with
@@ -291,6 +289,8 @@ envelope_or_skip <- function(polygon, depth_min, depth_max, label) {
   )
 }
 
+# vect_to_envelope() would project each polygon itself. Transforming them all
+# once here means that isn't repeated for every polygon.
 species_proj <- sf::st_transform(bangladesh_species, bangladesh_crs)
 
 species_rasters <- lapply(seq_len(nrow(species_proj)), function(i) {
@@ -301,7 +301,7 @@ names(species_rasters) <- species_proj$sci_name
 species_rasters <- Filter(Negate(is.null), species_rasters)
 ```
 
-### 2c: Rasterize fisheries
+### 2c: Build fishery ranges
 
 ```{r rasterize-fisheries}
 fisheries_proj <- sf::st_transform(fisheries, bangladesh_crs)
@@ -315,12 +315,12 @@ names(fishery_rasters) <- fisheries_proj$fishery_type
 fishery_rasters <- Filter(Negate(is.null), fishery_rasters)
 ```
 
-## Step 3: Calculate 3D Volume Overlap
+## Step 3: Intersect and Summarise Overlap
 
 For each species-fishery pair, `intersect_3d()` returns the water the two
-share: the shared depth interval in each cell. `volume()` measures that
-overlap, the species range and the fishery footprint, as totals or, with
-`per_cell = TRUE`, cell by cell.
+share: the shared depth interval in each cell. `volume()` measures the
+overlap, the species range and the fishery footprint, either in total or,
+with `per_cell = TRUE`, for each cell.
 
 ### 3a: Single species-fishery example
 
@@ -402,7 +402,7 @@ fishery two ways: `area_overlap_prop` (share of the species' horizontal
 footprint that the fishery covers) and `volume_overlap_prop` (share of the
 species' 3D volume the fishery actually overlaps). The gap between them is
 the depth refuge: `depth_refuge = 1 - volume_overlap_prop / area_overlap_prop`
-(0 = no refuge, the 3D overlap matches the 2D footprint; → 1 = strong
+(0 = no refuge, the 3D overlap matches the 2D footprint; close to 1 = strong
 refuge, the species shares the map with the fishery but sits below it).
 
 ```{r depth-refuge}
@@ -483,12 +483,12 @@ against the reference outputs from the original analysis (Haque et al.),
 which used a hexagonal grid approach. We expect `ocean3d` volumes to be
 systematically lower for two reasons:
 
-1. **Per-cell bathymetry clamping**: The original analysis applied a single
-   uniform depth range across the entire intersection (volume = area ×
-   depth_range). `ocean3d` clamps `depth_max` to the actual seafloor in
-   each cell, so cells shallower than the nominal depth range contribute less
-   volume. On the shallow Bangladesh continental shelf, this significantly
-   reduces effective depth.
+1. **Depth cut off at the seafloor in each cell**: The original analysis
+   applied a single uniform depth range across the entire intersection
+   (volume = area × depth_range). `ocean3d` cuts `depth_max` off at the
+   seafloor in each cell, so cells shallower than the nominal depth range
+   contribute less volume. On the shallow Bangladesh continental shelf, this
+   reduces the depth used for many cells.
 2. **Raster vs hexagonal grid**: Minor differences in spatial footprint from
    rasterization onto a square grid vs the original hexagonal grid.
 
@@ -601,17 +601,17 @@ par(mfrow = c(1, 1))
 | Aspect | Original (Haque et al.) | `ocean3d` |
 |--------|-------------------------|--------------|
 | Grid type | Hexagonal grid (1 km cells) | Raster grid (1 km cells) |
-| Depth handling | Uniform depth range across entire intersection footprint | Per-cell depth clamped to bathymetry via `vect_to_envelope()` |
-| Volume formula | area × depth_range (single depth per pair) | Sum of per-cell (cell_area × clamped depth) via `volume(intersect_3d())` |
+| Depth handling | Uniform depth range across entire intersection footprint | Per-cell depth cut off at the seafloor via `vect_to_envelope()` |
+| Volume formula | area × depth_range (single depth per pair) | Sum of per-cell (cell_area × depth range) via `volume(intersect_3d())` |
 | Fishery/species richness maps | Custom ggplot code | `intersects_3d()` + ggplot2 |
 | Species × fishery overlap maps | Custom ggplot code | `volume(intersect_3d(), per_cell = TRUE)` + ggplot2/patchwork |
-| **Reproducibility** | **Single-use scripts** | **Reusable for any species x fishery** |
+| **Reproducibility** | **Single-use scripts** | **Reusable for other species and fisheries** |
 
 `ocean3d` produces lower volume estimates than the original analysis
 (median volume ratio ~0.33). The difference is driven primarily by per-cell
-bathymetry clamping (~56% of the reduction) and secondarily by raster vs
-hexagonal grid edge effects (~25%). The per-cell approach is more physically
-accurate: cells on the shallow continental shelf where the seafloor is
+seafloor cut-off (~56% of the reduction) and secondarily by raster vs
+hexagonal grid edge effects (~25%). The per-cell approach follows the
+seafloor: cells on the shallow continental shelf where the seafloor is
 shallower than the nominal depth range contribute proportionally less volume,
 rather than being assigned the full depth range of the species-fishery pair.
 
@@ -681,15 +681,14 @@ theme_map <- function() {
 
 For each species, a map showing how many fisheries have 3D volume overlap
 at each grid cell. Cells are coloured only where the species is present
-and at least one fishery overlaps in depth. Recreates the
-`all_fishery_by_species/` plots from the original analysis.
+and at least one fishery overlaps in depth. Recreates the original
+analysis's maps of fisheries per species.
 
-`intersects_3d()` answers `TRUE` where both are present and share depth,
-`FALSE` where only one is present or they share no depth, and `NA` where
-neither is present. The summed count is therefore `0` where the species or
-a fishery is present but no fishery shares its depth, and `NA` only where
-there is nothing to compare. The colour scale starts at 1, so those zeros
-stay transparent.
+`intersects_3d()` returns `TRUE` where the species and a fishery share
+depth, `FALSE` where only one is present or they share no depth, and `NA`
+where neither is present. A count of `0` therefore means that the species or
+a fishery is present but they share no depth, and `NA` that neither is
+present. The colour scale starts at 1, so zeros are left uncoloured.
 
 ```{r fishery-richness-maps, fig.width=18, fig.height=18}
 cr_species <- species_iucn |>
@@ -789,8 +788,8 @@ lapply(names(fishery_richness_plots), function(sp) {
 ### 5c: Species richness per fishery
 
 For each fishery, a map showing how many species have 3D volume overlap
-at each grid cell. Recreates the `all_species_by_fishery/` plots from the
-original analysis.
+at each grid cell. Recreates the original analysis's maps of species per
+fishery.
 
 ```{r species-richness-maps, fig.width=18, fig.height=18}
 species_richness_plots <- lapply(names(fishery_rasters), function(fi) {
@@ -874,11 +873,10 @@ lapply(names(species_richness_plots), function(fi) {
 For each species–fishery pair, a compound figure with a map panel (right)
 showing species range (purple), fishery footprint (yellow), and their 3D
 intersection (teal), plus a depth profile sidebar (left). The sidebar has
-one column for each cell where both the species and the fishery are
-present, sorted from the shallowest seafloor to the deepest. In each column
-it draws the seafloor (grey line), the species' depth range (purple), the
-fishery's (yellow) and the depth they share (teal). Recreates the
-`species_fishery_overlap_plots_png/` set.
+one column per cell where both are present, ordered from shallowest to
+deepest seafloor, showing the seafloor (grey line), the species' depth range
+(purple), the fishery's (yellow) and their shared depth (teal). Recreates
+the original analysis's species × fishery overlap plots.
 
 ```{r overlap-raster-filter}
 # Filter to CR species only, exclude LGN fishery
@@ -1025,5 +1023,5 @@ for (sp in cr_species_4d) {
 ## Conclusion
 
 The raster-based approach in `ocean3d` generalises the hexagonal grid
-method and leverages `terra`'s optimised raster algebra, making the analysis
-faster and applicable to any region, species set, or fishery configuration.
+method and uses `terra`'s raster operations, so the analysis can be rerun
+for other regions, species and fisheries.
