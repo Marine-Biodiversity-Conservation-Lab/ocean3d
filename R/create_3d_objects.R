@@ -149,9 +149,7 @@ as_envelope <- function(x, depth_min, depth_max) {
 #' Wrap a multi-depth raster as a [SpatVoxel-class]: the validated 3D form used
 #' throughout the package, with one layer per standard depth. Each layer's
 #' depth is stored in [terra::depth()]. Given a [SpatProxy-class],
-#' `as_voxel()` reads one time step of it into memory instead. Reading a
-#' `SpatProxy` is experimental, like the class itself (see [SpatProxy-class]),
-#' and may change without notice while the core object is built. A variable
+#' `as_voxel()` reads one time step of it into memory instead. A variable
 #' without depth, such as sea-surface temperature, isn't a voxel: read it as
 #' a plain `SpatRaster` with [rast()][rast-SpatProxy] on the proxy.
 #'

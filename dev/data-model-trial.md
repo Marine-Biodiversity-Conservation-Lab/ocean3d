@@ -2,7 +2,16 @@
 
 Trial run on 2 November 2026 on a machine with 31 GB of memory. Package
 versions, scripts and raw results are in
-[`data-model-trial/`](data-model-trial/).
+[`dev/data-model-trial/` as it was for this run](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/tree/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial).
+The folder, with its README and results, was removed from `main` in #199.
+The 29 case files (section 1) are now covered by the package's tests (#191).
+`tests/testthat/test-proxy-cf-cases.R` holds, by case id, the cases no other
+test checks. Some tests expect a different result from the trial's, by
+decisions made since: H03, for example, now stops with an error. SPEC.md
+counts these in ["Requirements"](../SPEC.md#requirements), item 3. The
+benchmark scripts call functions the package has since removed, so the
+benchmarks are a record of this run and aren't updated as the package
+changes.
 
 ## Decision
 
@@ -14,9 +23,9 @@ stores (a cloud storage format) with `stars::read_mdim()` as an optional
 dependency, with the package correcting its coordinates.**
 
 Agreed by Jay Matsushiba on 2 November 2026 and recorded in SPEC.md
-("Planned: one model"). "CF" below means the Climate and Forecast
-conventions for netCDF metadata; "as doubles" is a file's size once loaded
-into R.
+(["Requirements"](../SPEC.md#requirements)). "CF" below means the Climate
+and Forecast conventions for netCDF metadata; "as doubles" is a file's size
+once loaded into R.
 
 - **stars objects that point to a file without reading it (proxies) read
   far more than needed.** Extracting 2 points took 198 s, or failed asking
@@ -27,8 +36,9 @@ into R.
   three datasets.
 - **ncdfCF reads only what is asked for and gets 25 of 29 cases right (as
   does stars `read_ncdf()`, which ignores explicit bounds), but its interface
-  still changes between releases.** Its values and volumes matched the
-  package's, and its speed was similar. It is marked experimental, changed
+  still changes between releases.** Its volumes matched the package's, as
+  did its point results' count, mean and missing values, apart from one
+  Copernicus point; its speed was similar. It is marked experimental, changed
   its interface in 4 of its last 8 releases, has one maintainer, and has
   quirks the package would have to work around (section 4). It is a useful
   reference for tests; revisit at its 1.0 release or if native model grids
@@ -70,13 +80,17 @@ The rest of this note gives the results each point rests on.
 
 For stars and ncdfCF, the code the package would still write on top (picking
 the file for a date, the nearest cell on each axis, the cells inside a
-buffer) is in `bench.R`. It uses only what each reader returns.
+buffer) is in
+[`bench.R`](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/bench.R).
+It uses only what each reader returns.
 
 ## 1. Correctness
 
-29 small netCDF files (`cases.R`), each testing one CF feature, with the
-expected value at a query cell. For #88–#96 the expected value is the one
-written in the issue; otherwise it is the package's current, tested result.
+29 small netCDF files
+([`cases.R`](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/cases.R)),
+each testing one CF feature, with the expected value at a query cell. For
+#88–#96 the expected value is the one written in the issue; otherwise it is
+the package's current, tested result.
 The package (last column) fails in the same way as described in each issue
 from #88 to #96 that a case covers, which confirms the cases match the
 issues.
@@ -162,7 +176,8 @@ themselves and read the UNLIMITED axis correctly (T13).
 
 **#89 (speed of date matching).** 500 dates against a 3,650-step daily axis:
 `extract2d()` 10.9 s end to end, `CFtime::indexOf()` 0.08 s, both 500 of 500
-right (`time_matching.R`).
+right
+([`time_matching.R`](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/time_matching.R)).
 
 **terra as a reader.** terra is in the table because it already reads
 netCDF for the voxel tools (`woa_load_nc()` calls `terra::rast(file)`). It
@@ -180,7 +195,7 @@ on the slices once they are in memory.
 
 Peak memory is for the whole R process, including about 200–240 MB for R
 and the packages (the "load" row). How it was measured is in the
-[README](data-model-trial/README.md).
+[README](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/README.md).
 
 Three datasets, all larger than memory or split across files:
 
@@ -241,12 +256,16 @@ buffer's ±15-day window crosses the year boundary.
 
 Results agree between readers except where marked:
 
-- **Points:** `read_ncdf()` and ncdfCF returned the same 500 values on all
-  three datasets. The package matched them, except for one extra coastal
-  value on the Copernicus file (its nearest-depth rule skips missing
-  layers). ⚠ `read_mdim()` differed on every dataset: its half-cell
-  coordinate shift (note 6) picks a neighbouring layer or cell for some
-  points. The values are in `results/benchmarks.tsv`.
+- **Points:** for the 500 points, `read_ncdf()` and ncdfCF gave the same
+  count, mean and number of missing values on all three datasets. So did
+  the package, except on the Copernicus file, where it had one value fewer
+  missing (2 against 3; its nearest-depth rule skips missing layers) and a
+  slightly different mean. ⚠ `read_mdim()`'s mean differed on every
+  dataset, as expected from its half-cell coordinate shift (note 6), which
+  picks a neighbouring layer or cell for some points. The
+  [raw results](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/results/benchmarks.tsv)
+  hold only these summaries; the value at each point wasn't saved, so the
+  readers weren't compared point by point.
 - **Volume:** every reader that completed gives the same volumes
   (Copernicus: 6,438 km³ at 10–20 °C, 360,362 km³ at 15–25 °C; synthetic:
   116,835,900 km³, 111,867,900 km³ and 69,352,360 km³ overlap). Peak memory
@@ -280,7 +299,8 @@ What this shows:
 The real product, `cmems_mod_glo_phy-thetao_anfc_0.083deg_P1D-m` (global
 1/12°, 50 levels, daily since June 2022: 4320 × 2041 × 50 × 1625 cells, 2.9
 TB as float32), read with `read_mdim()` from Copernicus Marine's public ARCO
-stores, without a login (`zarr.R`).
+stores, without a login
+([`zarr.R`](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/caf1719abf9a8ca4670e7022f3e43151ec3fbfb0/dev/data-model-trial/zarr.R)).
 
 | Step | Seconds / peak MB | Result |
 |---|---|---|
