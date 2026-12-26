@@ -46,12 +46,6 @@ It uses only their outlines or positions, not their depths.
 \code{\link[=summarise_3d]{summarise_3d()}} also takes the one-layer raster and weights each cell by
 its area.
 }
-\section{Experimental}{
-
-\code{SpatProxy} and \code{\link[=as_proxy]{as_proxy()}} are experimental. Their slots and behaviour
-may change without notice while the core object is built.
-}
-
 \examples{
 # A 2D temperature field on 1, 3 and 6 January 2020.
 p <- as_proxy(system.file("extdata", "example_2d.nc", package = "ocean3d"))

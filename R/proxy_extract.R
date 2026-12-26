@@ -40,8 +40,6 @@
 #' each point, so that points far apart aren't read with the water between
 #' them. The values are the same.
 #'
-#' @inheritSection SpatProxy-class Experimental
-#'
 #' @param x A [SpatProxy-class], from [as_proxy()]: a netCDF file, a series
 #'   of files, or a voxel in memory.
 #' @param y [SpatVector3D-class] points, from [as_vector3d()].
