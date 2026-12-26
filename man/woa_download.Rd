@@ -32,27 +32,56 @@ the canonical decade for the variable.}
 \item{output_dir}{Character. Destination directory. Defaults to
 \code{\link[=woa_cache_dir]{woa_cache_dir()}}.}
 
-\item{force}{Logical. If \code{TRUE}, re-download even if the file exists.
+\item{force}{Logical. If \code{TRUE}, download files again even if they are
+cached. A cached file is replaced only once its new copy is complete.
 Default \code{FALSE}.}
 
-\item{quiet}{Logical. Suppress download progress. Default \code{FALSE}.}
+\item{quiet}{Logical. Suppress messages and download progress. Default
+\code{FALSE}.}
 }
 \value{
-Character vector of paths to downloaded .nc files.
+Character vector of paths to downloaded .nc files. The files have
+NOAA's names, except that oxygen saturation has \code{o2sat} in place of \code{O}
+(such as \code{woa23_all_o2sat00_01.nc}). On disks that ignore case, NOAA's name
+would be the same as that of the dissolved oxygen file.
 }
 \description{
-Download World Ocean Atlas 2023 NetCDF files from the NCEI THREDDS server.
+Download World Ocean Atlas 2023 NetCDF files from NOAA's NCEI archive,
+\url{https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/}.
 Files are cached in \code{\link[=woa_cache_dir]{woa_cache_dir()}} (or a user-supplied \code{output_dir}) and
-skipped on subsequent calls unless \code{force = TRUE}.
+not downloaded again unless \code{force = TRUE} or the cached file is incomplete.
 }
 \details{
-On first use of the persistent cache in an interactive session, the function
-prompts for consent to write to user filespace (per CRAN Repository Policy).
-When the \code{curl} package is available, the estimated size of each remote
-file is reported before downloading. A full set of WOA files can be many
-gigabytes — supply \code{output_dir} to direct the cache elsewhere (HPC scratch,
-external drive, etc.).
+The first time you use the default cache in an interactive session, you're
+asked for permission to save files there. The size of each file is reported
+before it is downloaded. A full set of WOA files can be many gigabytes —
+supply \code{output_dir} to direct the cache elsewhere (HPC scratch, external
+drive, etc.).
 }
+\section{Incomplete files and failed downloads}{
+
+Before a cached file is used, its size is compared with the size on the
+server. If the cached file is smaller, it is incomplete and is downloaded
+again. If the server gives no size within 5 seconds, the cached file is used
+without this check, and a message says so (unless \code{quiet = TRUE}). If you
+then can't open it, download it again with \code{force = TRUE}.
+
+A download stops with an error if the server can't be reached within 15
+seconds or sends nothing for 60 seconds. There is no limit on the total
+time, so a large file on a slow connection can finish.
+
+If a download fails, run the same call again, later if the server is down.
+Files that finished are kept in the cache. A file that failed starts again
+from the beginning. A cached file is replaced only once its new copy is
+complete and is a netCDF file, not a web page such as a maintenance notice.
+So if a download with \code{force = TRUE} fails, you can still use the
+cached file by calling \code{woa_download()} without \code{force}.
+
+Until it is complete, a download has a name ending in \code{.part}. If R is
+closed or crashes during a download, that file stays in the folder. You can
+delete it once no other R session is downloading there.
+}
+
 \section{Reading the files}{
 
 Describe a downloaded file with \code{\link[=as_proxy]{as_proxy()}}, naming the field's variable,

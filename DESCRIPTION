@@ -1,6 +1,6 @@
 Package: ocean3d
 Title: Three-Dimensional Marine Spatial Analysis
-Version: 0.1.2.9005
+Version: 0.1.2.9006
 Authors@R: c(
     person("Jay", "Matsushiba", , "hello@jmatsushiba.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0003-0496-9188")),
@@ -15,7 +15,7 @@ URL: https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d, https://ma
 BugReports: https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues
 License: GPL-3
 Imports:
-    curl,
+    curl (>= 4.3.3),
     glue,
     magrittr,
     methods,

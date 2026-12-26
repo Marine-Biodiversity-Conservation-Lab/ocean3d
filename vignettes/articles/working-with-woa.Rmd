@@ -61,7 +61,9 @@ You choose the file with three arguments:
 Together, these make up the file name,
 `woa23_{decade}_{code}{period}_{resolution}.nc`: here `decav` (the average of
 all decades, the default for temperature), `t` (temperature), `00` (annual)
-and `04` (0.25°).
+and `04` (0.25°). Oxygen saturation files have `o2sat` as the code instead of
+NOAA's `O`, so that they can't be mistaken for dissolved oxygen files (`o`) on
+computers that ignore case in file names.
 
 ## What a file holds
 
