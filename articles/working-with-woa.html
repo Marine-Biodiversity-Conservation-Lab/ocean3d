@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9005</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9006</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,7 +124,10 @@ each file’s size before downloading it.</li>
 <code>woa23_{decade}_{code}{period}_{resolution}.nc</code>: here
 <code>decav</code> (the average of all decades, the default for
 temperature), <code>t</code> (temperature), <code>00</code> (annual) and
-<code>04</code> (0.25°).</p>
+<code>04</code> (0.25°). Oxygen saturation files have <code>o2sat</code>
+as the code instead of NOAA’s <code>O</code>, so that they can’t be
+mistaken for dissolved oxygen files (<code>o</code>) on computers that
+ignore case in file names.</p>
 </div>
 <div class="section level2">
 <h2 id="what-a-file-holds">What a file holds<a class="anchor" aria-label="anchor" href="#what-a-file-holds"></a>

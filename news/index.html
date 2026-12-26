@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">ocean3d</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9005</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.2.9006</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -321,6 +321,17 @@
 <li>Files whose time bounds are back to back (one interval ends where the next starts, as in monthly means) no longer print CFtime’s “Offsets not monotonically increasing” warning in point and buffer extraction. Time bounds that don’t contain their time step still stop buffer extraction with an error (<a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/113" class="external-link">#113</a>).</li>
 <li>The <code>axis</code> and <code>standard_name</code> attributes of ordinary dimension coordinates are now read when longitude, latitude, depth and time are detected in point, buffer and track extraction. Files whose dimension names don’t say which axis is which (such as <code>x</code> labelled latitude) used to be read along the wrong axes without a warning, and an <code>altitude</code> dimension with <code>axis = "Z"</code> stopped with an “Unrecognised non-singleton dimension” error unless <code>depth_dim</code> was given (<a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/93" class="external-link">#93</a>).</li>
 <li>Curvilinear grids, such as native NEMO output with two-dimensional <code>nav_lon</code> / <code>nav_lat</code> coordinates, now stop with an error when those coordinates are identified only by their units (<code>degrees_east</code>, <code>degrees_north</code>). They used to be read with the grid indices as longitude and latitude. Regrid such data to a regular longitude/latitude grid first (<a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/93" class="external-link">#93</a>).</li>
+<li>
+<code><a href="../reference/woa_download.html">woa_download()</a></code> no longer hangs when NOAA’s server doesn’t answer (<a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/215" class="external-link">#215</a>):
+<ul><li>A cached file is returned within about 5 seconds if the server doesn’t give its size, with a message that it wasn’t checked. Before, the call could wait for minutes.</li>
+<li>Files now come from NOAA’s archive (<a href="https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/" class="external-link uri">https://www.ncei.noaa.gov/data/oceans/woa/WOA23/DATA/</a>), because the server used before was down. Files already in the cache are still used.</li>
+<li>A download stops with an error if the server can’t be reached within 15 seconds or sends nothing for 60 seconds. The error gives the reason for each file. Slow downloads aren’t cut off.</li>
+<li>When several files are downloaded at once, a server error page is no longer saved as a <code>.nc</code> file, and <code>force = TRUE</code> replaces complete files. Before, it left them as they were.</li>
+<li>A download is saved only if it is a netCDF file, so a web page such as a maintenance notice gives an error instead.</li>
+<li>A cached file is replaced only once its new copy is complete. Before, it was deleted if the download failed.</li>
+<li>A cached file is downloaded again if it is smaller than on the server, even by one byte. Before, differences under 1 MB weren’t noticed, and a file larger than on the server was also replaced.</li>
+<li>Oxygen saturation files are now saved with <code>o2sat</code> in place of <code>O</code> in the name, such as <code>woa23_all_o2sat00_01.nc</code>. On disks that ignore case (the default on macOS and Windows), the old name was the same as that of the dissolved oxygen file, so one could be returned for the other. Oxygen saturation files saved under the old name are no longer used, and are downloaded again.</li>
+</ul></li>
 </ul></div>
 <div class="section level3">
 <h3 id="minor-improvements-development-version">Minor improvements<a class="anchor" aria-label="anchor" href="#minor-improvements-development-version"></a></h3>
@@ -333,6 +344,7 @@
 <div class="section level3">
 <h3 id="dependencies-development-version">Dependencies<a class="anchor" aria-label="anchor" href="#dependencies-development-version"></a></h3>
 <ul><li>CFtime (&gt;= 1.7.3) is now imported, for decoding CF time units.</li>
+<li>curl 4.3.3 or later is now needed, for <code><a href="../reference/woa_download.html">woa_download()</a></code>.</li>
 </ul></div>
 </div>
     <div class="section level2">
