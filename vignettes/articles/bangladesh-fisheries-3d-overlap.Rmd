@@ -263,8 +263,8 @@ seafloor <- terra::clamp(-seafloor, lower = 0)
 grid. Depth limits are lists, and every entry narrows the envelope — per cell
 the deepest `depth_min` and the shallowest `depth_max` are used. Passing
 `seafloor` as a second `depth_max` is what keeps a species or fishery from
-extending below the actual bathymetry, and drops cells where the seafloor is shallower
-than the shallowest depth the animal occupies.
+extending below the actual bathymetry, and drops cells where the seafloor is
+shallower than the shallowest depth the animal occupies.
 
 `vect_to_envelope()` works one polygon at a time, so we loop with `lapply()`.
 
