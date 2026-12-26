@@ -404,6 +404,9 @@ species' 3D volume the fishery actually overlaps). The gap between them is
 the depth refuge: `depth_refuge = 1 - volume_overlap_prop / area_overlap_prop`
 (0 = no refuge, the 3D overlap matches the 2D footprint; close to 1 = strong
 refuge, the species shares the map with the fishery but sits below it).
+It is negative where the fishery overlaps a larger share of the species'
+volume than of its footprint, for example when the fishery covers the deeper
+cells of the species' range.
 
 ```{r depth-refuge}
 # For each species x fishery pair, compare the 2D (area) overlap with the
