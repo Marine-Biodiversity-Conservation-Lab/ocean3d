@@ -120,12 +120,14 @@ species_names <- c(
 )
 
 # Read only these species, where they are extant (presence 1), native or
-# reintroduced (origin 1 and 2), and resident or seasonal (seasonal 1 to 3)
+# reintroduced (origin 1 and 2), and resident or seasonal (seasonal 1 to 3).
+# Then clip them to the study area. st_set_agr() stops a warning from
+# st_intersection().
 layer_name <- sf::st_layers(iucn_shp)$name[1]
 ranges <- sf::st_read(
   iucn_shp,
   query = paste0(
-    "SELECT sci_name FROM \"", layer_name, "\" WHERE sci_name IN (",
+    "SELECT sci_name AS name FROM \"", layer_name, "\" WHERE sci_name IN (",
     paste0("'", species_names, "'", collapse = ", "),
     ") AND presence = 1 AND origin IN (1, 2) AND seasonal IN (1, 2, 3)"
   ),
@@ -134,43 +136,43 @@ ranges <- sf::st_read(
 ) |>
   sf::st_make_valid() |>
   sf::st_crop(sf::st_bbox(eez)) |>
-  sf::st_transform(sea_crs)
+  sf::st_transform(sea_crs) |>
+  sf::st_set_agr("constant") |>
+  sf::st_intersection(study_area)
 
-# One polygon per species, clipped to the study area
-species_polygons <- lapply(species_names, function(name) {
-  sf::st_geometry(ranges)[ranges$sci_name == name] |>
-    sf::st_union() |>
-    sf::st_intersection(study_area)
-})
-
+# The depth limits from the species' Red List assessments
 assessments <- fetch_species_assessments(
   api_key = Sys.getenv("IUCN_REDLIST_KEY"),
   species_names = species_names
 )
-rows <- match(species_names, assessments$scientific_name)
-
-species <- sf::st_sf(
-  name = species_names,
-  depth_min = assessments$upper_depth_limit[rows],
-  depth_max = assessments$lower_depth_limit[rows],
-  geometry = do.call(c, species_polygons)
+depth_limits <- data.frame(
+  name = assessments$scientific_name,
+  depth_min = assessments$upper_depth_limit,
+  depth_max = assessments$lower_depth_limit
 )
+
+# Add the depth limits to the polygons, matched by species name
+species <- merge(ranges, depth_limits, by = "name") |>
+  sf::st_set_agr("constant")
 sf::st_drop_geometry(species)
 ```
 
 ```
 #>                   name depth_min depth_max
-#> 1 Scoliodon laticaudus        10        75
+#> 1 Eridacnis radcliffei        71       766
 #> 2      Rhincodon typus         0      1928
-#> 3 Eridacnis radcliffei        71       766
+#> 3 Scoliodon laticaudus        10        75
 ```
 
-To follow along without an API key, leave out `assessments` and `rows` and
-enter these depth limits in `sf::st_sf()`:
+`species` has one polygon per species. To follow along without an API key,
+leave out `assessments` and enter the depth limits by hand:
 
 ```r
+depth_limits <- data.frame(
+  name = c("Scoliodon laticaudus", "Rhincodon typus", "Eridacnis radcliffei"),
   depth_min = c(10, 0, 71),
-  depth_max = c(75, 1928, 766),
+  depth_max = c(75, 1928, 766)
+)
 ```
 
 If an assessment has no depth limits, `fill_missing_depths()` fills them with
@@ -183,31 +185,31 @@ filled value is `NaN`.
 The three gears are an ellipse and two rectangles, with invented depth ranges.
 
 ```{r gears}
-# Shapes are drawn in km from the centre of the projection
-rectangle <- function(xmin, xmax, ymin, ymax) {
-  box <- sf::st_bbox(c(xmin = xmin, ymin = ymin, xmax = xmax, ymax = ymax) *
-                       1000)
-  sf::st_as_sfc(box)[[1]]
-}
-ellipse <- function(x, y, x_radius, y_radius) {
-  angle <- c(seq(0, 2 * pi, length.out = 100)[-100], 0)
-  sf::st_polygon(list(cbind(x + x_radius * cos(angle),
-                            y + y_radius * sin(angle)) * 1000))
-}
+# Coordinates are in metres from the centre of the projection.
+# Gear A is an ellipse, drawn as points around its edge that end at the start.
+angle <- seq(0, 2 * pi, length.out = 100)
+angle[100] <- 0
+ellipse_edge <- cbind(35000 + 85000 * cos(angle), 20000 + 150000 * sin(angle))
+gear_a_shape <- sf::st_sfc(sf::st_polygon(list(ellipse_edge)), crs = sea_crs)
 
+# Gears B and C are rectangles
+gear_b_shape <- sf::st_as_sfc(sf::st_bbox(
+  c(xmin = -20000, xmax = 130000, ymin = 95000, ymax = 145000), crs = sea_crs
+))
+gear_c_shape <- sf::st_as_sfc(sf::st_bbox(
+  c(xmin = -60000, xmax = 120000, ymin = 5000, ymax = 70000), crs = sea_crs
+))
+
+# Clip the shapes to the study area and put them in one table
+gear_shapes <- c(gear_a_shape, gear_b_shape, gear_c_shape) |>
+  sf::st_intersection(study_area)
 gears <- sf::st_sf(
   name = c("Gear A", "Gear B", "Gear C"),
   depth_min = c(0, 0, 90),
   depth_max = c(30, 65, 600),
-  geometry = sf::st_sfc(
-    ellipse(35, 20, 85, 150),
-    rectangle(-20, 130, 95, 145),
-    rectangle(-60, 120, 5, 70),
-    crs = sea_crs
-  )
+  geometry = gear_shapes
 ) |>
-  sf::st_set_agr("constant") |>
-  sf::st_intersection(study_area)
+  sf::st_set_agr("constant")
 sf::st_drop_geometry(gears)
 ```
 
@@ -218,23 +220,20 @@ sf::st_drop_geometry(gears)
 #> 3 Gear C        90       600
 ```
 
-To use real fisheries, replace `gears` with your own polygons, one row per gear
-with a unique name, and the same three columns:
+To use real fisheries, read your own polygons in place of the three shapes, for
+example:
 
 ```r
-gears <- sf::st_read("data/my_gears.shp") |>
+gear_a_shape <- sf::st_read("data/my_gear.shp") |>
+  sf::st_geometry() |>
   sf::st_transform(sea_crs) |>
-  sf::st_set_agr("constant") |>
-  sf::st_intersection(study_area)
-gears <- sf::st_sf(
-  sf::st_drop_geometry(gears)[c("name", "depth_min", "depth_max")],
-  geometry = sf::st_geometry(gears)
-)
+  sf::st_union()
 ```
 
-The rest of the code then uses your gears. Step 4c maps the first three, so
-change the pairs there if you have fewer or want others. Also change the
-"made-up" labels and captions in the figures.
+Then change the names and depths in `gears`. If you change a name, also change
+it wherever the code below uses it, for example `"Gear A"`. If you add or
+remove a gear, add or remove its lines in Steps 2 to 4. Change the "made-up"
+labels and captions in the figures too.
 
 ```{r input-maps}
 land <- terra::ifel(bathy >= 0, 1, NA) |>
@@ -264,17 +263,17 @@ map_layers <- list(
   )
 )
 
-shapes <- rbind(cbind(species, type = "Species range (IUCN)"),
-                cbind(gears, type = "Made-up gear footprint"))
-shapes$name <- factor(shapes$name, levels = shapes$name)
-shapes$type <- factor(shapes$type, levels = unique(shapes$type))
-
-fig1 <- ggplot(shapes) +
-  geom_sf(aes(fill = type), colour = NA, alpha = 0.7) +
+fig1 <- ggplot() +
+  geom_sf(data = species, aes(fill = "Species range (IUCN)"),
+          colour = NA, alpha = 0.7) +
+  geom_sf(data = gears, aes(fill = "Made-up gear footprint"),
+          colour = NA, alpha = 0.7) +
   geom_sf(data = contours, colour = "grey30", linewidth = 0.2) +
-  facet_wrap(~name) +
+  facet_wrap(~factor(name, levels = c(species_names, gears$name))) +
   scale_fill_manual(values = c("Species range (IUCN)" = col_species,
                                "Made-up gear footprint" = col_gear),
+                    breaks = c("Species range (IUCN)",
+                               "Made-up gear footprint"),
                     name = NULL) +
   map_layers
 
@@ -295,39 +294,80 @@ Specialist Group, The IUCN Red List of Threatened Species,
 ## Step 2: Build the 3D ranges
 
 `vect_to_envelope()` turns a polygon and its depth limits into a
-`SpatEnvelope`: a raster with the shallowest and deepest depth in each cell.
-`depth_max` takes a list, and the shallowest value in each cell is used.
-Passing `seafloor` in that list cuts the range off at the seafloor, and drops
-cells where the seafloor is shallower than `depth_min`.
+`SpatEnvelope`: a raster with the shallowest and deepest depth in each cell. We
+start with the Spadenose Shark:
+
+```{r build-first}
+spadenose <- species[species$name == "Scoliodon laticaudus", ]
+
+spadenose_env <- vect_to_envelope(
+  polygon = spadenose,
+  template = study_grid,
+  depth_min = spadenose$depth_min,
+  depth_max = list(spadenose$depth_max, seafloor)
+)
+```
+
+- `polygon` is the species' range on the map.
+- `template` is the grid to put the range on.
+- `depth_min` is the shallowest depth of the species.
+- `depth_max` is a list of two limits: the deepest depth of the species, and the
+  seafloor. The shallower one is used in each cell, so the range stops at the
+  seafloor. Cells where the seafloor is shallower than `depth_min` are dropped.
+
+The other two species and the three gears work the same way:
 
 ```{r build}
-build_envelopes <- function(shapes) {
-  envelopes <- lapply(seq_len(nrow(shapes)), function(i) {
-    vect_to_envelope(
-      polygon = shapes[i, ],
-      template = study_grid,
-      depth_min = list(shapes$depth_min[i]),
-      depth_max = list(shapes$depth_max[i], seafloor)
-    )
-  })
-  setNames(envelopes, shapes$name)
-}
+whale_shark <- species[species$name == "Rhincodon typus", ]
+whale_shark_env <- vect_to_envelope(
+  polygon = whale_shark,
+  template = study_grid,
+  depth_min = whale_shark$depth_min,
+  depth_max = list(whale_shark$depth_max, seafloor)
+)
 
-species_env <- build_envelopes(species)
-gear_env <- build_envelopes(gears)
+catshark <- species[species$name == "Eridacnis radcliffei", ]
+catshark_env <- vect_to_envelope(
+  polygon = catshark,
+  template = study_grid,
+  depth_min = catshark$depth_min,
+  depth_max = list(catshark$depth_max, seafloor)
+)
+
+gear_a <- gears[gears$name == "Gear A", ]
+gear_a_env <- vect_to_envelope(
+  polygon = gear_a,
+  template = study_grid,
+  depth_min = gear_a$depth_min,
+  depth_max = list(gear_a$depth_max, seafloor)
+)
+
+gear_b <- gears[gears$name == "Gear B", ]
+gear_b_env <- vect_to_envelope(
+  polygon = gear_b,
+  template = study_grid,
+  depth_min = gear_b$depth_min,
+  depth_max = list(gear_b$depth_max, seafloor)
+)
+
+gear_c <- gears[gears$name == "Gear C", ]
+gear_c_env <- vect_to_envelope(
+  polygon = gear_c,
+  template = study_grid,
+  depth_min = gear_c$depth_min,
+  depth_max = list(gear_c$depth_max, seafloor)
+)
 ```
 
 The IUCN depth limits of the Pygmy Ribbontail Catshark start at 71 m, so the
 part of its polygon where the seafloor is shallower than that is dropped:
 
 ```{r cut-off}
-# Horizontal area of an envelope, in km²
-area_km2 <- function(envelope) {
-  terra::expanse(envelope[["depth_min"]], unit = "km")$area
-}
+# Areas in km²
+polygon_area <- as.numeric(sf::st_area(catshark)) / 1e6
+envelope_area <- terra::expanse(catshark_env[["depth_min"]], unit = "km")$area
 
-round(c(polygon = as.numeric(sf::st_area(species[3, ])) / 1e6,
-        envelope = area_km2(species_env[["Eridacnis radcliffei"]])))
+round(c(polygon = polygon_area, envelope = envelope_area))
 ```
 
 ```
@@ -337,68 +377,102 @@ round(c(polygon = as.numeric(sf::st_area(species[3, ])) / 1e6,
 
 ## Step 3: Intersect and summarise the overlap
 
-For one pair, `intersect_3d()` returns the depths the species and the gear
-share in each cell, and `volume()` measures them in km³.
-
-```{r one-pair}
-# The Whale Shark and the first gear, Gear A
-whale_shark <- species_env[["Rhincodon typus"]]
-first_gear <- gear_env[[1]]
-
-round(c(species = volume(whale_shark),
-        gear = volume(first_gear),
-        shared = volume(intersect_3d(whale_shark, first_gear))))
-```
-
-```
-#> species    gear  shared
-#>   73699    1174    1174
-```
-
-For every pair, we compare two shares of the species' range in the study area:
+We compare two shares of a species' range in the study area:
 
 - **2D share**: how much of its area on the map the gear covers, ignoring depth
 - **3D share**: how much of its volume the gear overlaps
 
-For the 2D share, we build the ranges again with no depth limits, so they
-include every sea cell in the polygons.
+### 3a: One pair
+
+We start with the Whale Shark and the made-up Gear A. The 2D share comes from
+the two polygons:
+
+```{r one-pair-2d}
+shared_polygon <- sf::st_intersection(whale_shark, gear_a)
+
+shared_area <- as.numeric(sf::st_area(shared_polygon))
+species_area <- as.numeric(sf::st_area(whale_shark))
+
+round(100 * shared_area / species_area, 1)
+```
+
+```
+#> [1] 36.8
+```
+
+The 3D share comes from the two envelopes. `intersect_3d()` returns the depths
+that both use in each cell, and `volume()` measures them in km³:
+
+```{r one-pair-3d}
+shared_env <- intersect_3d(whale_shark_env, gear_a_env)
+
+shared_volume <- volume(shared_env)
+species_volume <- volume(whale_shark_env)
+
+round(100 * shared_volume / species_volume, 1)
+```
+
+```
+#> [1] 1.6
+```
+
+### 3b: All pairs
+
+Now we repeat this for every pair and save the shares in a table. The lists let
+us look up an envelope by its name.
 
 ```{r all-pairs}
-no_limits <- function(shapes) transform(shapes, depth_min = 0, depth_max = Inf)
-species_2d <- build_envelopes(no_limits(species))
-gear_2d <- build_envelopes(no_limits(gears))
+species_envs <- list(
+  "Scoliodon laticaudus" = spadenose_env,
+  "Rhincodon typus" = whale_shark_env,
+  "Eridacnis radcliffei" = catshark_env
+)
+gear_envs <- list(
+  "Gear A" = gear_a_env,
+  "Gear B" = gear_b_env,
+  "Gear C" = gear_c_env
+)
 
-pairs <- expand.grid(gear = gears$name, species = species$name,
-                     stringsAsFactors = FALSE)[, c("species", "gear")]
+# One row per pair, to fill in
+overlap <- data.frame(
+  species = rep(names(species_envs), each = length(gear_envs)),
+  gear = rep(names(gear_envs), times = length(species_envs)),
+  percent_2d = NA,
+  percent_3d = NA
+)
 
-shares <- lapply(seq_len(nrow(pairs)), function(i) {
-  species_name <- pairs$species[i]
-  gear_name <- pairs$gear[i]
-  sp_2d <- species_2d[[species_name]]
-  sp_3d <- species_env[[species_name]]
+for (i in seq_len(nrow(overlap))) {
+  species_name <- overlap$species[i]
+  gear_name <- overlap$gear[i]
 
-  data.frame(
-    percent_2d = 100 * area_km2(intersect_3d(sp_2d, gear_2d[[gear_name]])) /
-      area_km2(sp_2d),
-    percent_3d = 100 * volume(intersect_3d(sp_3d, gear_env[[gear_name]])) /
-      volume(sp_3d)
-  )
-})
-overlap <- cbind(pairs, round(do.call(rbind, shares), 1))
+  # 2D share, from the polygons. sum() gives 0 if they don't overlap.
+  species_polygon <- species[species$name == species_name, ]
+  gear_polygon <- gears[gears$name == gear_name, ]
+  shared_polygon <- sf::st_intersection(species_polygon, gear_polygon)
+  shared_area <- sum(as.numeric(sf::st_area(shared_polygon)))
+  species_area <- as.numeric(sf::st_area(species_polygon))
+  overlap$percent_2d[i] <- round(100 * shared_area / species_area, 1)
+
+  # 3D share, from the envelopes
+  species_env <- species_envs[[species_name]]
+  shared_env <- intersect_3d(species_env, gear_envs[[gear_name]])
+  overlap$percent_3d[i] <- round(100 * volume(shared_env) / volume(species_env),
+                                 1)
+}
 overlap
 ```
 
 ```
 #>                species   gear percent_2d percent_3d
-#> 1 Scoliodon laticaudus Gear A       26.2       22.0
-#> 2 Scoliodon laticaudus Gear B       18.1       29.4
-#> 3 Scoliodon laticaudus Gear C        2.3        0.0
-#> 4      Rhincodon typus Gear A       37.4        1.6
-#> 5      Rhincodon typus Gear B        7.2        0.5
-#> 6      Rhincodon typus Gear C       11.3        2.5
-#> 7 Eridacnis radcliffei Gear A       43.4        0.0
-#> 8 Eridacnis radcliffei Gear B       10.7        0.0
-#> 9 Eridacnis radcliffei Gear C       26.6       47.5
+#> 1 Scoliodon laticaudus Gear A       25.1       22.0
+#> 2 Scoliodon laticaudus Gear B       19.6       29.4
+#> 3 Scoliodon laticaudus Gear C        1.7        0.0
+#> 4      Rhincodon typus Gear A       36.8        1.6
+#> 5      Rhincodon typus Gear B        6.9        0.5
+#> 6      Rhincodon typus Gear C       10.7        2.5
+#> 7 Eridacnis radcliffei Gear A       43.6        0.0
+#> 8 Eridacnis radcliffei Gear B        9.7        0.0
+#> 9 Eridacnis radcliffei Gear C       26.9       47.5
 ```
 
 These percentages describe made-up gears, so they are not results for these
@@ -410,10 +484,10 @@ The two shares can be close or very different:
   Shark's area but overlaps 2% of its volume, because the gear works in the top
   30 m and the species' depth limit is 1928 m. If the gear were real, the deeper
   water would be a **depth refuge** from it.
-- **On the map only.** The made-up Gear A covers 43% of the Pygmy Ribbontail
+- **On the map only.** The made-up Gear A covers 44% of the Pygmy Ribbontail
   Catshark's area, but the species' depth range starts at 71 m, so they share no
   water.
-- **Similar in both.** The made-up Gear A covers 26% of the Spadenose Shark's
+- **Similar in both.** The made-up Gear A covers 25% of the Spadenose Shark's
   area and overlaps 22% of its volume. This doesn't mean the gear would reach
   most of the water in the cells they share: it would reach less than half. The
   shares are close because about half of the species' area is shallower than
@@ -437,38 +511,48 @@ Depth profiles like those in Figure 5 show which case applies to a pair.
 
 ### 4a: Number of gears overlapping each species
 
-`intersects_3d()` returns `TRUE` in cells where two ranges share depth. Adding
-up the results for all the gears gives the number that overlap the species in
+`intersects_3d()` returns `TRUE` in cells where two ranges share depth and
+`FALSE` where they don't. R counts `TRUE` as 1 and `FALSE` as 0, so adding up
+the results for the three gears gives the number that overlap the species in
 each cell.
 
 ```{r gears-per-species}
-# For each range in x, how many of the ranges in y share depth with it
-count_overlaps <- function(x, y) {
-  counts <- lapply(x, function(range) {
-    n <- sum(terra::rast(lapply(y, function(other) {
-      intersects_3d(range, other)
-    })), na.rm = TRUE)
-    # Keep the cells where the range itself is present
-    terra::mask(n, volume(range, per_cell = TRUE))
-  })
-  terra::as.factor(terra::rast(counts))
-}
+spadenose_count <- intersects_3d(spadenose_env, gear_a_env) +
+  intersects_3d(spadenose_env, gear_b_env) +
+  intersects_3d(spadenose_env, gear_c_env)
 
-# One colour for each count from 0 to n_max
-plot_counts <- function(counts, n_max, legend_title) {
-  blues <- colorRampPalette(c("#d9e8fb", "#8fbdf2", "#257de0", "#0f3f7d"))
-  ggplot() +
-    geom_spatraster(data = counts, maxcell = Inf) +
-    facet_wrap(~lyr) +
-    scale_fill_manual(
-      values = setNames(blues(n_max + 1), 0:n_max),
-      name = legend_title, na.translate = FALSE
-    ) +
-    map_layers
-}
+whale_shark_count <- intersects_3d(whale_shark_env, gear_a_env) +
+  intersects_3d(whale_shark_env, gear_b_env) +
+  intersects_3d(whale_shark_env, gear_c_env)
 
-fig2 <- plot_counts(count_overlaps(species_env, gear_env),
-                    n_max = nrow(gears), "Number of made-up gears")
+catshark_count <- intersects_3d(catshark_env, gear_a_env) +
+  intersects_3d(catshark_env, gear_b_env) +
+  intersects_3d(catshark_env, gear_c_env)
+
+# Keep only the cells where the species is present. volume(per_cell = TRUE)
+# gives a raster that is NA in the other cells.
+spadenose_count <- terra::mask(spadenose_count,
+                               volume(spadenose_env, per_cell = TRUE))
+whale_shark_count <- terra::mask(whale_shark_count,
+                                 volume(whale_shark_env, per_cell = TRUE))
+catshark_count <- terra::mask(catshark_count,
+                              volume(catshark_env, per_cell = TRUE))
+
+# One layer per species, with the counts as categories for the legend
+gears_per_species <- c(spadenose_count, whale_shark_count, catshark_count)
+names(gears_per_species) <- species_names
+gears_per_species <- terra::as.factor(gears_per_species)
+
+# One colour per count. Add colours if you have more than three gears.
+count_colours <- c("0" = "#d9e8fb", "1" = "#8fbdf2", "2" = "#257de0",
+                   "3" = "#0f3f7d")
+
+fig2 <- ggplot() +
+  geom_spatraster(data = gears_per_species, maxcell = Inf) +
+  facet_wrap(~lyr) +
+  scale_fill_manual(values = count_colours, name = "Number of made-up gears",
+                    na.translate = FALSE) +
+  map_layers
 ggsave("figures/gears-per-species.png", fig2, width = 7, height = 4.4,
        dpi = 170, bg = "white")
 fig2
@@ -483,11 +567,36 @@ the species are at different depths.
 
 ### 4b: Number of species overlapping each gear
 
-The same function with the inputs swapped counts the species for each gear.
+Here we add up the three species for each gear.
 
 ```{r species-per-gear}
-fig3 <- plot_counts(count_overlaps(gear_env, species_env),
-                    n_max = nrow(species), "Number of species")
+gear_a_count <- intersects_3d(spadenose_env, gear_a_env) +
+  intersects_3d(whale_shark_env, gear_a_env) +
+  intersects_3d(catshark_env, gear_a_env)
+
+gear_b_count <- intersects_3d(spadenose_env, gear_b_env) +
+  intersects_3d(whale_shark_env, gear_b_env) +
+  intersects_3d(catshark_env, gear_b_env)
+
+gear_c_count <- intersects_3d(spadenose_env, gear_c_env) +
+  intersects_3d(whale_shark_env, gear_c_env) +
+  intersects_3d(catshark_env, gear_c_env)
+
+# Keep only the cells where the gear is present
+gear_a_count <- terra::mask(gear_a_count, volume(gear_a_env, per_cell = TRUE))
+gear_b_count <- terra::mask(gear_b_count, volume(gear_b_env, per_cell = TRUE))
+gear_c_count <- terra::mask(gear_c_count, volume(gear_c_env, per_cell = TRUE))
+
+species_per_gear <- c(gear_a_count, gear_b_count, gear_c_count)
+names(species_per_gear) <- c("Gear A", "Gear B", "Gear C")
+species_per_gear <- terra::as.factor(species_per_gear)
+
+fig3 <- ggplot() +
+  geom_spatraster(data = species_per_gear, maxcell = Inf) +
+  facet_wrap(~lyr) +
+  scale_fill_manual(values = count_colours, name = "Number of species",
+                    na.translate = FALSE) +
+  map_layers
 ggsave("figures/species-per-gear.png", fig3, width = 7, height = 4.4,
        dpi = 170, bg = "white")
 fig3
@@ -501,36 +610,43 @@ alt="Three maps, one per made-up gear, coloured by the number of sharks sharing 
 ### 4c: Individual pairs with a depth profile
 
 These maps show where a species and a gear are present and where they share
-depth. The dashed line marks the depth profile in Figure 5.
+depth, for three of the pairs. The dashed line marks the depth profile in
+Figure 5.
 
 ```{r pair-maps}
-shown <- data.frame(
-  species = c("Rhincodon typus", "Eridacnis radcliffei",
-              "Scoliodon laticaudus", "Eridacnis radcliffei"),
-  gear = gears$name[c(1, 1, 2, 3)]
-)
-shown$label <- paste(shown$species, "and", shown$gear)
-
 categories <- c("Species only", "Made-up gear only", "Both, no shared depth",
                 "Shared depth")
-category_colours <- setNames(
-  c(col_species, col_gear, "#8e5bb5", col_shared), categories
+category_colours <- c(
+  "Species only" = col_species,
+  "Made-up gear only" = col_gear,
+  "Both, no shared depth" = "#8e5bb5",
+  "Shared depth" = col_shared
 )
 
-pair_maps <- lapply(seq_len(nrow(shown)), function(i) {
-  sp <- species_env[[shown$species[i]]]
-  gear <- gear_env[[shown$gear[i]]]
-  has_species <- !is.na(volume(sp, per_cell = TRUE))
-  has_gear <- !is.na(volume(gear, per_cell = TRUE))
-  has_shared <- !is.na(volume(intersect_3d(sp, gear), per_cell = TRUE))
+# A map of the four categories for one species and one gear
+map_pair <- function(species_env, gear_env) {
+  shared_env <- intersect_3d(species_env, gear_env)
 
-  # 1 species only, 2 gear only, 3 both, 4 shared depth, NA neither
-  code <- has_species + 2 * has_gear + has_shared
-  code <- terra::subst(code, 0, NA)
-  levels(code) <- data.frame(id = 1:4, category = categories)
-  code
-})
-pair_maps <- setNames(terra::rast(pair_maps), shown$label)
+  # TRUE (1) in cells where each is present, FALSE (0) elsewhere
+  has_species <- !is.na(volume(species_env, per_cell = TRUE))
+  has_gear <- !is.na(volume(gear_env, per_cell = TRUE))
+  has_shared <- !is.na(volume(shared_env, per_cell = TRUE))
+
+  # 0 neither, 1 species only, 2 gear only, 3 both, 4 both with shared depth
+  pair_map <- has_species + 2 * has_gear + has_shared
+  pair_map <- terra::subst(pair_map, 0, NA)
+  levels(pair_map) <- data.frame(id = 1:4, category = categories)
+  pair_map
+}
+
+pair_names <- c("Rhincodon typus\nand Gear A",
+                "Eridacnis radcliffei\nand Gear A",
+                "Eridacnis radcliffei\nand Gear C")
+
+pair_maps <- c(map_pair(whale_shark_env, gear_a_env),
+               map_pair(catshark_env, gear_a_env),
+               map_pair(catshark_env, gear_c_env))
+names(pair_maps) <- pair_names
 
 # The profile runs north to south, 60 km east of the centre
 profile_x <- 60000
@@ -542,53 +658,58 @@ fig4 <- ggplot() +
                     na.translate = FALSE) +
   geom_vline(xintercept = profile_x, linetype = "dashed", linewidth = 0.4) +
   map_layers
-ggsave("figures/pair-maps.png", fig4, width = 6.5, height = 10, dpi = 170,
+ggsave("figures/pair-maps.png", fig4, width = 7, height = 4.6, dpi = 170,
        bg = "white")
 fig4
 ```
 
 ![](bangladesh-overlap/pair-maps.png){width=100%
-alt="Four maps of a shark and a made-up gear, showing where they share depth"}
+alt="Three maps of a shark and a made-up gear, showing where they share depth"}
 
 **Figure 4.** Where each species and made-up gear are present, and where they
 share depth. *Eridacnis radcliffei* and Gear A overlap on the map but share no
 depth. The dashed line marks the profiles in Figure 5.
 
 ```{r pair-profiles}
-# The cells along the line, one column of the grid, inside the study area
-profile_cells <- terra::cellFromRowCol(
-  study_grid, seq_len(terra::nrow(study_grid)),
-  terra::colFromX(study_grid, profile_x)
-)
-y_km <- terra::yFromCell(study_grid, profile_cells) / 1000
+# Points along the dashed line, one per row of the study grid
+profile_y <- terra::yFromRow(study_grid, seq_len(nrow(study_grid)))
+profile_points <- cbind(profile_x, profile_y)
+y_km <- profile_y / 1000
 
-# Depth range of an envelope in each of those cells
-profile_of <- function(envelope, category, label) {
+# The depth range of an envelope at each point, for one part of the plot
+get_profile <- function(envelope, category, pair_name) {
+  depths <- terra::extract(envelope, profile_points)
   data.frame(
     y_km = y_km,
-    top = envelope[["depth_min"]][profile_cells][, 1],
-    bottom = envelope[["depth_max"]][profile_cells][, 1],
+    top = depths$depth_min,
+    bottom = depths$depth_max,
     category = category,
-    label = label
+    pair = pair_name
   )
 }
 
-profiles <- lapply(seq_len(nrow(shown)), function(i) {
-  sp <- species_env[[shown$species[i]]]
-  gear <- gear_env[[shown$gear[i]]]
-  rbind(
-    profile_of(sp, "Species only", shown$label[i]),
-    profile_of(gear, "Made-up gear only", shown$label[i]),
-    profile_of(intersect_3d(sp, gear), "Shared depth", shown$label[i])
-  )
-})
-profiles <- do.call(rbind, profiles)
+# For each pair, the species first, then the gear, then the depth they share
+profiles <- rbind(
+  get_profile(whale_shark_env, "Species only", pair_names[1]),
+  get_profile(gear_a_env, "Made-up gear only", pair_names[1]),
+  get_profile(intersect_3d(whale_shark_env, gear_a_env), "Shared depth",
+              pair_names[1]),
+  get_profile(catshark_env, "Species only", pair_names[2]),
+  get_profile(gear_a_env, "Made-up gear only", pair_names[2]),
+  get_profile(intersect_3d(catshark_env, gear_a_env), "Shared depth",
+              pair_names[2]),
+  get_profile(catshark_env, "Species only", pair_names[3]),
+  get_profile(gear_c_env, "Made-up gear only", pair_names[3]),
+  get_profile(intersect_3d(catshark_env, gear_c_env), "Shared depth",
+              pair_names[3])
+)
 profiles <- profiles[!is.na(profiles$top), ]
-profiles$label <- factor(profiles$label, levels = shown$label)
+profiles$pair <- factor(profiles$pair, levels = pair_names)
 profiles$category <- factor(profiles$category, levels = categories)
 
 seafloor_line <- data.frame(y_km = y_km,
-                            depth = seafloor[profile_cells][, 1])
+                            depth = terra::extract(seafloor,
+                                                   profile_points)[, 1])
 
 fig5 <- ggplot() +
   geom_ribbon(data = seafloor_line, fill = "grey85",
@@ -596,7 +717,7 @@ fig5 <- ggplot() +
   geom_rect(data = profiles,
             aes(xmin = y_km - 1, xmax = y_km + 1, ymin = top, ymax = bottom,
                 fill = category)) +
-  facet_wrap(~label) +
+  facet_wrap(~pair) +
   scale_fill_manual(values = category_colours, name = NULL) +
   scale_x_reverse(expand = c(0, 0)) +
   scale_y_reverse(expand = c(0, 0)) +
@@ -606,17 +727,17 @@ fig5 <- ggplot() +
   theme_minimal() +
   theme(panel.grid = element_blank(), legend.position = "bottom",
         strip.text = element_text(size = 10),
-        panel.spacing = unit(18, "pt"),
+        panel.spacing = unit(24, "pt"),
         plot.margin = margin(4, 14, 4, 4))
-ggsave("figures/pair-profiles.png", fig5, width = 7, height = 5.5, dpi = 170,
+ggsave("figures/pair-profiles.png", fig5, width = 7, height = 4, dpi = 170,
        bg = "white")
 fig5
 ```
 
 ![](bangladesh-overlap/pair-profiles.png){width=100%
-alt="Four depth profiles of a shark and a made-up gear above the seafloor"}
+alt="Three depth profiles of a shark and a made-up gear above the seafloor"}
 
-**Figure 5.** Depth profiles along the dashed line in Figure 4, for three real
+**Figure 5.** Depth profiles along the dashed line in Figure 4, for two real
 species ranges and made-up gears. The seafloor is grey. The profiles stop at
 800 m, but the Whale Shark's range goes down to 1928 m.
 
