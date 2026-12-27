@@ -17,15 +17,14 @@ knitr::opts_chunk$set(
 
 On a map, a species' range and a fishery can cover the same place even though
 the gear never reaches the depths the species uses. This article measures how
-much water they share, for three sharks and three fishing gears in the waters
-of Bangladesh.
+much water they share, for three sharks and three made-up fishing gears in the
+waters of Bangladesh. The share of a species' range that a gear overlaps can be
+much smaller in 3D than on the map, and sometimes larger.
 
 > **The fisheries are made up.** The species ranges, depth limits, seafloor and
 > study area are real, but the three gears are invented shapes with invented
-> depths. The overlap numbers show how the method works. They are not findings
-> about these species or about fishing in Bangladesh. The article uses
-> placeholder fisheries because the study it was developed for is not published
-> yet.
+> depths. The overlap numbers and maps show how the method works. They are not
+> findings about these species or about fishing in Bangladesh.
 
 ## Overview
 
@@ -54,8 +53,8 @@ built. The output and figures shown are from a run on 27 December 2026.
 A newer release of any of these can give different numbers.
 [Data sources](#data-sources) describes the files used here.
 
-The API key is optional: Step 1b also gives the depth limits to enter by hand.
-If you have a key, save it in your `.Renviron` file as `IUCN_REDLIST_KEY`, then
+Without an API key, you can enter the depth limits by hand (Step 1b). If you
+have a key, save it in your `.Renviron` file as `IUCN_REDLIST_KEY`, then
 restart R.
 
 ```{r setup}
@@ -106,8 +105,12 @@ seafloor <- terra::clamp(-bathy, lower = 0)
 
 ### 1b: Species ranges and depth limits
 
-The three species use different depths: a coastal shark, a wide-ranging one,
-and a small catshark of the outer shelf and slope.
+The three species use different depths:
+
+- **Spadenose Shark** (*Scoliodon laticaudus*), a coastal shark
+- **Whale Shark** (*Rhincodon typus*), a wide-ranging shark
+- **Pygmy Ribbontail Catshark** (*Eridacnis radcliffei*), a small shark of the
+  outer shelf and slope
 
 ```{r species}
 species_names <- c(
@@ -171,7 +174,9 @@ enter these depth limits in `sf::st_sf()`:
 ```
 
 If an assessment has no depth limits, `fill_missing_depths()` fills them with
-the mean of the genus.
+the mean of the other species of the same genus in the table. Fetch the
+assessments of those species too: with no depth limits from the genus, the
+filled value is `NaN`.
 
 ### 1c: Made-up fisheries
 
@@ -180,9 +185,9 @@ The three gears are an ellipse and two rectangles, with invented depth ranges.
 ```{r gears}
 # Shapes are drawn in km from the centre of the projection
 rectangle <- function(xmin, xmax, ymin, ymax) {
-  corners <- rbind(c(xmin, ymin), c(xmax, ymin), c(xmax, ymax), c(xmin, ymax),
-                   c(xmin, ymin))
-  sf::st_polygon(list(corners * 1000))
+  box <- sf::st_bbox(c(xmin = xmin, ymin = ymin, xmax = xmax, ymax = ymax) *
+                       1000)
+  sf::st_as_sfc(box)[[1]]
 }
 ellipse <- function(x, y, x_radius, y_radius) {
   angle <- c(seq(0, 2 * pi, length.out = 100)[-100], 0)
@@ -213,9 +218,23 @@ sf::st_drop_geometry(gears)
 #> 3 Gear C        90       600
 ```
 
-To use real fisheries, replace `gears` with your own polygons and the same
-three columns, for example
-`sf::st_read("path/to/gear_footprints.shp") |> sf::st_transform(sea_crs)`.
+To use real fisheries, replace `gears` with your own polygons, one row per gear
+with a unique name, and the same three columns:
+
+```r
+gears <- sf::st_read("data/my_gears.shp") |>
+  sf::st_transform(sea_crs) |>
+  sf::st_set_agr("constant") |>
+  sf::st_intersection(study_area)
+gears <- sf::st_sf(
+  sf::st_drop_geometry(gears)[c("name", "depth_min", "depth_max")],
+  geometry = sf::st_geometry(gears)
+)
+```
+
+The rest of the code then uses your gears. Step 4c maps the first three, so
+change the pairs there if you have fewer or want others. Also change the
+"made-up" labels and captions in the figures.
 
 ```{r input-maps}
 land <- terra::ifel(bathy >= 0, 1, NA) |>
@@ -229,11 +248,12 @@ col_species <- "#257de0"
 col_gear <- "#f47230"
 col_shared <- "#00b894"
 
-# Land and the outline of the study area, drawn over each map
+# Land, the outline of the study area and a caption, added to each map
 map_layers <- list(
   geom_sf(data = land, fill = "grey85", colour = NA),
   geom_sf(data = study_area, fill = NA, colour = "grey40", linewidth = 0.2),
   coord_sf(ylim = c(-240, 320) * 1000, expand = FALSE),
+  labs(caption = "The gears are made up. These maps are not findings."),
   theme_void(),
   theme(
     strip.text = element_text(size = 10, margin = margin(4, 0, 4, 0)),
@@ -268,7 +288,9 @@ alt="Six maps of the waters of Bangladesh: three shark ranges and three made-up 
 
 **Figure 1.** The IUCN ranges of three sharks within the EEZ of Bangladesh
 (blue), and the footprints of three made-up gears (orange). Land is grey. The
-lines are the 50, 200 and 1000 m depth contours.
+lines are the 50, 200 and 1000 m depth contours. Range polygons: IUCN SSC Shark
+Specialist Group, The IUCN Red List of Threatened Species,
+<https://www.iucnredlist.org> (see [Data sources](#data-sources)).
 
 ## Step 2: Build the 3D ranges
 
@@ -295,14 +317,13 @@ species_env <- build_envelopes(species)
 gear_env <- build_envelopes(gears)
 ```
 
-The Pygmy Ribbontail Catshark lives below 71 m, so the part of its polygon
-where the seafloor is shallower than that is dropped:
+The IUCN depth limits of the Pygmy Ribbontail Catshark start at 71 m, so the
+part of its polygon where the seafloor is shallower than that is dropped:
 
 ```{r cut-off}
 # Horizontal area of an envelope, in km²
 area_km2 <- function(envelope) {
-  cells <- !is.na(envelope[["depth_min"]])
-  sum(terra::values(terra::cellSize(cells, unit = "km") * cells))
+  terra::expanse(envelope[["depth_min"]], unit = "km")$area
 }
 
 round(c(polygon = as.numeric(sf::st_area(species[3, ])) / 1e6,
@@ -320,11 +341,13 @@ For one pair, `intersect_3d()` returns the depths the species and the gear
 share in each cell, and `volume()` measures them in km³.
 
 ```{r one-pair}
-shared <- intersect_3d(species_env[["Rhincodon typus"]], gear_env[["Gear A"]])
+# The Whale Shark and the first gear, Gear A
+whale_shark <- species_env[["Rhincodon typus"]]
+first_gear <- gear_env[[1]]
 
-round(c(species = volume(species_env[["Rhincodon typus"]]),
-        gear = volume(gear_env[["Gear A"]]),
-        shared = volume(shared)))
+round(c(species = volume(whale_shark),
+        gear = volume(first_gear),
+        shared = volume(intersect_3d(whale_shark, first_gear))))
 ```
 
 ```
@@ -334,24 +357,31 @@ round(c(species = volume(species_env[["Rhincodon typus"]]),
 
 For every pair, we compare two shares of the species' range in the study area:
 
-- **2D share**: how much of its area the gear covers, ignoring depth
+- **2D share**: how much of its area on the map the gear covers, ignoring depth
 - **3D share**: how much of its volume the gear overlaps
 
+For the 2D share, we build the ranges again with no depth limits, so they
+include every sea cell in the polygons.
+
 ```{r all-pairs}
+no_limits <- function(shapes) transform(shapes, depth_min = 0, depth_max = Inf)
+species_2d <- build_envelopes(no_limits(species))
+gear_2d <- build_envelopes(no_limits(gears))
+
 pairs <- expand.grid(gear = gears$name, species = species$name,
                      stringsAsFactors = FALSE)[, c("species", "gear")]
 
 shares <- lapply(seq_len(nrow(pairs)), function(i) {
-  sp <- species_env[[pairs$species[i]]]
-  gear <- gear_env[[pairs$gear[i]]]
-
-  # The species' cells where the gear is present, at all the species' depths.
-  # volume(per_cell = TRUE) gives a 2D raster, NA where the gear is absent.
-  within_footprint <- intersect_3d(sp, volume(gear, per_cell = TRUE))
+  species_name <- pairs$species[i]
+  gear_name <- pairs$gear[i]
+  sp_2d <- species_2d[[species_name]]
+  sp_3d <- species_env[[species_name]]
 
   data.frame(
-    percent_2d = 100 * area_km2(within_footprint) / area_km2(sp),
-    percent_3d = 100 * volume(intersect_3d(sp, gear)) / volume(sp)
+    percent_2d = 100 * area_km2(intersect_3d(sp_2d, gear_2d[[gear_name]])) /
+      area_km2(sp_2d),
+    percent_3d = 100 * volume(intersect_3d(sp_3d, gear_env[[gear_name]])) /
+      volume(sp_3d)
   )
 })
 overlap <- cbind(pairs, round(do.call(rbind, shares), 1))
@@ -360,15 +390,15 @@ overlap
 
 ```
 #>                species   gear percent_2d percent_3d
-#> 1 Scoliodon laticaudus Gear A       42.7       22.0
-#> 2 Scoliodon laticaudus Gear B       34.2       29.4
-#> 3 Scoliodon laticaudus Gear C        1.2        0.0
+#> 1 Scoliodon laticaudus Gear A       26.2       22.0
+#> 2 Scoliodon laticaudus Gear B       18.1       29.4
+#> 3 Scoliodon laticaudus Gear C        2.3        0.0
 #> 4      Rhincodon typus Gear A       37.4        1.6
 #> 5      Rhincodon typus Gear B        7.2        0.5
-#> 6      Rhincodon typus Gear C        9.9        2.5
-#> 7 Eridacnis radcliffei Gear A       58.1        0.0
-#> 8 Eridacnis radcliffei Gear B        7.1        0.0
-#> 9 Eridacnis radcliffei Gear C       38.2       47.5
+#> 6      Rhincodon typus Gear C       11.3        2.5
+#> 7 Eridacnis radcliffei Gear A       43.4        0.0
+#> 8 Eridacnis radcliffei Gear B       10.7        0.0
+#> 9 Eridacnis radcliffei Gear C       26.6       47.5
 ```
 
 These percentages describe made-up gears, so they are not results for these
@@ -376,27 +406,30 @@ species.
 
 The two shares can be close or very different:
 
-- **Large on the map, small in 3D.** Gear A covers 37% of the Whale Shark's
-  area but overlaps 2% of its volume, because the gear works in the top 30 m
-  and the species is found down to 1928 m. The deeper water is a **depth
-  refuge** from this gear.
-- **On the map only.** Gear A covers 58% of the Pygmy Ribbontail Catshark's
-  area, but the species stays below 71 m, so they share no water.
-- **Similar in both.** Gear B covers 34% of the Spadenose Shark's area and
-  overlaps 29% of its volume. The gear reaches most of the water the species
-  uses in the cells they share.
+- **Large on the map, small in 3D.** The made-up Gear A covers 37% of the Whale
+  Shark's area but overlaps 2% of its volume, because the gear works in the top
+  30 m and the species' depth limit is 1928 m. If the gear were real, the deeper
+  water would be a **depth refuge** from it.
+- **On the map only.** The made-up Gear A covers 43% of the Pygmy Ribbontail
+  Catshark's area, but the species' depth range starts at 71 m, so they share no
+  water.
+- **Similar in both.** The made-up Gear A covers 26% of the Spadenose Shark's
+  area and overlaps 22% of its volume. This doesn't mean the gear would reach
+  most of the water in the cells they share: it would reach less than half. The
+  shares are close because about half of the species' area is shallower than
+  its 10 m upper limit, so it adds area but no volume.
 
 A difference between the shares is not always caused by the gear's depth range.
 It also depends on how deep the shared cells are compared with the rest of the
 species' range:
 
-- **The 3D share can be the larger one.** Gear C covers 38% of the Pygmy
-  Ribbontail Catshark's area and overlaps 48% of its volume. It covers deep
-  cells on the slope, which hold much of the species' water.
-- **A small 3D share isn't always a refuge.** Gear B covers 7% of the Whale
-  Shark's area and overlaps less than 1% of its volume, although it reaches most
-  of the water in the cells they share. Those cells are shallow, so they hold
-  little of the species' water.
+- **The 3D share can be the larger one.** The made-up Gear C covers 27% of the
+  Pygmy Ribbontail Catshark's area and overlaps 48% of its volume. It covers
+  deep cells on the slope, which hold much of the water in the species' range.
+- **A small 3D share isn't always a refuge.** The made-up Gear B covers 7% of
+  the Whale Shark's area and overlaps less than 1% of its volume, although it
+  would reach most of the water in the cells they share. Those cells are
+  shallow, so they hold little of the water in the species' range.
 
 Depth profiles like those in Figure 5 show which case applies to a pair.
 
@@ -421,20 +454,21 @@ count_overlaps <- function(x, y) {
   terra::as.factor(terra::rast(counts))
 }
 
-plot_counts <- function(counts, legend_title) {
+# One colour for each count from 0 to n_max
+plot_counts <- function(counts, n_max, legend_title) {
+  blues <- colorRampPalette(c("#d9e8fb", "#8fbdf2", "#257de0", "#0f3f7d"))
   ggplot() +
     geom_spatraster(data = counts, maxcell = Inf) +
     facet_wrap(~lyr) +
     scale_fill_manual(
-      values = c("0" = "#d9e8fb", "1" = "#8fbdf2", "2" = "#257de0",
-                 "3" = "#0f3f7d"),
+      values = setNames(blues(n_max + 1), 0:n_max),
       name = legend_title, na.translate = FALSE
     ) +
     map_layers
 }
 
 fig2 <- plot_counts(count_overlaps(species_env, gear_env),
-                    "Number of made-up gears")
+                    n_max = nrow(gears), "Number of made-up gears")
 ggsave("figures/gears-per-species.png", fig2, width = 7, height = 4.4,
        dpi = 170, bg = "white")
 fig2
@@ -444,14 +478,16 @@ fig2
 alt="Three maps, one per shark, coloured by the number of made-up gears sharing depth with it"}
 
 **Figure 2.** Number of made-up gears sharing depth with each species. Cells
-with 0 are in the species' range, but no gear reaches its depths there.
+with 0 are in the species' range, but either no gear is there or the gear and
+the species are at different depths.
 
 ### 4b: Number of species overlapping each gear
 
 The same function with the inputs swapped counts the species for each gear.
 
 ```{r species-per-gear}
-fig3 <- plot_counts(count_overlaps(gear_env, species_env), "Number of species")
+fig3 <- plot_counts(count_overlaps(gear_env, species_env),
+                    n_max = nrow(species), "Number of species")
 ggsave("figures/species-per-gear.png", fig3, width = 7, height = 4.4,
        dpi = 170, bg = "white")
 fig3
@@ -471,14 +507,14 @@ depth. The dashed line marks the depth profile in Figure 5.
 shown <- data.frame(
   species = c("Rhincodon typus", "Eridacnis radcliffei",
               "Scoliodon laticaudus", "Eridacnis radcliffei"),
-  gear = c("Gear A", "Gear A", "Gear B", "Gear C")
+  gear = gears$name[c(1, 1, 2, 3)]
 )
 shown$label <- paste(shown$species, "and", shown$gear)
 
 categories <- c("Species only", "Made-up gear only", "Both, no shared depth",
                 "Shared depth")
 category_colours <- setNames(
-  c(col_species, col_gear, "grey55", col_shared), categories
+  c(col_species, col_gear, "#8e5bb5", col_shared), categories
 )
 
 pair_maps <- lapply(seq_len(nrow(shown)), function(i) {
@@ -515,7 +551,8 @@ fig4
 alt="Four maps of a shark and a made-up gear, showing where they share depth"}
 
 **Figure 4.** Where each species and made-up gear are present, and where they
-share depth.
+share depth. *Eridacnis radcliffei* and Gear A overlap on the map but share no
+depth. The dashed line marks the profiles in Figure 5.
 
 ```{r pair-profiles}
 # The cells along the line, one column of the grid, inside the study area
@@ -564,7 +601,8 @@ fig5 <- ggplot() +
   scale_x_reverse(expand = c(0, 0)) +
   scale_y_reverse(expand = c(0, 0)) +
   coord_cartesian(xlim = c(200, -60), ylim = c(800, 0)) +
-  labs(x = "Distance north of 20°N (km), coast on the left", y = "Depth (m)") +
+  labs(x = "Distance north of 20°N (km), coast on the left", y = "Depth (m)",
+       caption = "The gears are made up. These profiles are not findings.") +
   theme_minimal() +
   theme(panel.grid = element_blank(), legend.position = "bottom",
         strip.text = element_text(size = 10),
@@ -593,7 +631,7 @@ species ranges and made-up gears. The seafloor is grey. The profiles stop at
   Species, version 2026-2, accessed on 27 December 2026:
     - Dulvy, N.K., Simpfendorfer, C., Akhilesh, K.V. et al. 2021. *Scoliodon
       laticaudus* (errata version published in 2022).
-      <https://dx.doi.org/10.2305/IUCN.UK.2021-2.RLTS.T169234201A210944208.EN>
+      <https://www.iucnredlist.org/species/169234201/210944208>
     - Pierce, S.J., Rohner, C.A., Perry, C.T. et al. 2025. *Rhincodon typus*.
       <https://dx.doi.org/10.2305/IUCN.UK.2025-2.RLTS.T19488A126673248.EN>
     - Pollom, R., Ebert, D.A. & Jabado, R.W. 2019. *Eridacnis radcliffei*.
