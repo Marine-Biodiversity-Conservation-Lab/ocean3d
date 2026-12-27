@@ -137,6 +137,10 @@ ranges <- sf::st_read(
   sf::st_make_valid() |>
   sf::st_crop(sf::st_bbox(eez)) |>
   sf::st_transform(sea_crs) |>
+  # Join the polygons of each species into one row. The file could have several
+  # rows for a species, and Step 3 needs one area per species.
+  dplyr::group_by(name) |>
+  dplyr::summarise() |>
   sf::st_set_agr("constant") |>
   sf::st_intersection(study_area)
 
@@ -164,7 +168,7 @@ sf::st_drop_geometry(species)
 #> 3 Scoliodon laticaudus        10        75
 ```
 
-`species` has one polygon per species. To follow along without an API key,
+`species` has one row per species. To follow along without an API key,
 leave out `assessments` and enter the depth limits by hand:
 
 ```r
@@ -232,8 +236,12 @@ gear_a_shape <- sf::st_read("data/my_gear.shp") |>
 
 Then change the names and depths in `gears`. If you change a name, also change
 it wherever the code below uses it, for example `"Gear A"`. If you add or
-remove a gear, add or remove its lines in Steps 2 to 4. Change the "made-up"
-labels and captions in the figures too.
+remove a gear, add or remove its shape in `gear_shapes`, its name and depths in
+`gears`, and its lines in Steps 2 to 4. Change the "made-up" labels and captions
+in the figures too.
+
+Figure 1 maps the inputs. The colours and `map_layers` set here are used again
+for the maps in Step 4.
 
 ```{r input-maps}
 land <- terra::ifel(bathy >= 0, 1, NA) |>
@@ -627,14 +635,17 @@ category_colours <- c(
 map_pair <- function(species_env, gear_env) {
   shared_env <- intersect_3d(species_env, gear_env)
 
-  # TRUE (1) in cells where each is present, FALSE (0) elsewhere
+  # TRUE in cells where each is present
   has_species <- !is.na(volume(species_env, per_cell = TRUE))
   has_gear <- !is.na(volume(gear_env, per_cell = TRUE))
   has_shared <- !is.na(volume(shared_env, per_cell = TRUE))
 
-  # 0 neither, 1 species only, 2 gear only, 3 both, 4 both with shared depth
-  pair_map <- has_species + 2 * has_gear + has_shared
-  pair_map <- terra::subst(pair_map, 0, NA)
+  # Number the cells in the order of `categories`. Later lines replace earlier
+  # ones. Cells with neither stay NA.
+  pair_map <- terra::ifel(has_species, 1, NA)
+  pair_map[has_gear] <- 2
+  pair_map[has_species & has_gear] <- 3
+  pair_map[has_shared] <- 4
   levels(pair_map) <- data.frame(id = 1:4, category = categories)
   pair_map
 }
@@ -669,6 +680,10 @@ alt="Three maps of a shark and a made-up gear, showing where they share depth"}
 **Figure 4.** Where each species and made-up gear are present, and where they
 share depth. *Eridacnis radcliffei* and Gear A overlap on the map but share no
 depth. The dashed line marks the profiles in Figure 5.
+
+Figure 5 shows the same three pairs from the side, along the dashed line. At
+each point on the line, we read the shallowest and deepest depth of the species,
+the gear and the water they share, and draw them above the seafloor.
 
 ```{r pair-profiles}
 # Points along the dashed line, one per row of the study grid
