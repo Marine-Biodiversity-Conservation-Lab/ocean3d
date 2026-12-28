@@ -41,11 +41,11 @@ much smaller in 3D than on the map, and sometimes larger.
 
 The input files are too large to come with the package, and IUCN doesn't allow
 its range polygons to be shared again, so the code isn't run when this page is
-built. The output and figures shown are from a run on 27 December 2026.
+built. The output and figures shown are from a run on 28 December 2026.
 
 | Input | Where to get it |
 |---|---|
-| Species ranges | "Sharks, rays and chimaeras" from the [IUCN spatial data page](https://www.iucnredlist.org/resources/spatial-data-download) (free account) |
+| Species ranges | Range polygons for the class Chondrichthyes (sharks, rays and chimaeras), requested as a GeoPackage from a search on the [IUCN Red List website](https://www.iucnredlist.org/search) (free account) |
 | Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) (optional) |
 | Seafloor depth | The global GEBCO 2025 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) |
 | Study area | World EEZ v12, as a shapefile, from [Marine Regions](https://www.marineregions.org/downloads.php) |
@@ -63,7 +63,7 @@ library(ggplot2)
 library(tidyterra)
 
 # Change these three paths to where you saved the files.
-iucn_shp <- "data/SHARKS_RAYS_CHIMAERAS/SHARKS_RAYS_CHIMAERAS.shp"
+iucn_file <- "data/iucn_redlist/spatial_data.gpkg"
 gebco_file <- "data/GEBCO_2025_sub_ice.nc"
 eez_shp <- "data/World_EEZ_v12_20231025/eez_v12.shp"
 
@@ -121,13 +121,12 @@ species_names <- c(
 
 # Read only these species, where they are extant (presence 1), native or
 # reintroduced (origin 1 and 2), and resident or seasonal (seasonal 1 to 3).
-# Then clip them to the study area. st_set_agr() stops a warning from
-# st_intersection().
-layer_name <- sf::st_layers(iucn_shp)$name[1]
+# The layer is called "exported" and its polygons are in "geom". Then clip them
+# to the study area. st_set_agr() stops a warning from st_intersection().
 ranges <- sf::st_read(
-  iucn_shp,
+  iucn_file,
   query = paste0(
-    "SELECT sci_name AS name FROM \"", layer_name, "\" WHERE sci_name IN (",
+    "SELECT sci_name AS name, geom FROM exported WHERE sci_name IN (",
     paste0("'", species_names, "'", collapse = ", "),
     ") AND presence = 1 AND origin IN (1, 2) AND seasonal IN (1, 2, 3)"
   ),
@@ -137,8 +136,8 @@ ranges <- sf::st_read(
   sf::st_make_valid() |>
   sf::st_crop(sf::st_bbox(eez)) |>
   sf::st_transform(sea_crs) |>
-  # Join the polygons of each species into one row. The file could have several
-  # rows for a species, and Step 3 needs one area per species.
+  # Join the polygons of each species into one row. The file has two rows
+  # for Eridacnis radcliffei, and Step 3 needs one area per species.
   dplyr::group_by(name) |>
   dplyr::summarise() |>
   sf::st_set_agr("constant") |>
@@ -281,7 +280,7 @@ alt="Six maps of the waters of Bangladesh: three shark ranges and three made-up 
 **Figure 1.** The IUCN ranges of three sharks within the EEZ of Bangladesh
 (blue), and the footprints of three made-up gears (orange). Land is grey. The
 lines are the 50, 200 and 1000 m depth contours. Range polygons: IUCN SSC Shark
-Specialist Group, The IUCN Red List of Threatened Species,
+Specialist Group, The IUCN Red List of Threatened Species, version 2026-2,
 <https://www.iucnredlist.org> (see [Data sources](#data-sources)).
 
 ## Step 2: Build the 3D ranges
@@ -390,7 +389,7 @@ round(100 * shared_area / species_area, 1)
 ```
 
 ```
-#> [1] 36.8
+#> [1] 37.1
 ```
 
 The 3D share comes from the two envelopes. `intersect_3d()` returns the depths
@@ -460,9 +459,9 @@ overlap
 #> 1 Scoliodon laticaudus Gear A       25.1       22.0
 #> 2 Scoliodon laticaudus Gear B       19.6       29.4
 #> 3 Scoliodon laticaudus Gear C        1.7        0.0
-#> 4      Rhincodon typus Gear A       36.8        1.6
+#> 4      Rhincodon typus Gear A       37.1        1.6
 #> 5      Rhincodon typus Gear B        6.9        0.5
-#> 6      Rhincodon typus Gear C       10.7        2.5
+#> 6      Rhincodon typus Gear C       10.8        2.5
 #> 7 Eridacnis radcliffei Gear A       43.6        0.0
 #> 8 Eridacnis radcliffei Gear B        9.7        0.0
 #> 9 Eridacnis radcliffei Gear C       26.9       47.5
@@ -743,13 +742,12 @@ species ranges and made-up gears. The seafloor is grey. The profiles stop at
 
 ## Data sources
 
-- **Range polygons:** IUCN SSC Shark Specialist Group, in the IUCN Red List of
-  Threatened Species spatial data, "Sharks, rays and chimaeras" shapefile.
-  <https://www.iucnredlist.org>. The file's metadata gives a creation date of 20
-  March 2025. The polygons were compiled in 2020 (*Scoliodon laticaudus*), 2016
-  (*Rhincodon typus*) and 2018 (*Eridacnis radcliffei*).
+- **Range polygons:** IUCN SSC Shark Specialist Group, compiled in 2020
+  (*Scoliodon laticaudus*), 2025 (*Rhincodon typus*) and 2018 (*Eridacnis
+  radcliffei*). The IUCN Red List of Threatened Species, version 2026-2.
+  <https://www.iucnredlist.org>. Downloaded in December 2026.
 - **Depth limits:** the species' assessments in the IUCN Red List of Threatened
-  Species, version 2026-2, accessed on 27 December 2026:
+  Species, version 2026-2, accessed on 28 December 2026:
     - Dulvy, N.K., Simpfendorfer, C., Akhilesh, K.V. et al. 2021. *Scoliodon
       laticaudus* (errata version published in 2022).
       <https://www.iucnredlist.org/species/169234201/210944208>
