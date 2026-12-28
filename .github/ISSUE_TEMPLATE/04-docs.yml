@@ -20,7 +20,7 @@ body:
         - README
         - CONTRIBUTING.md
         - SPEC.md — a convention or design decision
-        - Vignette prose (existing vignette)
+        - Text of an existing vignette or article
         - Other
     validations:
       required: true

@@ -7,8 +7,9 @@ body:
     attributes:
       value: |
         A vignette teaches how the package works, using small made-up data.
-        An article covers a particular task or study, often with real data.
-        See "Vignette or article?" in CONTRIBUTING.md.
+        An article covers a particular study, species or data source, or
+        explains a function using real data. If you aren't sure, see
+        [Vignette or article?](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/main/CONTRIBUTING.md#vignette-or-article)
         Branch as `vignette/<issue-number>-<slug>`.
 
   - type: dropdown
