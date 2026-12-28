@@ -52,7 +52,7 @@ output and figures shown are from a run on 28 December 2026.
 | Input | Where to get it | Size |
 |---|---|---|
 | Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) (optional) | Fetched in Step 1 |
-| Range polygons | Range data for the class Chondrichthyes, requested as a GeoPackage from a search on the [IUCN Red List website](https://www.iucnredlist.org/) (free account) | 0.8 GB unzipped |
+| Range polygons | Range data for the class Chondrichthyes, requested as a GeoPackage with the advanced search on the [IUCN Red List website](https://www.iucnredlist.org/search) (free account) | 0.8 GB unzipped |
 | Seafloor depth | The global GEBCO 2026 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) | 4.4 GB zipped, 7.5 GB unzipped |
 | Temperature | WOA 2023, downloaded by `woa_download()` in Step 3 | 1.1 GB |
 

@@ -7,8 +7,8 @@ the article's code on the real data on 28 December 2026:
 - **Temperature:** WOA 2023 annual mean, 0.25° (`woa23_decav_t00_04.nc`)
 - **Seafloor depth:** GEBCO 2026 sub-ice grid (`GEBCO_2026_sub_ice.nc`)
 - **Range polygon:** IUCN Red List version 2026-2, a GeoPackage
-  (`spatial_data.gpkg`) of the class Chondrichthyes, requested from a search on
-  the Red List website and downloaded in December 2026. The file doesn't name
+  (`spatial_data.gpkg`) of the class Chondrichthyes, requested with the
+  advanced search on the Red List website and downloaded in December 2026. The file doesn't name
   its release. The *Orectolobus halei* polygon was compiled in 2025
   (`yrcompiled`).
 - **Depth limits:** 0 to 195 m, from the IUCN Red List API
