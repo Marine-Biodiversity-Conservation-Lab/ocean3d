@@ -184,9 +184,10 @@ the mean of the other species of the same genus in the table. Fetch the
 assessments of those species too: with no depth limits from the genus, the
 filled value is `NaN`.
 
-### 1c: Made-up fisheries
+### 1c: Example fisheries
 
-The three gears are an ellipse and two rectangles, with invented depth ranges.
+Here are some example fisheries. We've invented their shapes and depth ranges to
+demonstrate this workflow.
 
 ```{r gears}
 # Coordinates are in metres from the centre of the projection.
@@ -223,22 +224,6 @@ sf::st_drop_geometry(gears)
 #> 2 Gear B         0        65
 #> 3 Gear C        90       600
 ```
-
-To use real fisheries, read your own polygons in place of the three shapes, for
-example:
-
-```r
-gear_a_shape <- sf::st_read("data/my_gear.shp") |>
-  sf::st_geometry() |>
-  sf::st_transform(sea_crs) |>
-  sf::st_union()
-```
-
-Then change the names and depths in `gears`. If you change a name, also change
-it wherever the code below uses it, for example `"Gear A"`. If you add or
-remove a gear, add or remove its shape in `gear_shapes`, its name and depths in
-`gears`, and its lines in Steps 2 to 4. Change the "made-up" labels and captions
-in the figures too.
 
 Figure 1 maps the inputs. The colours and `map_layers` set here are used again
 for the maps in Step 4.
