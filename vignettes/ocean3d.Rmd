@@ -24,8 +24,8 @@ live at entirely different depths, in water of very different temperatures.
 `ocean3d` is an R package for spatial analysis that includes depth. This
 tutorial teaches the basics by answering one question:
 
-**What water temperatures occur within a species' range, from the surface down
-to its maximum depth?**
+**What water temperatures occur within a species' 3D range, from the surface
+down to its maximum depth?**
 
 You don't need to download anything. The species, the seafloor and the
 temperatures are all made up, and created in the code as we go.
@@ -37,8 +37,14 @@ An analysis in `ocean3d` has three steps:
 1. **Build:** turn your data into 3D objects. Here, these are the ocean
    temperatures and the species' 3D range.
 2. **Intersect:** find where the objects meet. Here, we keep the temperatures
-   inside the species' range.
+   inside the 3D range.
 3. **Summarise:** turn the result into numbers, such as the mean temperature.
+
+Building takes the most work, so it fills Steps 1 to 3 of this tutorial. Step 4
+is the intersection, and Step 5 the summary.
+
+We use **range** for the area on a map, and **3D range** for that area with its
+depths.
 
 Figure 1 shows the data we need: a map of the species' range, its depth range,
 the depth of the seafloor, and temperature at several depths.
@@ -46,10 +52,10 @@ the depth of the seafloor, and temperature at several depths.
 ![](figures/Figure1_conceptual3Ddistribution.png){width=100%}
 
 *Figure 1. Overview of the tutorial. (A) A species' range on a map. (B) The
-same range seen from the side, limited by the species' depth range and the
+3D range seen from the side, limited by the species' depth range and the
 seafloor. (C) The data we need, and the goal: the temperatures inside the 3D
-range. The drawing is an illustration and doesn't show the tutorial's made-up
-data.*
+range. The drawing is an illustration: its depths differ between panels, and
+from the tutorial's made-up data.*
 
 ### Two kinds of 3D object
 
@@ -61,23 +67,25 @@ they store depth:
 | `SpatEnvelope` | A depth range for each cell, in two layers: `depth_min` and `depth_max` | The species' 3D range |
 | `SpatVoxel` | A value for each cell at several depths, with one layer per depth level | Ocean temperature |
 
-We call them an **envelope** and a **voxel** for short. An envelope suits a
-species for which you know the shallowest and deepest limits, but not how it
-uses the depths between them. A voxel suits ocean data, which usually comes as
-values at a set of depths.
+We call them an **envelope** and a **voxel** for short. Here, "voxel" means the
+whole stack of layers, not a single 3D cell. An envelope suits a species for
+which you know the shallowest and deepest limits, but not how it uses the depths
+between them. A voxel suits ocean data, which usually comes as values at a set
+of depths. A 3D range can also be stored as a voxel, as in Figure 2B.
 
 ![](figures/Comparison_SpatEnvelope_SpatVoxel.png){width=100%}
 
-*Figure 2. The same species' range stored in two ways. (A) An envelope has a
-minimum and maximum depth in each cell, and stops at the seafloor. (B) A voxel
-has a layer for each of five depth levels. The drawing is an illustration: its
-range and seafloor differ from the ones in this tutorial.*
+*Figure 2. The same 3D range stored in two ways. (A) An envelope has a minimum
+and maximum depth in each cell. (B) A voxel has a layer for each of five depth
+levels; red cells are inside the 3D range at that level. The drawing is an
+illustration: its range and seafloor differ from the ones in this tutorial.*
 
 ## Installing `ocean3d`
 
 Install `ocean3d` from GitHub. You only need to do this once:
 
 ```{r install-ocean3d, eval=FALSE}
+# If you don't have the remotes package, first run this line without the #:
 # install.packages("remotes")
 remotes::install_github("Marine-Biodiversity-Conservation-Lab/ocean3d")
 ```
@@ -110,9 +118,13 @@ grid <- terra::rast(
 grid
 ```
 
-The seafloor, the temperatures and the species' range will all use this grid.
-`ocean3d` needs that: it compares objects cell by cell, and stops with an error
-if their grids differ.
+The output gives the size of the grid (20 rows, 20 columns and 1 layer), the size
+of each cell (`resolution`) and the area it covers (`extent`). `SpatRaster` is
+`terra`'s name for a grid.
+
+The seafloor, the temperatures and the 3D range will all use this grid.
+`ocean3d` compares objects cell by cell, and stops with an error if their grids
+differ.
 
 ### 1.2. Add the seafloor
 
@@ -141,12 +153,13 @@ Each cell stands for a column of water, from the surface down to the seafloor
 ![](figures/Bathymetry_Example.png){width=100%}
 
 *Figure 3. What a grid cell stands for. (A) The made-up seafloor on the 20 × 20
-grid, with one cell highlighted. (B) The water in that cell, from the surface
+grid, with one cell highlighted (drawn larger than it is). (B) The water in that cell, from the surface
 (0 m) down to the seafloor at about 700 m.*
 
 **With real data:** `load_gebco_bathymetry()` loads seafloor data from GEBCO, a
-global map of the ocean floor. GEBCO gives heights, which are negative below
-sea level, so change their sign to get depths.
+global map of the ocean floor. Put it on the same grid as your ocean data with
+`terra::project()`. GEBCO gives heights, which are negative below sea level, so
+also change their sign to get depths.
 
 ## Step 2 (build): Create the ocean temperatures
 
@@ -216,16 +229,18 @@ This is the voxel, with each layer drawn at its depth:
 
 ![](figures/Temperature_3D.png){width=100%}
 
-*The made-up temperatures at the five depth levels. Darker red is warmer. This
-drawing labels depths with negative numbers.*
+*The made-up temperatures at the five depth levels. Darker red is warmer. The
+drawing labels depths with negative numbers: -200 is the 200 m level.*
 
-### 2.3. If your temperatures are in a file
+### 2.3. Optional: if your temperatures are in a file
+
+You can skip this section on a first read, and come back to it when you have a
+data file of your own.
 
 Real ocean data usually comes in netCDF files (ending in `.nc`), which can be
 too large to read whole. `as_proxy()` returns a **proxy**: a description of the
-data in a file, such as its area, depths and dates, without the values. Use one
-when your data is in a netCDF file, so that you can cut the data down to your
-study area before you read it.
+data in a file, such as its area, depths and dates, without the values. With a
+proxy, you can cut the data down to your study area before you read it.
 
 To try this, we first save our temperatures to a temporary file:
 
@@ -239,10 +254,11 @@ terra::writeCDF(to_save, nc_file, varname = "t_an", zname = "depth",
                 overwrite = TRUE)
 ```
 
-Now we describe the file with a proxy. No temperatures are read yet:
+Now we describe the file with a proxy. No temperatures are read yet. `var` is the
+name of the variable to use, because a file can hold several:
 
 ```{r proxy}
-t_proxy <- as_proxy(nc_file)
+t_proxy <- as_proxy(nc_file, var = "t_an")
 t_proxy
 ```
 
@@ -257,17 +273,21 @@ t_small <- as_voxel(terra::crop(t_proxy, small_area))
 t_small
 ```
 
-The result is a voxel like the one we made in 2.2. The rest of the tutorial
-uses `t_annual`.
+The temperatures are the same as in 2.2, for a smaller area. One thing differs:
+a voxel read from a file also stores how much water each depth level stands for
+(its `depth edges`). Here, its deepest level includes water below 500 m. Results
+from it can therefore differ from the ones in this tutorial, which uses
+`t_annual`. Section 4.2 explains depth levels.
 
-**With real data:** `woa_download()` downloads World Ocean Atlas files and
-returns the path to give to `as_proxy()`.
+**With real data:** `woa_download()` downloads a World Ocean Atlas file and
+returns its path, to use in place of `nc_file`.
 
 ## Step 3 (build): Create the species' 3D range
 
 ### 3.1. Draw the range on the map
 
-Our made-up species lives within a rectangle:
+A range on a map is stored as a **polygon**: an outline made of corner points.
+The polygon of our made-up species is a rectangle:
 
 ```{r species-polygon, out.width='100%'}
 # The corners of the rectangle, as longitude and latitude.
@@ -275,7 +295,7 @@ poly <- terra::vect("POLYGON ((4 2, 16 2, 16 18, 4 18, 4 2))",
                     crs = "EPSG:4326")
 
 terra::plot(seafloor, main = "The species' range over the seafloor (m)",
-            xlab = "Longitude", ylab = "Latitude")
+            xlab = "Longitude", ylab = "Latitude", mar = c(4, 4, 2, 5))
 terra::lines(poly, col = "red", lwd = 3)
 ```
 
@@ -297,7 +317,7 @@ range_env
 
 We gave two deepest limits: the species' own (600 m) and the seafloor. In each
 cell, `vect_to_envelope()` uses the shallower of the two. Where the seafloor is
-at 200 m, the range ends at 200 m. Where it is at 800 m, the range ends at
+at 200 m, the 3D range ends at 200 m. Where it is at 800 m, the 3D range ends at
 600 m.
 
 We can see this by plotting the two layers of the envelope:
@@ -317,11 +337,13 @@ been seen, or how many there are.
 
 **With real data:** the IUCN Red List has
 [range maps](https://www.iucnredlist.org/resources/spatial-data-download) for
-many species, and `fetch_species_assessments()` gets their depth limits, using a
-free API key. As the `template`, use one layer of your ocean data, such as `t_annual[[1]]` (the first
-layer), so that both have the same grid.
+many species, which `terra::vect()` can read. `fetch_species_assessments()` gets
+their depth limits; it needs an API key, a free personal code from the
+[IUCN Red List API](https://api.iucnredlist.org/). As the `template`, use one
+layer of your ocean data, such as `t_annual[[1]]` (the first layer), so that both
+have the same grid.
 
-## Step 4 (intersect): Keep the temperatures inside the range
+## Step 4 (intersect): Keep the temperatures inside the 3D range
 
 ### 4.1. Mask the temperatures
 
@@ -341,24 +363,24 @@ pick it by name. Here is the surface:
 ```{r surface-plot, out.width='100%'}
 terra::plot(in_range[["t_an_depth=0"]],
             main = "Surface temperature within the range (°C)",
-            xlab = "Longitude", ylab = "Latitude")
+            xlab = "Longitude", ylab = "Latitude", mar = c(4, 4, 2, 5))
 terra::lines(poly, col = "red", lwd = 2)
 ```
 
 ### 4.2. Which cells and depth levels count as inside?
 
-A range rarely lines up exactly with the grid and the depth levels, so
+A 3D range rarely lines up exactly with the grid and the depth levels, so
 `ocean3d` follows two rules:
 
-- **Cells:** every cell that the range polygon reaches into counts, even if the
-  polygon covers only a corner of it. The whole cell is used, so the result can
-  extend a little past the edge of the range. Our rectangle follows the cell
-  edges, so here they match exactly.
-- **Depth levels:** each level stands for a slab of water around it, not only
-  the water at that exact depth. A level counts in a cell if any of its slab is
-  within the cell's depth range.
+- **Cells:** every cell that the polygon reaches into counts, even if the polygon
+  covers only a corner of it. The whole cell is used, so the result can extend a
+  little past the edge of the range. Our rectangle follows the cell edges, so
+  here they match exactly.
+- **Depth levels:** each level stands for a **slab** of water around it, not only
+  the water at that exact depth. A level counts in a cell if the 3D range reaches
+  into any part of its slab.
 
-By default, slabs meet halfway between neighbouring levels:
+For `t_annual`, the slabs meet halfway between neighbouring levels:
 
 | Depth level | Slab of water it stands for |
 |---|---|
@@ -368,10 +390,11 @@ By default, slabs meet halfway between neighbouring levels:
 | 200 m | 150 to 350 m |
 | 500 m | 350 to 500 m |
 
-The last slab stops at the deepest level. Water below 500 m isn't included in
-the results, even though the species lives down to 600 m.
+The last slab stops at the deepest level, so water below 500 m isn't included in
+the results, even though the species lives down to 600 m. In the voxel we read
+from a file in 2.3, the last slab runs down to 650 m.
 
-To see the second rule at work, look at one cell in the north of the range:
+To see the second rule at work, look at one cell in the north:
 
 ```{r one-cell-range}
 one_cell <- cbind(10.5, 16.5)  # longitude and latitude
@@ -379,7 +402,7 @@ one_cell <- cbind(10.5, 16.5)  # longitude and latitude
 terra::extract(range_env, one_cell)
 ```
 
-The range ends at the seafloor here, at about 159 m. These are the temperatures
+The 3D range ends at the seafloor here, at about 159 m. These are the temperatures
 that `mask()` kept in the same cell:
 
 ```{r one-cell-temperature}
@@ -387,40 +410,44 @@ terra::extract(in_range, one_cell)
 ```
 
 The 200 m level is kept, although the seafloor is shallower than 200 m. Its slab
-starts at 150 m, so the range reaches 9 m into it. The 500 m level is `NA`,
+starts at 150 m, so the 3D range reaches 9 m into it. The 500 m level is `NA`,
 because its slab starts at 350 m.
 
 [Depth levels and the slabs they stand for](depth-levels.html) explains this in
 more detail, including data files that give their own slabs.
 
-### 4.3. See the range at each depth level
+### 4.3. See the 3D range at each depth level
 
 `mask()` applied these rules for us. To see which cells count at each level, put
-the range itself on the depth levels with `envelope_to_voxel()`. This is the
-conversion in Figure 2:
+the 3D range itself on the same depth levels and slabs with
+`envelope_to_voxel()`. This is the conversion in Figure 2:
 
 ```{r occupancy}
-occ <- envelope_to_voxel(range_env, depths = depths(t_annual))
+occ <- envelope_to_voxel(
+  range_env,
+  depths = depths(t_annual),
+  depth_bounds = depth_bounds(t_annual)  # the slabs, if the voxel stores them
+)
 ```
 
-Each cell in `occ` is `1` if it counts as inside the range at that level, and
+Each cell in `occ` is `1` if it counts as inside the 3D range at that level, and
 `NA` if it doesn't.
 
 ```{r occupancy-plot, fig.width=9, fig.height=6, out.width='100%'}
 terra::plot(
   occ, nc = 3, legend = FALSE, col = "steelblue",
-  main = paste("Range at", depths(occ), "m"),
+  main = paste("3D range at", depths(occ), "m"),
   xlab = "Longitude", ylab = "Latitude",
   mar = c(4, 4, 2, 1)
 )
 ```
 
-The range shrinks at 200 m and again at 500 m, because the seafloor in the north
+The 3D range shrinks at 200 m and again at 500 m, because the seafloor in the north
 is too shallow for those levels.
 
 ## Step 5 (summarise): Describe the temperatures
 
-### 5.1. Summarise the whole range
+### 5.1. Summarise the whole 3D range
 
 `summarise_3d()` calculates statistics from all the values left in the voxel,
 across all cells and depth levels:
@@ -429,8 +456,10 @@ across all cells and depth levels:
 summarise_3d(in_range, statistic = c("mean", "sd", "min", "max"))
 ```
 
-This answers our question: the water in the species' range averages 15.8 °C, and
-ranges from 6.4 °C to 25 °C. The columns are:
+This answers our question: the water in the species' 3D range averages about
+15.8 °C, with values from 6.4 °C to 25 °C. This is an estimate from five depth
+levels, from the surface to 500 m. The species also lives between 500 m and
+600 m, where we have no temperatures. The columns are:
 
 - `time`: the date of the data. It is `NA` because our data has no date.
 - `mean`, `sd`, `min` and `max`: the mean, standard deviation, lowest and
@@ -440,8 +469,9 @@ ranges from 6.4 °C to 25 °C. The columns are:
 
 The mean and standard deviation are **weighted by volume**: a value that stands
 for more water counts for more. The 200 m level stands for a slab 200 m thick,
-and the surface level for one of only 25 m. Without weights, the many values
-from the thin, warm layers near the surface would raise the mean to 17.9 °C:
+and the surface level for one of only 25 m. The whole slab counts, even where the
+3D range reaches only part of it. Without weights, the many values from the thin,
+warm slabs near the surface would raise the mean to 17.9 °C:
 
 ```{r summary-equal}
 summarise_3d(in_range, statistic = "mean", weighting = "equal")
@@ -465,13 +495,15 @@ plot(
   type = "b", pch = 19,
   ylim = c(500, 0),  # reversed, so that depth increases downwards
   xlab = "Mean temperature (°C)", ylab = "Depth (m)",
-  main = "Temperature within the species' range"
+  main = "Temperature within the species' 3D range"
 )
 ```
 
 The mean falls from 22 °C at the surface to 8.2 °C at 500 m. Check `n` before
-comparing levels: here it falls from 192 cells to 120, so the means at 200 m and
-500 m come from a smaller area than the others.
+comparing levels: here it falls from 192 cells to 120, so the levels cover
+different areas. The cells missing at 200 m and 500 m are in the north, where the
+water is cooler, so the means there are higher than they would be over the whole
+rectangle.
 
 ## Step 6 (EXTRA - come back and check it out): Converting our results back into a `SpatEnvelope`
 
@@ -582,28 +614,35 @@ in_range <- terra::mask(t_annual, range_env)
 summarise_3d(in_range, statistic = c("mean", "sd", "min", "max"))
 ```
 
+The water in the 3D range averages about 15.8 °C, estimated from five depth
+levels from the surface to 500 m.
+
 To use your own data, replace the made-up polygon, depth limits, seafloor and
-temperatures. The steps stay the same.
+temperatures, and put the seafloor on the same grid as the temperatures. The
+three steps stay the same.
 
 ## Next steps
 
 **Learn more about how the package works**
 
 - [Depth levels and the slabs they stand for](depth-levels.html): which depth
-  levels count as inside a range.
+  levels count as inside a 3D range.
 - [Environmental values inside points, buffers, tracks and areas](workflow-values-in-shapes.html):
   the same three steps for tag detections, tracks and protected areas.
 - [Function reference](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/):
-  every function, including `intersect_3d()` for the space that two ranges
+  every function, including `intersect_3d()` for the space that two 3D ranges
   share, and `volume()` for its size in km³.
 
 **See the steps used with real data**
+
+These articles also use other R packages, such as dplyr for tables, sf for maps
+and ggplot2 for figures.
 
 - [Extracting 3D Temperature Data for a Single Species](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/woa-environmental-extraction-single-species.html):
   this tutorial's analysis, with an IUCN range map and World Ocean Atlas
   temperatures.
 - [Depth-Stratified Fishing Effort from Global Fishing Watch](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/gfw-fishing-effort-3d.html):
-  fishing effort by gear and depth, and its overlap with a species' range.
+  fishing effort by gear and depth, and its overlap with a species' 3D range.
 - [3D Volume Overlap Between Species and Fisheries](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/bangladesh-fisheries-3d-overlap.html):
   how much of a species' 3D range is shared with fisheries.
 
