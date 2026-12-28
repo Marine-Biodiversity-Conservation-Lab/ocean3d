@@ -527,6 +527,10 @@ an exact match and stop otherwise. For the old behaviour, pass
   take the level nearest their depth even if it has no value, as
   `method = "nearest_level"` does.
 
+* New vignette, `vignette("reading-ocean-data")` (#221), on reading part of a
+  netCDF file as a voxel with `as_proxy()`, `crop()` and `as_voxel()`, and on
+  how the voxel's depth edges affect volume-weighted results.
+
 * New article, `vignette("workflow-values-in-shapes")` (#105, #115, #116), on
   getting environmental values inside points, buffers, tracks and areas with
   the build, intersect and summarise steps. Its track section samples a route

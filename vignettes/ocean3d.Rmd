@@ -232,55 +232,9 @@ This is the voxel, with each layer drawn at its depth:
 *The made-up temperatures at the five depth levels. Darker red is warmer. The
 drawing labels depths with negative numbers: -200 is the 200 m level.*
 
-### 2.3. Optional: if your temperatures are in a file
-
-You can skip this section on a first read, and come back to it when you have a
-data file of your own.
-
-Real ocean data usually comes in netCDF files (ending in `.nc`), which can be
-too large to read whole. `as_proxy()` returns a **proxy**: a description of the
-data in a file, such as its area, depths and dates, without the values. With a
-proxy, you can cut the data down to your study area before you read it.
-
-To try this, we first save our temperatures to a temporary file:
-
-```{r write-file}
-nc_file <- file.path(tempdir(), "temperature.nc")
-
-to_save <- temperature_layers
-terra::depth(to_save) <- standard_depths
-terra::depthUnit(to_save) <- "m"
-terra::writeCDF(to_save, nc_file, varname = "t_an", zname = "depth",
-                overwrite = TRUE)
-```
-
-Now we describe the file with a proxy. No temperatures are read yet. `var` is the
-name of the variable to use, because a file can hold several:
-
-```{r proxy}
-t_proxy <- as_proxy(nc_file, var = "t_an")
-t_proxy
-```
-
-`terra::crop()` cuts the proxy down to an area, and `as_voxel()` then reads the
-temperatures for that area only:
-
-```{r proxy-to-voxel}
-# West, east, south and north edges, in degrees.
-small_area <- terra::ext(3, 17, 1, 19)
-
-t_small <- as_voxel(terra::crop(t_proxy, small_area))
-t_small
-```
-
-The temperatures are the same as in 2.2, for a smaller area. One thing differs:
-a voxel read from a file also stores how much water each depth level stands for
-(its `depth edges`). Here, its deepest level includes water below 500 m. Results
-from it can therefore differ from the ones in this tutorial, which uses
-`t_annual`. Section 4.2 explains depth levels.
-
-**With real data:** `woa_download()` downloads a World Ocean Atlas file and
-returns its path, to use in place of `nc_file`.
+**With real data:** ocean data usually comes in a file. `as_proxy()` describes
+the file without reading its values, so that you can read only the part you need.
+[Reading ocean data from a netCDF file](reading-ocean-data.html) shows how.
 
 ## Step 3 (build): Create the species' 3D range
 
@@ -391,8 +345,7 @@ For `t_annual`, the slabs meet halfway between neighbouring levels:
 | 500 m | 350 to 500 m |
 
 The last slab stops at the deepest level, so water below 500 m isn't included in
-the results, even though the species lives down to 600 m. In the voxel we read
-from a file in 2.3, the last slab runs down to 650 m.
+the results, even though the species lives down to 600 m.
 
 To see the second rule at work, look at one cell in the north:
 
@@ -419,15 +372,11 @@ more detail, including data files that give their own slabs.
 ### 4.3. See the 3D range at each depth level
 
 `mask()` applied these rules for us. To see which cells count at each level, put
-the 3D range itself on the same depth levels and slabs with
-`envelope_to_voxel()`. This is the conversion in Figure 2:
+the 3D range itself on the same depth levels with `envelope_to_voxel()`. This is
+the conversion in Figure 2:
 
 ```{r occupancy}
-occ <- envelope_to_voxel(
-  range_env,
-  depths = depths(t_annual),
-  depth_bounds = depth_bounds(t_annual)  # the slabs, if the voxel stores them
-)
+occ <- envelope_to_voxel(range_env, depths = depths(t_annual))
 ```
 
 Each cell in `occ` is `1` if it counts as inside the 3D range at that level, and
@@ -625,6 +574,8 @@ three steps stay the same.
 
 **Learn more about how the package works**
 
+- [Reading ocean data from a netCDF file](reading-ocean-data.html): how to use
+  temperatures from a file instead of made-up ones.
 - [Depth levels and the slabs they stand for](depth-levels.html): which depth
   levels count as inside a 3D range.
 - [Environmental values inside points, buffers, tracks and areas](workflow-values-in-shapes.html):
