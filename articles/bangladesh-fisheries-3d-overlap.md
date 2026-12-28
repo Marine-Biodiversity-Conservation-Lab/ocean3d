@@ -1,1036 +1,778 @@
 # 3D Volume Overlap Between Species and Fisheries
 
-## 3D Volume Overlap Between Species and Fisheries
+On a map, a species’ range and a fishery can cover the same place even
+though the gear never reaches the depths the species uses. This article
+measures how much water they share, for three sharks and three made-up
+fishing gears in the waters of Bangladesh. The share of a species’ range
+that a gear overlaps can be much smaller in 3D than on the map, and
+sometimes larger.
 
-This vignette recreates the Bangladesh fisheries analysis (Haque et
-al.), which quantified the three-dimensional overlap between critically
-endangered shark and ray species and artisanal fisheries in Bangladesh
-waters. The key insight from the original study was that horizontal (2D)
-overlap between species ranges and fisheries can be large, but the
-actual 3D volume overlap is often much smaller because species occupy
-depth ranges that provide refuge from fishing gear.
+We generated the fishery polygons and depth ranges for this article,
+because the real fishing grounds are still unpublished. We will update
+the article with the real polygons at a later date, subject to the
+publication of the manuscript on the fishing grounds by Haque et al.
 
-The original analysis used a hexagonal grid, custom depth-overlap
-calculations, and participatory mapping data. Here we reproduce the same
-methodology using the `ocean3d` raster-based volume functions.
+## Overview
 
-### Overview
+1.  **Load the inputs**: the study area, seafloor, species ranges and
+    depth limits, and create the made-up gears
+2.  **Build** a 3D range (a `SpatEnvelope`) for each species and gear
+    with
+    [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md),
+    cut off at the seafloor
+3.  **Intersect** each species-gear pair with
+    [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md),
+    **summarise** the overlap with
+    [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md),
+    and compare it with the overlap on the map
+4.  **Map** the number of gears overlapping each species, the number of
+    species overlapping each gear, and individual pairs with a depth
+    profile
 
-The workflow has four steps:
+## Get the data
 
-1.  **Load inputs**: species ranges, fishery footprints, bathymetry
-2.  **Rasterize** each species and fishery onto the bathymetry grid
-3.  **Calculate 3D volume overlap** between each species-fishery pair
-4.  **Visualise** cumulative pressure and overlap by depth
+The input files are too large to come with the package, and IUCN doesn’t
+allow its range polygons to be shared again, so the code isn’t run when
+this page is built. The output and figures shown are from a run on 28
+December 2026.
 
-### Setup
+| Input | Where to get it |
+|----|----|
+| Species ranges | Range polygons for the class Chondrichthyes (sharks, rays and chimaeras), requested as a GeoPackage with the advanced search on the [IUCN Red List website](https://www.iucnredlist.org/search) (free account) |
+| Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) (optional) |
+| Seafloor depth | The global GEBCO 2025 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) |
+| Study area | World EEZ v12, as a shapefile, from [Marine Regions](https://www.marineregions.org/downloads.php) |
+
+A newer release of any of these can give different numbers. [Data
+sources](#data-sources) describes the files used here.
+
+Without an API key, you can enter the depth limits by hand (Step 1b). If
+you have a key, save it in your `.Renviron` file as `IUCN_REDLIST_KEY`,
+then restart R.
 
 ``` r
 
-# devtools::load_all()
 library(ocean3d)
-library(dplyr)
-library(stringr)
-library(readxl)
-library(here)
+library(ggplot2)
+library(tidyterra)
 
+# Change these three paths to where you saved the files.
+iucn_file <- "data/iucn_redlist/spatial_data.gpkg"
+gebco_file <- "data/GEBCO_2025_sub_ice.nc"
+eez_shp <- "data/World_EEZ_v12_20231025/eez_v12.shp"
+
+# The figures are saved in this folder.
+dir.create("figures", showWarnings = FALSE)
+
+# Some range polygons aren't valid on a sphere, so sf uses flat geometry here.
 sf::sf_use_s2(FALSE)
 ```
 
-### Step 1: Load Input Data
+## Step 1: Load the inputs
 
-#### 1a: Bathymetry and EEZ
+### 1a: Study area and seafloor
 
-The original analysis used GEBCO bathymetry for the Bangladesh EEZ at 1
-km resolution.
-[`load_gebco_bathymetry()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/load_gebco_bathymetry.md)
-loads and standardises the raster (positive depth values, in metres).
+The study area is the exclusive economic zone (EEZ) of Bangladesh. The
+study grid covers it with 2 km cells in an equal-area projection.
 
 ``` r
 
-# Load bathymetry
-bathy <- load_gebco_bathymetry(
-  paste0(
-    "~/Programming_Projects/Big_Data/gebco_2025_sub_ice_topo/",
-    "GEBCO_2025_sub_ice.nc"
-  )
-)
-
-# Load Bangladesh EEZ
-bangladesh_eez <- sf::st_read(
-  "~/Programming_Projects/Big_Data/World_EEZ_v12_20231025/eez_v12.shp",
-  query = "SELECT * FROM eez_v12 WHERE TERRITORY1 = 'Bangladesh'",
+eez <- sf::st_read(
+  eez_shp,
+  query = "SELECT GEONAME FROM eez_v12 WHERE TERRITORY1 = 'Bangladesh'",
   quiet = TRUE
-) %>% rename(geometry = "_ogr_geometry_")
+)
+sea_crs <- "+proj=laea +lat_0=20 +lon_0=90 +datum=WGS84 +units=m"
+study_area <- sf::st_geometry(sf::st_transform(eez, sea_crs))
+
+study_grid <- terra::rast(terra::ext(terra::vect(study_area)),
+                          resolution = 2000, crs = sea_crs)
+
+# Crop the global grid before projecting it. The extra 0.1 degrees keep the
+# edges of the study grid covered.
+bathy <- load_gebco_bathymetry(gebco_file) |>
+  terra::crop(terra::ext(terra::vect(eez)) + 0.1) |>
+  terra::project(study_grid)
+
+# GEBCO elevations are negative below sea level. Depths are positive.
+seafloor <- terra::clamp(-bathy, lower = 0)
 ```
 
-#### 1b: Species ranges with depth limits
+### 1b: Species ranges and depth limits
 
-We read the study species list from the Excel file, query the IUCN Red
-List `SHARKS_RAYS_CHIMAERAS` shapefile for their global ranges, crop to
-the Bangladesh EEZ, then merge with the depth limits provided in the
-study and the IUCN depth limits fetched via the API.
+The three species use different depths:
+
+- **Spadenose Shark** (*Scoliodon laticaudus*), a coastal shark
+- **Whale Shark** (*Rhincodon typus*), a wide-ranging shark
+- **Pygmy Ribbontail Catshark** (*Eridacnis radcliffei*), a small shark
+  of the outer shelf and slope
 
 ``` r
 
-# Load species depth information from Excel
-excel_path <- here(
-  "example_data",
-  "Maps for Jay_3D overlap", "Spp&Fisherydata_Jay.xlsx"
+species_names <- c(
+  "Scoliodon laticaudus", # Spadenose Shark
+  "Rhincodon typus",      # Whale Shark
+  "Eridacnis radcliffei"  # Pygmy Ribbontail Catshark
 )
 
-species_info <- read_excel(excel_path, sheet = "Spp. depth range") %>%
-  rename(
-    scientific_name = `Valid scientific name`,
-    depth_min_haque = Lowest_depth_m,
-    depth_max_haque = Highest_depth_m
-  )
+# Read only these species, where they are extant (presence 1), native or
+# reintroduced (origin 1 and 2), and resident or seasonal (seasonal 1 to 3).
+# The layer is called "exported" and its polygons are in "geom". Then clip them
+# to the study area. st_set_agr() stops a warning from st_intersection().
+ranges <- sf::st_read(
+  iucn_file,
+  query = paste0(
+    "SELECT sci_name AS name, geom FROM exported WHERE sci_name IN (",
+    paste0("'", species_names, "'", collapse = ", "),
+    ") AND presence = 1 AND origin IN (1, 2) AND seasonal IN (1, 2, 3)"
+  ),
+  wkt_filter = sf::st_as_text(sf::st_as_sfc(sf::st_bbox(eez))),
+  quiet = TRUE
+) |>
+  sf::st_make_valid() |>
+  sf::st_crop(sf::st_bbox(eez)) |>
+  sf::st_transform(sea_crs) |>
+  # Join the polygons of each species into one row. The file has two rows
+  # for Eridacnis radcliffei, and Step 3 needs one area per species.
+  dplyr::group_by(name) |>
+  dplyr::summarise() |>
+  sf::st_set_agr("constant") |>
+  sf::st_intersection(study_area)
 
-# Query the IUCN Red List shapefile for the study species.
-# Filter: presence = 1 (extant), origin in (1, 2) (native/reintroduced),
-# seasonal in (1, 2, 3) (resident/breeding/non-breeding).
-iucn_shp <- paste0(
-  "~/Programming_Projects/Big_Data/SHARKS_RAYS_CHIMAERAS/",
-  "SHARKS_RAYS_CHIMAERAS.shp"
+# The depth limits from the species' Red List assessments
+assessments <- fetch_species_assessments(
+  api_key = Sys.getenv("IUCN_REDLIST_KEY"),
+  species_names = species_names
 )
-layer_name <- sf::st_layers(iucn_shp)$name[1]
-
-sp_list_sql <- paste0("'", species_info$scientific_name, "'", collapse = ", ")
-sp_query <- str_glue(
-  "SELECT sci_name, presence, origin, seasonal FROM \"{layer_name}\"",
-  " WHERE sci_name IN ({sp_list_sql})",
-  " AND presence IN (1) AND origin IN (1, 2) AND seasonal IN (1, 2, 3)"
+depth_limits <- data.frame(
+  name = assessments$scientific_name,
+  depth_min = assessments$upper_depth_limit,
+  depth_max = assessments$lower_depth_limit
 )
 
-species_global <- sf::st_read(iucn_shp, query = sp_query, quiet = TRUE) %>%
-  sf::st_transform(4326)
-
-# Crop to Bangladesh EEZ and dissolve multipolygons to one geometry per species
-species_ranges <- species_global %>%
-  sf::st_make_valid() %>%
-  sf::st_intersection(bangladesh_eez %>% select(geometry)) %>%
-  group_by(sci_name) %>%
-  summarise(geometry = sf::st_union(geometry), .groups = "drop")
-
-message("Loaded ", nrow(species_ranges), " species ranges from IUCN")
-
-# Fetch IUCN depth limits via API for species that have IUCN data
-api_key <- Sys.getenv("IUCN_REDLIST_KEY")
-species_iucn <- fetch_species_assessments(
-  api_key, species_names = species_ranges$sci_name
-)
-species_iucn <- species_iucn %>%
-  mutate(fill_missing_depths(upper_depth_limit, lower_depth_limit, genus_name))
-
-# Merge ranges + IUCN depths + provided depths into one sf object
-species_iucn_depth_iucn <- species_iucn %>% 
-  select(
-    scientific_name,
-    depth_min_iucn = upper_depth,
-    depth_max_iucn = lower_depth
-  )
-
-bangladesh_species <- species_ranges %>%
-  left_join(
-    species_iucn_depth_iucn,
-    by = c("sci_name" = "scientific_name")
-  ) %>%
-  left_join(
-    species_info,
-    by = c("sci_name" = "scientific_name")
-  ) %>%
-  mutate(
-    depth_min_sel = dplyr::coalesce(depth_min_haque, depth_min_iucn),
-    depth_max_sel = dplyr::coalesce(depth_max_haque, depth_max_iucn)
-  )
+# Add the depth limits to the polygons, matched by species name
+species <- merge(ranges, depth_limits, by = "name") |>
+  sf::st_set_agr("constant")
+sf::st_drop_geometry(species)
 ```
 
-#### 1c: Fishery footprints with depth ranges
+    #>                   name depth_min depth_max
+    #> 1 Eridacnis radcliffei        71       766
+    #> 2      Rhincodon typus         0      1928
+    #> 3 Scoliodon laticaudus        10        75
 
-The original study used participatory mapping (fisher interviews + KDE
-heatmaps) to define the spatial footprints and operating depth ranges of
-7 artisanal sub-fisheries. These are loaded as polygons with associated
-gear depth ranges.
+`species` has one row per species. To follow along without an API key,
+leave out `assessments` and enter the depth limits by hand:
 
 ``` r
 
-# Load fishery depth information from Excel
-# Tidal correction: GEBCO bathymetry uses mean sea level (MSL) as its vertical
-# datum, but Bangladesh coastal waters experience 4-6 m spring tidal range.
-# Fishers operate on favourable tides, so a cell at e.g. 4 m MSL depth may
-# have 7 m of water at high tide — within a fishery's operating range.
-# Subtracting half the mean tidal range (~3 m) from the fishery depth_min
-# accounts for the tidal envelope that static MSL bathymetry misses.
-tidal_correction_m <- 3
-
-fishery_info <- read_excel(excel_path, sheet = "Fishery_depth range") %>%
-  rename(
-    fishery_type = `Fishery type`,
-    depth_min = `Depthrange_low_(m)`,
-    depth_max = `Depthrange_high_(m)`
-  ) %>%
-  mutate(depth_min = pmax(depth_min - tidal_correction_m, 0))
-
-# Load fishery footprint shapefiles
-fishery_shp_dir <- here(
-  "example_data",
-  "Maps for Jay_3D overlap", "Fisheries foot print_shapefiles"
+depth_limits <- data.frame(
+  name = c("Scoliodon laticaudus", "Rhincodon typus", "Eridacnis radcliffei"),
+  depth_min = c(10, 0, 71),
+  depth_max = c(75, 1928, 766)
 )
-
-# Map fishery type codes to shapefile subdirectory names
-fishery_shp_names <- c(
-  SGN = "SGN_eez_intersect",
-  MGN = "MGN",
-  LGN = "LGN_eez",
-  ULL = "ULL_eez",
-  BLL = "BLL_eez",
-  SBN = "SBN_eez",
-  PTN = "PTN_eez"
-)
-
-fishery_footprints <- lapply(fishery_info$fishery_type, function(ft) {
-  shp_name <- fishery_shp_names[[ft]]
-  sf::st_read(
-    file.path(fishery_shp_dir, shp_name, paste0(shp_name, ".shp")),
-    quiet = TRUE
-  )
-})
-names(fishery_footprints) <- fishery_info$fishery_type
-
-# Combine footprints into single sf, crop to the Bangladesh EEZ, and join
-# depth info. Project all to WGS84 (EPSG:4326) before binding since the raw
-# shapefiles have different CRS. The EEZ intersection ensures fishery extents
-# never extend past the analysis boundary.
-fisheries <- lapply(names(fishery_footprints), function(ft) {
-  fishery_footprints[[ft]] %>%
-    sf::st_transform(4326) %>%
-    sf::st_make_valid() %>%
-    sf::st_union() %>%
-    sf::st_as_sf() %>%
-    mutate(fishery_type = ft)
-}) %>%
-  bind_rows() %>%
-  sf::st_intersection(bangladesh_eez %>% select(geometry)) %>%
-  left_join(fishery_info, by = "fishery_type")
 ```
 
-### Step 2: Create Study Area Grid and Rasterize Layers
+If an assessment has no depth limits,
+[`fill_missing_depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/fill_missing_depths.md)
+fills them with the mean of the other species of the same genus in the
+table. Fetch the assessments of those species too: with no depth limits
+from the genus, the filled value is `NaN`.
 
-#### 2a: Create study area raster
+### 1c: Example fisheries
 
-The study grid is an empty raster covering the EEZ at about 1 km
-resolution in an equal-area projection, built with
-[`terra::rast()`](https://rspatial.github.io/terra/reference/rast.html)
-from the projected EEZ’s extent.
+Here are some example fisheries. We’ve invented their shapes and depth
+ranges to demonstrate this workflow.
 
 ``` r
 
-# Lambert Azimuthal Equal Area centered on Bangladesh waters
-bangladesh_crs <- "+proj=laea +lat_0=22 +lon_0=90 +datum=WGS84 +units=m"
+# Coordinates are in metres from the centre of the projection.
+# Gear A is an ellipse, drawn as points around its edge that end at the start.
+angle <- seq(0, 2 * pi, length.out = 100)
+angle[100] <- 0
+ellipse_edge <- cbind(35000 + 85000 * cos(angle), 20000 + 150000 * sin(angle))
+gear_a_shape <- sf::st_sfc(sf::st_polygon(list(ellipse_edge)), crs = sea_crs)
 
-# terra adjusts the cell size slightly so whole cells cover the extent, so
-# the cells are about, not exactly, 1000 m.
-study_grid <- bangladesh_eez |>
-  terra::vect() |>
-  terra::project(bangladesh_crs) |>
-  terra::ext() |>
-  terra::rast(res = 1000, crs = bangladesh_crs)
+# Gears B and C are rectangles
+gear_b_shape <- sf::st_as_sfc(sf::st_bbox(
+  c(xmin = -20000, xmax = 130000, ymin = 95000, ymax = 145000), crs = sea_crs
+))
+gear_c_shape <- sf::st_as_sfc(sf::st_bbox(
+  c(xmin = -60000, xmax = 120000, ymin = 5000, ymax = 70000), crs = sea_crs
+))
 
-# Crop bathymetry to study area before projecting (avoids re-projecting
-# the full GEBCO raster). Crop with the WGS84 EEZ polygon, since
-# terra::crop() doesn't reproject and GEBCO is in lon/lat.
-bathy_crop <- terra::crop(bathy, terra::vect(bangladesh_eez))
-seafloor <- terra::project(bathy_crop, study_grid)
-seafloor <- terra::clamp(-seafloor, lower = 0)
+# Clip the shapes to the study area and put them in one table
+gear_shapes <- c(gear_a_shape, gear_b_shape, gear_c_shape) |>
+  sf::st_intersection(study_area)
+gears <- sf::st_sf(
+  name = c("Gear A", "Gear B", "Gear C"),
+  depth_min = c(0, 0, 90),
+  depth_max = c(30, 65, 600),
+  geometry = gear_shapes
+) |>
+  sf::st_set_agr("constant")
+sf::st_drop_geometry(gears)
 ```
 
-#### 2b: Rasterize species
+    #>     name depth_min depth_max
+    #> 1 Gear A         0        30
+    #> 2 Gear B         0        65
+    #> 3 Gear C        90       600
+
+Figure 1 maps the inputs. The colours and `map_layers` set here are used
+again for the maps in Step 4.
+
+``` r
+
+land <- terra::ifel(bathy >= 0, 1, NA) |>
+  terra::as.polygons() |>
+  sf::st_as_sf()
+contours <- terra::as.contour(terra::mask(seafloor, terra::vect(study_area)),
+                              levels = c(50, 200, 1000)) |>
+  sf::st_as_sf()
+
+col_species <- "#257de0"
+col_gear <- "#f47230"
+col_shared <- "#00b894"
+
+# Land, the outline of the study area and a caption, added to each map
+map_layers <- list(
+  geom_sf(data = land, fill = "grey85", colour = NA),
+  geom_sf(data = study_area, fill = NA, colour = "grey40", linewidth = 0.2),
+  coord_sf(ylim = c(-240, 320) * 1000, expand = FALSE),
+  labs(caption = "The gears are made up. These maps are not findings."),
+  theme_void(),
+  theme(
+    strip.text = element_text(size = 10, margin = margin(4, 0, 4, 0)),
+    panel.spacing = unit(10, "pt"),
+    panel.border = element_rect(colour = "grey70", fill = NA),
+    legend.position = "bottom",
+    plot.margin = margin(4, 4, 4, 4)
+  )
+)
+
+fig1 <- ggplot() +
+  geom_sf(data = species, aes(fill = "Species range (IUCN)"),
+          colour = NA, alpha = 0.7) +
+  geom_sf(data = gears, aes(fill = "Made-up gear footprint"),
+          colour = NA, alpha = 0.7) +
+  geom_sf(data = contours, colour = "grey30", linewidth = 0.2) +
+  facet_wrap(~factor(name, levels = c(species_names, gears$name))) +
+  scale_fill_manual(values = c("Species range (IUCN)" = col_species,
+                               "Made-up gear footprint" = col_gear),
+                    breaks = c("Species range (IUCN)",
+                               "Made-up gear footprint"),
+                    name = NULL) +
+  map_layers
+
+ggsave("figures/inputs.png", fig1, width = 7, height = 8, dpi = 170,
+       bg = "white")
+fig1
+```
+
+![Six maps of the waters of Bangladesh: three shark ranges and three
+made-up gear footprints](bangladesh-overlap/inputs.png)
+
+**Figure 1.** The IUCN ranges of three sharks within the EEZ of
+Bangladesh (blue), and the footprints of three made-up gears (orange).
+Land is grey. The lines are the 50, 200 and 1000 m depth contours. Range
+polygons: IUCN SSC Shark Specialist Group, The IUCN Red List of
+Threatened Species, version 2026-2, <https://www.iucnredlist.org> (see
+[Data sources](#data-sources)).
+
+## Step 2: Build the 3D ranges
 
 [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md)
-converts one polygon + its depth limits into a `SpatEnvelope`: a
-two-layer raster (`depth_min`, `depth_max`) on the study grid. Depth
-limits are lists, and every entry narrows the envelope — per cell the
-deepest `depth_min` and the shallowest `depth_max` win. Passing
-`seafloor` as a second `depth_max` is what keeps a species or fishery
-from extending below the actual bathymetry, and drops cells where the
-bed sits above the shallowest depth the animal occupies.
-
-[`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md)
-works one polygon at a time, so we loop with
-[`lapply()`](https://rdrr.io/r/base/lapply.html). It would project each
-polygon onto the grid’s CRS itself; we transform the ranges once up
-front instead, so that isn’t repeated for every polygon.
-
-If the seafloor is shallower than a species’ or fishery’s `depth_min`
-across its whole range, no water is left for it, and
-[`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md)
-stops with an error saying so. `envelope_or_skip()` prints that message,
-skips the polygon and lets the loop carry on, so the later steps use the
-others.
+turns a polygon and its depth limits into a `SpatEnvelope`: a raster
+with the shallowest and deepest depth in each cell. We start with the
+Spadenose Shark:
 
 ``` r
 
-envelope_or_skip <- function(polygon, depth_min, depth_max, label) {
-  tryCatch(
-    vect_to_envelope(
-      polygon   = polygon,
-      template  = study_grid,
-      depth_min = depth_min,
-      depth_max = list(depth_max, seafloor)
-    ),
-    error = function(e) {
-      message("Skipping ", label, ": ", conditionMessage(e))
-      NULL
-    }
-  )
-}
+spadenose <- species[species$name == "Scoliodon laticaudus", ]
 
-species_proj <- sf::st_transform(bangladesh_species, bangladesh_crs)
-
-species_rasters <- lapply(seq_len(nrow(species_proj)), function(i) {
-  envelope_or_skip(species_proj[i, ], species_proj$depth_min_sel[i],
-                   species_proj$depth_max_sel[i], species_proj$sci_name[i])
-})
-names(species_rasters) <- species_proj$sci_name
-species_rasters <- Filter(Negate(is.null), species_rasters)
+spadenose_env <- vect_to_envelope(
+  polygon = spadenose,
+  template = study_grid,
+  depth_min = spadenose$depth_min,
+  depth_max = list(spadenose$depth_max, seafloor)
+)
 ```
 
-#### 2c: Rasterize fisheries
+- `polygon` is the species’ range on the map.
+- `template` is the grid to put the range on.
+- `depth_min` is the shallowest depth of the species.
+- `depth_max` is a list of two limits: the deepest depth of the species,
+  and the seafloor. The shallower one is used in each cell, so the range
+  stops at the seafloor. Cells where the seafloor is shallower than
+  `depth_min` are dropped.
+
+The other two species and the three gears work the same way:
 
 ``` r
 
-fisheries_proj <- sf::st_transform(fisheries, bangladesh_crs)
+whale_shark <- species[species$name == "Rhincodon typus", ]
+whale_shark_env <- vect_to_envelope(
+  polygon = whale_shark,
+  template = study_grid,
+  depth_min = whale_shark$depth_min,
+  depth_max = list(whale_shark$depth_max, seafloor)
+)
 
-fishery_rasters <- lapply(seq_len(nrow(fisheries_proj)), function(i) {
-  envelope_or_skip(fisheries_proj[i, ], fisheries_proj$depth_min[i],
-                   fisheries_proj$depth_max[i],
-                   fisheries_proj$fishery_type[i])
-})
-names(fishery_rasters) <- fisheries_proj$fishery_type
-fishery_rasters <- Filter(Negate(is.null), fishery_rasters)
+catshark <- species[species$name == "Eridacnis radcliffei", ]
+catshark_env <- vect_to_envelope(
+  polygon = catshark,
+  template = study_grid,
+  depth_min = catshark$depth_min,
+  depth_max = list(catshark$depth_max, seafloor)
+)
+
+gear_a <- gears[gears$name == "Gear A", ]
+gear_a_env <- vect_to_envelope(
+  polygon = gear_a,
+  template = study_grid,
+  depth_min = gear_a$depth_min,
+  depth_max = list(gear_a$depth_max, seafloor)
+)
+
+gear_b <- gears[gears$name == "Gear B", ]
+gear_b_env <- vect_to_envelope(
+  polygon = gear_b,
+  template = study_grid,
+  depth_min = gear_b$depth_min,
+  depth_max = list(gear_b$depth_max, seafloor)
+)
+
+gear_c <- gears[gears$name == "Gear C", ]
+gear_c_env <- vect_to_envelope(
+  polygon = gear_c,
+  template = study_grid,
+  depth_min = gear_c$depth_min,
+  depth_max = list(gear_c$depth_max, seafloor)
+)
 ```
 
-### Step 3: Calculate 3D Volume Overlap
+The IUCN depth limits of the Pygmy Ribbontail Catshark start at 71 m, so
+the part of its polygon where the seafloor is shallower than that is
+dropped:
 
-For each species-fishery pair,
+``` r
+
+# Areas in km²
+polygon_area <- as.numeric(sf::st_area(catshark)) / 1e6
+envelope_area <- terra::expanse(catshark_env[["depth_min"]], unit = "km")$area
+
+round(c(polygon = polygon_area, envelope = envelope_area))
+```
+
+    #>  polygon envelope
+    #>    36891    24187
+
+## Step 3: Intersect and summarise the overlap
+
+We compare two shares of a species’ range in the study area:
+
+- **2D share**: how much of its area on the map the gear covers,
+  ignoring depth
+- **3D share**: how much of its volume the gear overlaps
+
+### 3a: One pair
+
+We start with the Whale Shark and the made-up Gear A. The 2D share comes
+from the two polygons:
+
+``` r
+
+shared_polygon <- sf::st_intersection(whale_shark, gear_a)
+
+shared_area <- as.numeric(sf::st_area(shared_polygon))
+species_area <- as.numeric(sf::st_area(whale_shark))
+
+round(100 * shared_area / species_area, 1)
+```
+
+    #> [1] 37.1
+
+The 3D share comes from the two envelopes.
 [`intersect_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersect_3d.md)
-returns the water the two share: the shared depth interval in each cell.
+returns the depths that both use in each cell, and
 [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md)
-measures that overlap, the species range and the fishery footprint, as
-totals or, with `per_cell = TRUE`, cell by cell.
-
-#### 3a: Single species-fishery example
+measures them in km³:
 
 ``` r
 
-# Example: overlap between first species and first fishery
-a <- species_rasters[[1]]
-b <- fishery_rasters[[1]]
-overlap_env <- intersect_3d(a, b)
+shared_env <- intersect_3d(whale_shark_env, gear_a_env)
 
-message(
-  "Overlap between ", names(species_rasters)[1],
-  " and ", names(fishery_rasters)[1]
-)
+shared_volume <- volume(shared_env)
+species_volume <- volume(whale_shark_env)
 
-# The shared depth interval in each cell (NA where they share no water)
-overlap_env
-
-# Overlap volume in each cell (km³)
-overlap_map <- volume(overlap_env, per_cell = TRUE)
-
-# Total volumes (km³)
-c(species = volume(a), fishery = volume(b), overlap = volume(overlap_env))
+round(100 * shared_volume / species_volume, 1)
 ```
 
-#### 3b: All species-fishery combinations
+    #> [1] 1.6
+
+### 3b: All pairs
+
+Now we repeat this for every pair and save the shares in a table. The
+lists let us look up an envelope by its name.
 
 ``` r
 
-# Compute overlap for every species x fishery pair
-pairs <- expand.grid(
-  species = names(species_rasters),
-  fishery = names(fishery_rasters),
-  stringsAsFactors = FALSE
+species_envs <- list(
+  "Scoliodon laticaudus" = spadenose_env,
+  "Rhincodon typus" = whale_shark_env,
+  "Eridacnis radcliffei" = catshark_env
+)
+gear_envs <- list(
+  "Gear A" = gear_a_env,
+  "Gear B" = gear_b_env,
+  "Gear C" = gear_c_env
 )
 
-n_pairs <- nrow(pairs)
-message("Computing ", n_pairs, " species x fishery overlaps...")
-pb <- txtProgressBar(min = 0, max = n_pairs, style = 3)
+# One row per pair, to fill in
+overlap <- data.frame(
+  species = rep(names(species_envs), each = length(gear_envs)),
+  gear = rep(names(gear_envs), times = length(species_envs)),
+  percent_2d = NA,
+  percent_3d = NA
+)
 
-# Store the shared envelopes and summary table
-overlap_rasters <- vector("list", n_pairs)
-overlap_summaries <- vector("list", n_pairs)
+for (i in seq_len(nrow(overlap))) {
+  species_name <- overlap$species[i]
+  gear_name <- overlap$gear[i]
 
-for (i in seq_len(n_pairs)) {
-  sp <- pairs$species[i]
-  fi <- pairs$fishery[i]
+  # 2D share, from the polygons. sum() gives 0 if they don't overlap.
+  species_polygon <- species[species$name == species_name, ]
+  gear_polygon <- gears[gears$name == gear_name, ]
+  shared_polygon <- sf::st_intersection(species_polygon, gear_polygon)
+  shared_area <- sum(as.numeric(sf::st_area(shared_polygon)))
+  species_area <- as.numeric(sf::st_area(species_polygon))
+  overlap$percent_2d[i] <- round(100 * shared_area / species_area, 1)
 
-  a <- species_rasters[[sp]]
-  b <- fishery_rasters[[fi]]
-  ov <- intersect_3d(a, b)
-
-  overlap_rasters[[i]] <- ov
-  overlap_summaries[[i]] <- tibble::tibble(
-    species = sp,
-    fishery = fi,
-    volume_species_km3 = volume(a),
-    volume_fishery_km3 = volume(b),
-    volume_overlap_km3 = volume(ov)
-  )
-
-  setTxtProgressBar(pb, i)
+  # 3D share, from the envelopes
+  species_env <- species_envs[[species_name]]
+  shared_env <- intersect_3d(species_env, gear_envs[[gear_name]])
+  overlap$percent_3d[i] <- round(100 * volume(shared_env) / volume(species_env),
+                                 1)
 }
-close(pb)
-
-names(overlap_rasters) <- paste(pairs$species, pairs$fishery, sep = " x ")
-overlap_results <- bind_rows(overlap_summaries)
-head(overlap_results)
+overlap
 ```
 
-#### 3c: Depth refuge — area overlap vs volume overlap
+    #>                species   gear percent_2d percent_3d
+    #> 1 Scoliodon laticaudus Gear A       25.1       22.0
+    #> 2 Scoliodon laticaudus Gear B       19.6       29.4
+    #> 3 Scoliodon laticaudus Gear C        1.7        0.0
+    #> 4      Rhincodon typus Gear A       37.1        1.6
+    #> 5      Rhincodon typus Gear B        6.9        0.5
+    #> 6      Rhincodon typus Gear C       10.8        2.5
+    #> 7 Eridacnis radcliffei Gear A       43.6        0.0
+    #> 8 Eridacnis radcliffei Gear B        9.7        0.0
+    #> 9 Eridacnis radcliffei Gear C       26.9       47.5
 
-The key finding of the original study: horizontal (2D) overlap between a
-species range and a fishery can be large, but the actual 3D volume
-overlap is much smaller when the species occupies depths below the
-fishing gear. Here we quantify that **depth refuge** for every species ×
-fishery pair by comparing the horizontal area overlap with the volume
-overlap.
+These percentages describe made-up gears, so they are not results for
+these species.
 
-For each pair we compute the proportion of the species exposed to the
-fishery two ways: `area_overlap_prop` (share of the species’ horizontal
-footprint that the fishery covers) and `volume_overlap_prop` (share of
-the species’ 3D volume the fishery actually overlaps). The gap between
-them is the depth refuge:
-`depth_refuge = 1 - volume_overlap_prop / area_overlap_prop` (0 = no
-refuge, the 3D overlap matches the 2D footprint; → 1 = strong refuge,
-the species shares the map with the fishery but sits below it).
+The two shares can be close or very different:
 
-``` r
+- **Large on the map, small in 3D.** The made-up Gear A covers 37% of
+  the Whale Shark’s area but overlaps 2% of its volume, because the gear
+  works in the top 30 m and the species’ depth limit is 1928 m. If the
+  gear were real, the deeper water would be a **depth refuge** from it.
+- **On the map only.** The made-up Gear A covers 44% of the Pygmy
+  Ribbontail Catshark’s area, but the species’ depth range starts at 71
+  m, so they share no water.
+- **Similar in both.** The made-up Gear A covers 25% of the Spadenose
+  Shark’s area and overlaps 22% of its volume. This doesn’t mean the
+  gear would reach most of the water in the cells they share: it would
+  reach less than half. The shares are close because about half of the
+  species’ area is shallower than its 10 m upper limit, so it adds area
+  but no volume.
 
-# For each species x fishery pair, compare the 2D (area) overlap with the
-# 3D (volume) overlap to quantify depth refuge.
-depth_refuge <- lapply(seq_len(n_pairs), function(i) {
-  sp <- pairs$species[i]
-  fi <- pairs$fishery[i]
-  a <- species_rasters[[sp]]
-  b <- fishery_rasters[[fi]]
+A difference between the shares is not always caused by the gear’s depth
+range. It also depends on how deep the shared cells are compared with
+the rest of the species’ range:
 
-  # Per-cell volumes are NA where a range is absent, so they also give the
-  # horizontal footprints (presence, ignoring depth).
-  vol_a <- volume(a, per_cell = TRUE)
-  cell_area_km2 <- terra::cellSize(vol_a, unit = "km")
-  sp_present   <- !is.na(vol_a)
-  both_present <- sp_present & !is.na(volume(b, per_cell = TRUE))
+- **The 3D share can be the larger one.** The made-up Gear C covers 27%
+  of the Pygmy Ribbontail Catshark’s area and overlaps 48% of its
+  volume. It covers deep cells on the slope, which hold much of the
+  water in the species’ range.
+- **A small 3D share isn’t always a refuge.** The made-up Gear B covers
+  7% of the Whale Shark’s area and overlaps less than 1% of its volume,
+  although it would reach most of the water in the cells they share.
+  Those cells are shallow, so they hold little of the water in the
+  species’ range.
 
-  # 2D areas (km^2): species footprint and species x fishery intersection
-  species_area_km2 <- terra::global(
-    terra::mask(cell_area_km2, terra::ifel(sp_present, 1, NA)),
-    "sum", na.rm = TRUE)$sum
-  overlap_area_km2 <- terra::global(
-    terra::mask(cell_area_km2, terra::ifel(both_present, 1, NA)),
-    "sum", na.rm = TRUE)$sum
+Depth profiles like those in Figure 5 show which case applies to a pair.
 
-  # 3D volumes (km^3): species volume and species x fishery overlap volume
-  species_volume_km3 <- volume(a)
-  overlap_volume_km3 <- volume(overlap_rasters[[i]])
+## Step 4: Map the overlap
 
-  # Exposure of the species to the fishery, measured two ways
-  area_overlap_prop   <- overlap_area_km2 / species_area_km2
-  volume_overlap_prop <- overlap_volume_km3 / species_volume_km3
-
-  tibble::tibble(
-    species = sp,
-    fishery = fi,
-    species_area_km2 = species_area_km2,
-    overlap_area_km2 = overlap_area_km2,
-    species_volume_km3 = species_volume_km3,
-    overlap_volume_km3 = overlap_volume_km3,
-    area_overlap_prop = area_overlap_prop,
-    volume_overlap_prop = volume_overlap_prop,
-    # Depth refuge: fraction of the horizontal exposure removed once depth is
-    # accounted for. 0 = no refuge; -> 1 = strong depth refuge.
-    depth_refuge = ifelse(
-      area_overlap_prop > 0,
-      1 - volume_overlap_prop / area_overlap_prop,
-      NA_real_
-    )
-  )
-}) %>% bind_rows()
-
-# Save the per-pair area-vs-volume comparison to a CSV under tmp/
-tmp_dir <- here("tmp")
-dir.create(tmp_dir, showWarnings = FALSE, recursive = TRUE)
-depth_refuge_csv <- file.path(tmp_dir, "depth_refuge_area_vs_volume.csv")
-write.csv(depth_refuge, depth_refuge_csv, row.names = FALSE)
-message("Wrote depth refuge comparison to ", depth_refuge_csv)
-
-# Pairs with the greatest depth refuge: large horizontal overlap but small
-# volume overlap (species sits below the fishing gear).
-depth_refuge %>%
-  filter(overlap_area_km2 > 0) %>%
-  arrange(desc(depth_refuge)) %>%
-  select(
-    species, fishery, area_overlap_prop, volume_overlap_prop, depth_refuge
-  ) %>%
-  head(10)
-```
-
-### Step 4: Comparison with Original Analysis
-
-Having computed the 3D overlaps, we now compare our raster-based results
-against the reference outputs from the original analysis (Haque et al.),
-which used a hexagonal grid approach. We expect `ocean3d` volumes to be
-systematically lower for two reasons:
-
-1.  **Per-cell bathymetry clamping**: The original analysis applied a
-    single uniform depth range across the entire intersection (volume =
-    area × depth_range). `ocean3d` clamps `depth_max` to the actual
-    seafloor in each cell, so cells shallower than the nominal depth
-    range contribute less volume. On the shallow Bangladesh continental
-    shelf, this significantly reduces effective depth.
-2.  **Raster vs hexagonal grid**: Minor differences in spatial footprint
-    from rasterization onto a square grid vs the original hexagonal
-    grid.
-
-> **Note:** This step compares against reference results from the
-> original Haque et al. analysis. That CSV is not distributed with the
-> package — contact the maintainer for it, and place it under
-> `example_data/` alongside the other inputs used above. The analysis
-> (Steps 1–3) and the visualisation below (Step 5) run without it.
-
-``` r
-
-# Load reference results from original analysis (per species-fishery pair)
-reference <- read.csv(
-  here("example_data", "bangladesh-fisheries-3d-overlap",
-       "230314_3D_species_fisheries_intersect.csv")
-) %>%
-  rename(species = genus_species)
-
-# Join our results to the reference
-comparison <- overlap_results %>%
-  left_join(reference, by = c("species", "fishery"))
-
-# Compute our area and mean depth for the overlap to compare with reference
-# (the overlap envelope gives the per-cell volume; extract area and volume
-# separately)
-overlap_diagnostics <- lapply(seq_len(nrow(pairs)), function(i) {
-  sp <- pairs$species[i]
-  fi <- pairs$fishery[i]
-  ov <- overlap_rasters[[i]]
-
-  # Overlap cells: where the overlap volume is > 0
-  ov_vol <- volume(ov, per_cell = TRUE)
-  ov_present <- !is.na(ov_vol) & ov_vol > 0
-
-  # Count overlapping cells and their area
-  cell_area_m2 <- terra::cellSize(ov_vol, unit = "m")
-  area_rast <- terra::mask(cell_area_m2, terra::ifel(ov_present, 1, NA))
-  our_area_m2 <- terra::global(area_rast, "sum", na.rm = TRUE)$sum
-
-  # Total overlap volume in m³ for direct comparison
-  our_volume_m3 <- volume(ov) * 1e9
-
-  tibble::tibble(
-    species = sp,
-    fishery = fi,
-    our_intersect_area_m2 = our_area_m2,
-    our_intersect_volume_m3 = our_volume_m3
-  )
-}) %>% bind_rows()
-
-comparison <- comparison %>%
-  left_join(overlap_diagnostics, by = c("species", "fishery")) %>%
-  mutate(
-    area_ratio = our_intersect_area_m2 / intersect_area_m2,
-    volume_ratio = our_intersect_volume_m3 / intersect_volume_m3,
-    volume_diff_pct = (our_intersect_volume_m3 - intersect_volume_m3) /
-      intersect_volume_m3 * 100
-  )
-
-# Summary of agreement
-message("Matched pairs: ", sum(!is.na(comparison$intersect_volume_m3)),
-        " / ", nrow(comparison))
-
-message("\nArea ratio (ours / original):")
-summary(comparison$area_ratio)
-
-message("\nVolume ratio (ours / original):")
-summary(comparison$volume_ratio)
-
-# Is the discrepancy driven by area, depth, or both?
-comparison <- comparison %>%
-  mutate(
-    # Implied mean depth of overlap: volume / area
-    ref_mean_depth_m = intersect_volume_m3 / intersect_area_m2,
-    our_mean_depth_m = our_intersect_volume_m3 / our_intersect_area_m2,
-    depth_ratio = our_mean_depth_m / ref_mean_depth_m
-  )
-
-message("\nMean overlap depth ratio (ours / original):")
-summary(comparison$depth_ratio)
-```
-
-``` r
-
-par(mfrow = c(1, 3))
-
-# Area comparison
-plot(comparison$intersect_area_m2 / 1e6, comparison$our_intersect_area_m2 / 1e6,
-     xlab = "Original area (km²)", ylab = "ocean3d area (km²)",
-     main = "Intersection Area",
-     pch = 19, col = adjustcolor("steelblue", 0.6))
-abline(0, 1, lty = 2, col = "red")
-
-# Mean depth comparison
-plot(comparison$ref_mean_depth_m, comparison$our_mean_depth_m,
-     xlab = "Original mean depth (m)", ylab = "ocean3d mean depth (m)",
-     main = "Mean Overlap Depth",
-     pch = 19, col = adjustcolor("steelblue", 0.6))
-abline(0, 1, lty = 2, col = "red")
-
-# Volume comparison
-plot(comparison$intersect_volume_m3 / 1e9,
-     comparison$our_intersect_volume_m3 / 1e9,
-     xlab = "Original volume (km³)", ylab = "ocean3d volume (km³)",
-     main = "Overlap Volume",
-     pch = 19, col = adjustcolor("steelblue", 0.6))
-abline(0, 1, lty = 2, col = "red")
-
-par(mfrow = c(1, 1))
-```
-
-| Aspect | Original (Haque et al.) | `ocean3d` |
-|----|----|----|
-| Grid type | Hexagonal grid (1 km cells) | Raster grid (1 km cells) |
-| Depth handling | Uniform depth range across entire intersection footprint | Per-cell depth clamped to bathymetry via [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md) |
-| Volume formula | area × depth_range (single depth per pair) | Sum of per-cell (cell_area × clamped depth) via `volume(intersect_3d())` |
-| Fishery/species richness maps | Custom ggplot code | [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md) + ggplot2 |
-| Species × fishery overlap maps | Custom ggplot code | `volume(intersect_3d(), per_cell = TRUE)` + ggplot2/patchwork |
-| **Reproducibility** | **Single-use scripts** | **Reusable for any species x fishery** |
-
-`ocean3d` produces lower volume estimates than the original analysis
-(median volume ratio ~0.33). The difference is driven primarily by
-per-cell bathymetry clamping (~56% of the reduction) and secondarily by
-raster vs hexagonal grid edge effects (~25%). The per-cell approach is
-more physically accurate: cells on the shallow continental shelf where
-the seafloor is shallower than the nominal depth range contribute
-proportionally less volume, rather than being assigned the full depth
-range of the species-fishery pair.
-
-### Step 5: Visualisation
-
-This step recreates the three sets of maps from the original analysis:
-
-- **Fishery richness per species**: For each species, how many fisheries
-  have 3D overlap at each grid cell
-- **Species richness per fishery**: For each fishery, how many species
-  have 3D overlap at each grid cell
-- **Individual species × fishery overlap**: Map of each range and their
-  intersection, with a depth profile sidebar
-
-#### 5a: Prepare map context and helpers
-
-``` r
-
-library(ggplot2)
-library(tidyterra)
-library(ggnewscale)
-library(patchwork)
-
-# Use the Bangladesh EEZ polygon itself for map context — it has the exact
-# same geometry used for the species-range intersection, so the boundary
-# drawn on the map lines up with the analysis extent.
-plot_bbox <- sf::st_bbox(bangladesh_eez)
-
-# Build a land mask from the plot bounding box by subtracting EEZ ocean areas.
-# Load neighbouring EEZs (India, Myanmar) so the full ocean extent is removed.
-neighbour_eez <- sf::st_read(
-
-  "~/Programming_Projects/Big_Data/World_EEZ_v12_20231025/eez_v12.shp",
-  query = "SELECT * FROM eez_v12 WHERE TERRITORY1 IN ('India', 'Myanmar')",
-  quiet = TRUE
-) %>% rename(geometry = "_ogr_geometry_")
-
-all_eez <- sf::st_union(
-  sf::st_geometry(bangladesh_eez),
-  sf::st_union(sf::st_geometry(neighbour_eez))
-)
-
-bbox_poly <- sf::st_as_sfc(plot_bbox)
-land_mask <- sf::st_difference(bbox_poly, all_eez)
-
-# Remove the furthest-south polygon (ocean gap between EEZ boundaries)
-land_parts <- sf::st_cast(land_mask, "POLYGON") %>% sf::st_as_sf()
-centroids_y <- sf::st_coordinates(sf::st_centroid(land_parts))[, "Y"]
-land_mask <- sf::st_union(land_parts[-which.min(centroids_y), ]) 
-
-# Colour palette for species/fishery/intersect maps and depth profiles
-col_species   <- "#440154"
-col_intersect <- "#21918c"
-col_fishery   <- "#fde725"
-
-theme_map <- function() {
-  theme_minimal() +
-    theme(
-      axis.title = element_blank(),
-      axis.ticks = element_blank(),
-      axis.text = element_blank(),
-      panel.grid.major = element_blank(),
-      panel.border = element_rect(colour = "black", fill = NA, linewidth = 1)
-    )
-}
-```
-
-#### 5b: Fishery richness per species
-
-For each species, a map showing how many fisheries have 3D volume
-overlap at each grid cell. Cells are coloured only where the species is
-present and at least one fishery overlaps in depth. Recreates the
-`all_fishery_by_species/` plots from the original analysis.
+### 4a: Number of gears overlapping each species
 
 [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md)
-answers `TRUE`, `FALSE` or `NA` per cell, so the summed count is a real
-`0` where the species is present but no fishery reaches it, and `NA`
-only where there is nothing to compare. The colour scale starts at 1, so
-those zeros stay transparent and the map looks as before; the difference
-is in the numbers, which now separate “surveyed, no overlap” from “no
-data”.
+returns `TRUE` in cells where two ranges share depth and `FALSE` where
+they don’t. R counts `TRUE` as 1 and `FALSE` as 0, so adding up the
+results for the three gears gives the number that overlap the species in
+each cell.
 
 ``` r
 
-cr_species <- species_iucn %>%
-  filter(red_list_category == "CR") %>%
-  pull(scientific_name)
-cr_species <- intersect(cr_species, names(species_rasters))
+spadenose_count <- intersects_3d(spadenose_env, gear_a_env) +
+  intersects_3d(spadenose_env, gear_b_env) +
+  intersects_3d(spadenose_env, gear_c_env)
 
-fishery_richness_plots <- lapply(cr_species, function(sp) {
-  sp_rast <- species_rasters[[sp]]
+whale_shark_count <- intersects_3d(whale_shark_env, gear_a_env) +
+  intersects_3d(whale_shark_env, gear_b_env) +
+  intersects_3d(whale_shark_env, gear_c_env)
 
-  # Stack of TRUE/FALSE/NA overlap rasters, summed across layers, gives the
-  # number of fisheries that overlap the species in 3D at each cell.
-  overlap_stack <- terra::rast(lapply(fishery_rasters, function(fi_rast) {
-    intersects_3d(sp_rast, fi_rast)
-  }))
-  count_rast <- sum(overlap_stack, na.rm = TRUE) %>% project("EPSG:4326")
+catshark_count <- intersects_3d(catshark_env, gear_a_env) +
+  intersects_3d(catshark_env, gear_b_env) +
+  intersects_3d(catshark_env, gear_c_env)
 
-  # Species presence raster for background
-  sp_presence <- terra::ifel(!is.na(sp_rast[["depth_min"]]), 1, NA) %>%
-    terra::project("EPSG:4326", method = "near")
+# Keep only the cells where the species is present. volume(per_cell = TRUE)
+# gives a raster that is NA in the other cells.
+spadenose_count <- terra::mask(spadenose_count,
+                               volume(spadenose_env, per_cell = TRUE))
+whale_shark_count <- terra::mask(whale_shark_count,
+                                 volume(whale_shark_env, per_cell = TRUE))
+catshark_count <- terra::mask(catshark_count,
+                              volume(catshark_env, per_cell = TRUE))
 
-  ggplot() +
-    geom_sf(data = bangladesh_eez, aes(colour = "Bangladesh EEZ"),
-            fill = "white", linewidth = 0.4, linetype = "dashed") +
-    geom_sf(data = land_mask, fill = "grey90", colour = "grey50",
-            linewidth = 0.5) +
-    geom_spatraster(data = sp_presence) +
-    scale_fill_gradient(
-      low = "#a3fff9", high = "#a3fff9", na.value = "transparent",
-      guide = guide_legend(title = NULL,
-                           override.aes = list(fill = "#a3fff9")),
-      labels = "Species range"
-    ) +
-    new_scale_fill() +
-    geom_spatraster(data = count_rast) +
-    scale_fill_viridis_c(
-      name = "# Fisheries",
-      limits = c(1, length(fishery_rasters)),
-      breaks = c(1, length(fishery_rasters)),
-      na.value = "transparent",
-      guide = guide_colorbar(title.position = "right", ticks = FALSE,
-                             ticks.colour = "transparent")
-    ) +
-    scale_colour_manual(
-      values = c("Bangladesh EEZ" = "red"),
-      name = NULL
-    ) +
-    guides(colour = guide_legend(
-      override.aes = list(fill = "white", linetype = "dashed", linewidth = 0.4)
-    )) +
-    coord_sf(xlim = plot_bbox[c("xmin", "xmax")],
-             ylim = plot_bbox[c("ymin", "ymax")], expand = FALSE) +
-    annotate("rect",
-             xmin = plot_bbox[["xmin"]] +
-               0.02 * diff(plot_bbox[c("xmin", "xmax")]),
-             xmax = plot_bbox[["xmin"]] +
-               0.55 * diff(plot_bbox[c("xmin", "xmax")]),
-             ymin = plot_bbox[["ymax"]] -
-               0.05 * diff(plot_bbox[c("ymin", "ymax")]),
-             ymax = plot_bbox[["ymax"]] -
-               0.00 * diff(plot_bbox[c("ymin", "ymax")]),
-             fill = "grey90", colour = NA) +
-    annotate("text",
-             x = plot_bbox[["xmin"]] +
-               0.03 * diff(plot_bbox[c("xmin", "xmax")]),
-             y = plot_bbox[["ymax"]] -
-               0.02 * diff(plot_bbox[c("ymin", "ymax")]),
-             label = sp, fontface = "italic", hjust = 0, vjust = 1, size = 4) +
-    theme_map()
-})
-names(fishery_richness_plots) <- cr_species
+# One layer per species, with the counts as categories for the legend
+gears_per_species <- c(spadenose_count, whale_shark_count, catshark_count)
+names(gears_per_species) <- species_names
+gears_per_species <- terra::as.factor(gears_per_species)
 
-# Tile 9 random species into a 3x3 grid with shared legend
-set.seed(42)
-tile_species <- sample(cr_species, min(9, length(cr_species)))
-tile_plots <- fishery_richness_plots[tile_species]
-fishery_richness_grid <- wrap_plots(tile_plots, ncol = 3) +
-  plot_layout(guides = "collect") &
-  theme(legend.position = "bottom",
-        legend.text = element_text(size = 12),
-        legend.title = element_text(size = 13),
-        legend.key.size = unit(1, "cm"))
+# One colour per count. Add colours if you have more than three gears.
+count_colours <- c("0" = "#d9e8fb", "1" = "#8fbdf2", "2" = "#257de0",
+                   "3" = "#0f3f7d")
 
-out_dir_fb <- here(
-  "output", "bangladesh-fisheries-3d-overlap", "fishery_by_species"
+fig2 <- ggplot() +
+  geom_spatraster(data = gears_per_species, maxcell = Inf) +
+  facet_wrap(~lyr) +
+  scale_fill_manual(values = count_colours, name = "Number of made-up gears",
+                    na.translate = FALSE) +
+  map_layers
+ggsave("figures/gears-per-species.png", fig2, width = 7, height = 4.4,
+       dpi = 170, bg = "white")
+fig2
+```
+
+![Three maps, one per shark, coloured by the number of made-up gears
+sharing depth with it](bangladesh-overlap/gears-per-species.png)
+
+**Figure 2.** Number of made-up gears sharing depth with each species.
+Cells with 0 are in the species’ range, but either no gear is there or
+the gear and the species are at different depths.
+
+### 4b: Number of species overlapping each gear
+
+Here we add up the three species for each gear.
+
+``` r
+
+gear_a_count <- intersects_3d(spadenose_env, gear_a_env) +
+  intersects_3d(whale_shark_env, gear_a_env) +
+  intersects_3d(catshark_env, gear_a_env)
+
+gear_b_count <- intersects_3d(spadenose_env, gear_b_env) +
+  intersects_3d(whale_shark_env, gear_b_env) +
+  intersects_3d(catshark_env, gear_b_env)
+
+gear_c_count <- intersects_3d(spadenose_env, gear_c_env) +
+  intersects_3d(whale_shark_env, gear_c_env) +
+  intersects_3d(catshark_env, gear_c_env)
+
+# Keep only the cells where the gear is present
+gear_a_count <- terra::mask(gear_a_count, volume(gear_a_env, per_cell = TRUE))
+gear_b_count <- terra::mask(gear_b_count, volume(gear_b_env, per_cell = TRUE))
+gear_c_count <- terra::mask(gear_c_count, volume(gear_c_env, per_cell = TRUE))
+
+species_per_gear <- c(gear_a_count, gear_b_count, gear_c_count)
+names(species_per_gear) <- c("Gear A", "Gear B", "Gear C")
+species_per_gear <- terra::as.factor(species_per_gear)
+
+fig3 <- ggplot() +
+  geom_spatraster(data = species_per_gear, maxcell = Inf) +
+  facet_wrap(~lyr) +
+  scale_fill_manual(values = count_colours, name = "Number of species",
+                    na.translate = FALSE) +
+  map_layers
+ggsave("figures/species-per-gear.png", fig3, width = 7, height = 4.4,
+       dpi = 170, bg = "white")
+fig3
+```
+
+![Three maps, one per made-up gear, coloured by the number of sharks
+sharing depth with it](bangladesh-overlap/species-per-gear.png)
+
+**Figure 3.** Number of the three species sharing depth with each
+made-up gear.
+
+### 4c: Individual pairs with a depth profile
+
+These maps show where a species and a gear are present and where they
+share depth, for three of the pairs. The dashed line marks the depth
+profile in Figure 5.
+
+``` r
+
+categories <- c("Species only", "Made-up gear only", "Both, no shared depth",
+                "Shared depth")
+category_colours <- c(
+  "Species only" = col_species,
+  "Made-up gear only" = col_gear,
+  "Both, no shared depth" = "#8e5bb5",
+  "Shared depth" = col_shared
 )
-dir.create(out_dir_fb, recursive = TRUE, showWarnings = FALSE)
-ggsave(file.path(out_dir_fb, "fishery_richness_grid.png"),
-       fishery_richness_grid, width = 10, height = 17, dpi = 300)
-lapply(names(fishery_richness_plots), function(sp) {
-  ggsave(file.path(out_dir_fb, paste0(sp, ".png")),
-         fishery_richness_plots[[sp]], width = 8, height = 8, dpi = 300)
-})
-```
 
-#### 5c: Species richness per fishery
+# A map of the four categories for one species and one gear
+map_pair <- function(species_env, gear_env) {
+  shared_env <- intersect_3d(species_env, gear_env)
 
-For each fishery, a map showing how many species have 3D volume overlap
-at each grid cell. Recreates the `all_species_by_fishery/` plots from
-the original analysis.
+  # TRUE in cells where each is present
+  has_species <- !is.na(volume(species_env, per_cell = TRUE))
+  has_gear <- !is.na(volume(gear_env, per_cell = TRUE))
+  has_shared <- !is.na(volume(shared_env, per_cell = TRUE))
 
-``` r
-
-species_richness_plots <- lapply(names(fishery_rasters), function(fi) {
-  fi_rast <- fishery_rasters[[fi]]
-
-  cr_rasters <- species_rasters[cr_species]
-  overlap_stack <- terra::rast(lapply(cr_rasters, function(sp_rast) {
-    intersects_3d(fi_rast, sp_rast)
-  }))
-  count_rast <- sum(overlap_stack, na.rm = TRUE) %>% project("EPSG:4326")
-
-  ggplot() +
-    geom_sf(data = bangladesh_eez, aes(colour = "Bangladesh EEZ"),
-            fill = "white", linewidth = 0.4, linetype = "dashed") +
-    geom_sf(data = land_mask, fill = "grey90", colour = "grey50",
-            linewidth = 0.5) +
-    geom_spatraster(data = count_rast) +
-    scale_fill_viridis_c(
-      name = "# Species",
-      limits = c(1, length(cr_species)),
-      breaks = c(1, length(cr_species)),
-      na.value = "transparent",
-      guide = guide_colorbar(title.position = "right", ticks = FALSE,
-                             ticks.colour = "transparent")
-    ) +
-    scale_colour_manual(
-      values = c("Bangladesh EEZ" = "red"),
-      name = NULL
-    ) +
-    guides(colour = guide_legend(
-      override.aes = list(fill = "white", linetype = "dashed", linewidth = 0.4)
-    )) +
-    coord_sf(xlim = plot_bbox[c("xmin", "xmax")],
-             ylim = plot_bbox[c("ymin", "ymax")], expand = FALSE) +
-    annotate("rect",
-             xmin = plot_bbox[["xmin"]] +
-               0.02 * diff(plot_bbox[c("xmin", "xmax")]),
-             xmax = plot_bbox[["xmin"]] +
-               0.55 * diff(plot_bbox[c("xmin", "xmax")]),
-             ymin = plot_bbox[["ymax"]] -
-               0.05 * diff(plot_bbox[c("ymin", "ymax")]),
-             ymax = plot_bbox[["ymax"]] -
-               0.00 * diff(plot_bbox[c("ymin", "ymax")]),
-             fill = "grey90", colour = NA) +
-    annotate("text",
-             x = plot_bbox[["xmin"]] +
-               0.03 * diff(plot_bbox[c("xmin", "xmax")]),
-             y = plot_bbox[["ymax"]] -
-               0.02 * diff(plot_bbox[c("ymin", "ymax")]),
-             label = fi, hjust = 0, vjust = 1, size = 4) +
-    theme_map()
-})
-names(species_richness_plots) <- names(fishery_rasters)
-
-# Tile fisheries into a grid with shared legend (exclude LGN)
-grid_plots <- species_richness_plots[
-  setdiff(names(species_richness_plots), "LGN")
-]
-species_richness_grid <- wrap_plots(grid_plots, ncol = 2) +
-  plot_layout(guides = "collect") &
-  theme(legend.position = "bottom",
-        legend.text = element_text(size = 12),
-        legend.title = element_text(size = 13),
-        legend.key.size = unit(1, "cm"))
-
-out_dir_sb <- here(
-  "output", "bangladesh-fisheries-3d-overlap", "species_by_fishery"
-)
-dir.create(out_dir_sb, recursive = TRUE, showWarnings = FALSE)
-ggsave(file.path(out_dir_sb, "species_richness_grid.png"),
-       species_richness_grid, width = 10, height = 17, dpi = 300)
-lapply(names(species_richness_plots), function(fi) {
-  ggsave(file.path(out_dir_sb, paste0(fi, ".png")),
-         species_richness_plots[[fi]], width = 8, height = 8, dpi = 300)
-})
-```
-
-#### 5d: Individual species × fishery overlap maps
-
-For each species–fishery pair, a compound figure with a map panel
-(right) showing species range (purple), fishery footprint (yellow), and
-their 3D intersection (teal), plus a depth profile sidebar (left)
-showing the number of cells at each depth occupied by the species only,
-fishery only, or both. Recreates the
-`species_fishery_overlap_plots_png/` set.
-
-``` r
-
-# Filter to CR species only, exclude LGN fishery
-cr_pairs <- pairs %>% filter(species %in% cr_species, fishery != "LGN")
-cr_overlap_rasters <- overlap_rasters[
-  pairs$species %in% cr_species & pairs$fishery != "LGN"
-]
-```
-
-``` r
-
-# Map panel for each species x fishery pair
-overlap_map_plots <- lapply(seq_len(nrow(cr_pairs)), function(i) {
-  sp <- cr_pairs$species[i]
-  fi <- cr_pairs$fishery[i]
-  vol_a <- volume(species_rasters[[sp]], per_cell = TRUE)
-  vol_b <- volume(fishery_rasters[[fi]], per_cell = TRUE)
-  vol_ov <- volume(cr_overlap_rasters[[i]], per_cell = TRUE)
-
-  # Classify cells: 1 = species only, 2 = intersect, 3 = fishery only
-  has_a <- !is.na(vol_a) & vol_a > 0
-  has_b <- !is.na(vol_b) & vol_b > 0
-  has_ov <- !is.na(vol_ov) & vol_ov > 0
-  categ <- terra::ifel(has_ov, 2,
-    terra::ifel(has_a & has_b, 2,
-      terra::ifel(has_a, 1,
-        terra::ifel(has_b, 3, NA))))
-  levels(categ) <- data.frame(
-    id = 1:3,
-    category = c(sp, "Intersect", fi)
-  )
-
-  ggplot() +
-    geom_sf(data = bangladesh_eez, fill = "white", colour = "red",
-            linewidth = 0.4, linetype = "dashed") +
-    geom_sf(data = land_mask, fill = "grey90", colour = "grey50",
-            linewidth = 0.5) +
-    geom_spatraster(data = categ, show.legend = TRUE) +
-    scale_fill_manual(
-      values = setNames(
-        c(col_species, col_intersect, col_fishery),
-        c(sp, "Intersect", fi)
-      ),
-      limits = c(sp, "Intersect", fi),
-      name = NULL,
-      na.translate = FALSE,
-      drop = FALSE
-    ) +
-    coord_sf(xlim = plot_bbox[c("xmin", "xmax")],
-             ylim = plot_bbox[c("ymin", "ymax")], expand = FALSE) +
-    theme_map() +
-    theme(
-      legend.position = "inside",
-      legend.position.inside = c(0.7, 0.10),
-      legend.background = element_rect(fill = "white", colour = NA),
-      legend.key.size = unit(0.4, "cm"),
-      legend.text = element_text(size = 8)
-    )
-})
-names(overlap_map_plots) <- paste(cr_pairs$species, cr_pairs$fishery,
-                                   sep = " x ")
-```
-
-``` r
-
-# Depth profile line plot for each species x fishery pair
-# Shows bathymetry cross-section with species/fishery depth ranges
-overlap_depth_plots <- lapply(seq_len(nrow(cr_pairs)), function(i) {
-  a <- species_rasters[[cr_pairs$species[i]]]
-  b <- fishery_rasters[[cr_pairs$fishery[i]]]
-  ov <- cr_overlap_rasters[[i]]
-
-  # Depth limits of the species, the fishery and their overlap, with
-  # bathymetry, one column each
-  df <- as.data.frame(cbind(terra::values(a), terra::values(b),
-                            terra::values(ov), terra::values(seafloor))) %>%
-    setNames(c("sp_depth_min", "sp_depth_max", "fi_depth_min", "fi_depth_max",
-               "intersect_min", "intersect_max", "seafloor_depth")) %>%
-    filter(!is.na(sp_depth_min), !is.na(fi_depth_min)) %>%
-    arrange(seafloor_depth) %>%
-    mutate(cell_index = row_number())
-
-  ggplot(df, aes(x = cell_index)) +
-    geom_line(aes(y = -seafloor_depth), colour = "grey30") +
-    geom_ribbon(aes(ymin = -sp_depth_max, ymax = -sp_depth_min),
-                fill = col_species, alpha = 1) +
-    geom_ribbon(aes(ymin = -fi_depth_max, ymax = -fi_depth_min),
-                fill = col_fishery, alpha = 1) +
-    geom_ribbon(aes(ymin = -intersect_max, ymax = -intersect_min),
-                fill = col_intersect, alpha = 1) +
-    annotate("text", x = max(df$cell_index) * 0.95,
-             y = min(-df$seafloor_depth) * 0.95,
-             label = paste0("n = ", max(df$cell_index)),
-             hjust = 1, vjust = 0, size = 3) +
-    labs(x = NULL, y = "Depth (m)") +
-    scale_x_continuous(expand = c(0, 0)) +
-    scale_y_continuous(expand = c(0, 0)) +
-    theme_minimal() +
-    theme(
-      panel.grid.minor = element_blank(),
-      panel.grid.major = element_blank(),
-      panel.border = element_rect(colour = "black", fill = NA, linewidth = 1),
-      axis.title = element_text(size = 8),
-      axis.text.x = element_blank(),
-      axis.text.y = element_text(size = 7)
-    )
-})
-names(overlap_depth_plots) <- paste(cr_pairs$species, cr_pairs$fishery,
-                                     sep = " x ")
-```
-
-``` r
-
-# Combine depth sidebar + map for each pair (1/4 + 3/4 width)
-overlap_plots <- lapply(seq_len(nrow(cr_pairs)), function(i) {
-  overlap_depth_plots[[i]] + overlap_map_plots[[i]] +
-    plot_layout(widths = c(1.5, 3)) &
-    theme(plot.margin = margin(0, 0, 2, 0))
-})
-names(overlap_plots) <- paste(cr_pairs$species, cr_pairs$fishery, sep = " x ")
-
-# Tile by species: 2 rows × 3 columns with collected legends
-cr_species_4d <- unique(cr_pairs$species)
-n_cols <- 2
-
-out_dir_ov <- here(
-  "output", "bangladesh-fisheries-3d-overlap", "species_fishery_overlap"
-)
-dir.create(out_dir_ov, recursive = TRUE, showWarnings = FALSE)
-
-for (sp in cr_species_4d) {
-  sp_idx <- which(cr_pairs$species == sp)
-  sp_plots <- overlap_plots[sp_idx]
-  n_rows <- ceiling(length(sp_plots) / n_cols)
-
-  tiled <- wrap_plots(sp_plots, ncol = n_cols, nrow = n_rows)
-
-  fname <- gsub(" ", "_", sp, fixed = TRUE)
-  ggsave(file.path(out_dir_ov, paste0(fname, ".png")),
-         tiled, width = 5 * n_cols, height = 6 * n_rows, dpi = 300)
+  # Number the cells in the order of `categories`. Later lines replace earlier
+  # ones. Cells with neither stay NA.
+  pair_map <- terra::ifel(has_species, 1, NA)
+  pair_map[has_gear] <- 2
+  pair_map[has_species & has_gear] <- 3
+  pair_map[has_shared] <- 4
+  levels(pair_map) <- data.frame(id = 1:4, category = categories)
+  pair_map
 }
+
+pair_names <- c("Rhincodon typus\nand Gear A",
+                "Eridacnis radcliffei\nand Gear A",
+                "Eridacnis radcliffei\nand Gear C")
+
+pair_maps <- c(map_pair(whale_shark_env, gear_a_env),
+               map_pair(catshark_env, gear_a_env),
+               map_pair(catshark_env, gear_c_env))
+names(pair_maps) <- pair_names
+
+# The profile runs north to south, 60 km east of the centre
+profile_x <- 60000
+
+fig4 <- ggplot() +
+  geom_spatraster(data = pair_maps, maxcell = Inf) +
+  facet_wrap(~lyr) +
+  scale_fill_manual(values = category_colours, name = NULL,
+                    na.translate = FALSE) +
+  geom_vline(xintercept = profile_x, linetype = "dashed", linewidth = 0.4) +
+  map_layers
+ggsave("figures/pair-maps.png", fig4, width = 7, height = 4.6, dpi = 170,
+       bg = "white")
+fig4
 ```
 
-### Conclusion
+![Three maps of a shark and a made-up gear, showing where they share
+depth](bangladesh-overlap/pair-maps.png)
 
-The raster-based approach in `ocean3d` generalises the hexagonal grid
-method and leverages `terra`’s optimised raster algebra, making the
-analysis faster and applicable to any region, species set, or fishery
-configuration.
+**Figure 4.** Where each species and made-up gear are present, and where
+they share depth. *Eridacnis radcliffei* and Gear A overlap on the map
+but share no depth. The dashed line marks the profiles in Figure 5.
+
+Figure 5 shows the same three pairs from the side, along the dashed
+line. At each point on the line, we read the shallowest and deepest
+depth of the species, the gear and the water they share, and draw them
+above the seafloor.
+
+``` r
+
+# Points along the dashed line, one per row of the study grid
+profile_y <- terra::yFromRow(study_grid, seq_len(nrow(study_grid)))
+profile_points <- cbind(profile_x, profile_y)
+y_km <- profile_y / 1000
+
+# The depth range of an envelope at each point, for one part of the plot
+get_profile <- function(envelope, category, pair_name) {
+  depths <- terra::extract(envelope, profile_points)
+  data.frame(
+    y_km = y_km,
+    top = depths$depth_min,
+    bottom = depths$depth_max,
+    category = category,
+    pair = pair_name
+  )
+}
+
+# For each pair, the species first, then the gear, then the depth they share
+profiles <- rbind(
+  get_profile(whale_shark_env, "Species only", pair_names[1]),
+  get_profile(gear_a_env, "Made-up gear only", pair_names[1]),
+  get_profile(intersect_3d(whale_shark_env, gear_a_env), "Shared depth",
+              pair_names[1]),
+  get_profile(catshark_env, "Species only", pair_names[2]),
+  get_profile(gear_a_env, "Made-up gear only", pair_names[2]),
+  get_profile(intersect_3d(catshark_env, gear_a_env), "Shared depth",
+              pair_names[2]),
+  get_profile(catshark_env, "Species only", pair_names[3]),
+  get_profile(gear_c_env, "Made-up gear only", pair_names[3]),
+  get_profile(intersect_3d(catshark_env, gear_c_env), "Shared depth",
+              pair_names[3])
+)
+profiles <- profiles[!is.na(profiles$top), ]
+profiles$pair <- factor(profiles$pair, levels = pair_names)
+profiles$category <- factor(profiles$category, levels = categories)
+
+seafloor_line <- data.frame(y_km = y_km,
+                            depth = terra::extract(seafloor,
+                                                   profile_points)[, 1])
+
+fig5 <- ggplot() +
+  geom_ribbon(data = seafloor_line, fill = "grey85",
+              aes(x = y_km, ymin = depth, ymax = 2500)) +
+  geom_rect(data = profiles,
+            aes(xmin = y_km - 1, xmax = y_km + 1, ymin = top, ymax = bottom,
+                fill = category)) +
+  facet_wrap(~pair) +
+  scale_fill_manual(values = category_colours, name = NULL) +
+  scale_x_reverse(expand = c(0, 0)) +
+  scale_y_reverse(expand = c(0, 0)) +
+  coord_cartesian(xlim = c(200, -60), ylim = c(600, 0)) +
+  labs(x = "Distance north of 20°N (km), coast on the left", y = "Depth (m)",
+       caption = "The gears are made up. These profiles are not findings.") +
+  theme_minimal() +
+  theme(panel.grid = element_blank(), legend.position = "bottom",
+        strip.text = element_text(size = 10),
+        panel.spacing = unit(24, "pt"),
+        plot.margin = margin(4, 14, 4, 4))
+ggsave("figures/pair-profiles.png", fig5, width = 7, height = 5, dpi = 170,
+       bg = "white")
+fig5
+```
+
+![Three depth profiles of a shark and a made-up gear above the
+seafloor](bangladesh-overlap/pair-profiles.png)
+
+**Figure 5.** Depth profiles along the dashed line in Figure 4, for two
+real species ranges and made-up gears. The seafloor is grey. The
+profiles stop at 600 m, but the Whale Shark’s range goes down to 1928 m.
+
+## Data sources
+
+- **Range polygons:** IUCN SSC Shark Specialist Group, compiled in 2020
+  (*Scoliodon laticaudus*), 2025 (*Rhincodon typus*) and 2018
+  (*Eridacnis radcliffei*). The IUCN Red List of Threatened Species,
+  version 2026-2. <https://www.iucnredlist.org>. Downloaded in December
+  2026.
+- **Depth limits:** the species’ assessments in the IUCN Red List of
+  Threatened Species, version 2026-2, accessed on 28 December 2026:
+  - Dulvy, N.K., Simpfendorfer, C., Akhilesh, K.V. et al. 2021.
+    *Scoliodon laticaudus* (errata version published in 2022).
+    <https://www.iucnredlist.org/species/169234201/210944208>
+  - Pierce, S.J., Rohner, C.A., Perry, C.T. et al. 2025. *Rhincodon
+    typus*.
+    <https://dx.doi.org/10.2305/IUCN.UK.2025-2.RLTS.T19488A126673248.EN>
+  - Pollom, R., Ebert, D.A. & Jabado, R.W. 2019. *Eridacnis radcliffei*.
+    <https://dx.doi.org/10.2305/IUCN.UK.2019-3.RLTS.T161468A140358808.EN>
+- **Seafloor depth:** GEBCO Compilation Group (2025). GEBCO 2025 Grid,
+  sub-ice version.
+  <https://doi.org/10.5285/37c52e96-24ea-67ce-e063-7086abc05f29>
+- **Study area:** Flanders Marine Institute (2023). Maritime Boundaries
+  Geodatabase: Maritime Boundaries and Exclusive Economic Zones (200NM),
+  version 12. <https://doi.org/10.14284/632>
+- **Fisheries:** made up for this article.

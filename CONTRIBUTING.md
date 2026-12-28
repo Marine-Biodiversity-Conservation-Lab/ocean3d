@@ -297,7 +297,6 @@ pkgcheck::pkgcheck()          # pkgcheck for rOpenSci submission
 | Marine Regions World EEZ v12 | Study-area clipping | <https://www.marineregions.org/downloads.php> |
 | World Ocean Atlas 2023 | Environmental covariates | Downloaded automatically by [`woa_download()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/woa_download.md) into a cache dir; see [`woa_cache_dir()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/woa_cache_dir.md) |
 | Global Fishing Watch effort | Fisheries effort | Fetched via `gfwr` with `GFW_TOKEN` |
-| Bangladesh participatory-mapping fishery footprints | `bangladesh-fisheries-3d-overlap` vignette | Not public — contact the maintainer |
 
 ## Coding conventions
 
@@ -370,8 +369,7 @@ pkgcheck::pkgcheck()          # pkgcheck for rOpenSci submission
   Discussion](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/discussions).
 - For bugs or feature/function work, open a [GitHub
   issue](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues).
-- For access to non-public data (the Bangladesh fishery footprints),
-  contact the maintainer directly: Jay Matsushiba
+- For anything else, contact the maintainer directly: Jay Matsushiba
   <hello@jmatsushiba.com>.
 
 ## Attribution
