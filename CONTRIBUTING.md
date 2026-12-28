@@ -165,8 +165,8 @@ Parameterise the hard-coded species lists, study areas, and file paths, and make
 | `tests/testthat/` | One test file per `R/` file (`test-volume.R` ↔ `R/volume.R`) |
 | `tests/testthat/_vcr/` | Recorded HTTP fixtures (cassettes) for API tests |
 | `man/` | roxygen2-generated docs — **never edit by hand** |
-| `vignettes` | Shorter examples or tutorials; these are easy to follow directions for using the package. Included in package build |
-| `vignettes/articles` | Long-form worked analyses; these are the reproductions of the source papers. Not included in package build |
+| `vignettes/` | Vignettes: short tutorials that run anywhere and are installed with the package. See [Vignette or article?](#vignette-or-article) |
+| `vignettes/articles/` | Articles: longer guides and worked analyses, often with real data, shown only on the website |
 | `SPEC.md` | Why the package works the way it does, decisions taken, and specs for work not yet built. |
 | `renv.lock` | Pinned dependency versions |
 
@@ -300,9 +300,59 @@ pkgcheck::pkgcheck()          # pkgcheck for rOpenSci submission
 - Regenerate docs with `devtools::document()`; never hand-edit `man/`.
 - `README.md` is generated from `README.Rmd` — edit the `.Rmd` and knit with
   `devtools::build_readme()`.
-- Vignettes reproduce real analyses end-to-end. Keep chunks `eval = FALSE`
-  unless the analysis can run from data the package can fetch itself. Structure
-  them as: study question → data loading → analysis → figures → interpretation.
+
+### Vignette or article?
+
+Both are `.Rmd` files, and both appear on the package website. The difference is
+what they teach and what they need to run:
+
+- A **vignette** teaches how the package works. It uses small made-up data, so
+  anyone can run it.
+- An **article** shows how to use the package for a particular task or study,
+  often with real data.
+
+| | Vignette | Article |
+| --- | --- | --- |
+| **Folder** | `vignettes/` | `vignettes/articles/` |
+| **Where people read it** | In R, with `vignette()`, and on the website | On the website only |
+| **Data** | Small and made up in the code | Real data, or example files too large for the package |
+| **Needs a download, account or API key** | Never | Can do |
+| **Does the code run when the page is built?** | Always | Only if all its data is in the repository |
+| **Example** | [Depth levels](vignettes/depth-levels.Rmd) | [Working with World Ocean Atlas data](vignettes/articles/working-with-woa.Rmd) |
+
+**To decide where your work goes,** ask: could someone run all of it straight
+after installing ocean3d and its suggested packages, without any other files?
+
+- **No:** write an article.
+- **Yes, and it explains a part of the package most users need:** write a
+  vignette.
+- **Yes, but it's about one particular study or task:** write an article.
+
+If you're still not sure, start with an article. It can become a vignette later.
+
+**Writing a vignette**
+
+- Set `eval = TRUE`, so the code is tested each time the vignette is built.
+- Create the data in the code, and keep it small enough to build in seconds.
+- Use only packages listed in `DESCRIPTION` under `Imports` or `Suggests`.
+
+**Writing an article**
+
+- For a worked analysis, use this order: study question, data loading, analysis,
+  figures, interpretation.
+- If the data can go in the repository, put it in a folder beside the article
+  with a README giving its source and licence, and set `eval = TRUE`.
+- If the data is too large, needs an account or can't be shared, set
+  `eval = FALSE`. Say where to get the data, run the article yourself, and paste
+  in the printed output. Save the figures in a folder beside the article, with a
+  README on how to update them.
+- Don't commit data you don't have permission to share, or unpublished results.
+- If any data is made up, say so in the text and in the figure captions.
+- If the article needs a package that ocean3d itself doesn't use, add it to
+  `Config/Needs/website` in `DESCRIPTION`.
+
+**For both,** write the code out step by step so that readers new to R can follow
+it, and add the page to the `articles` list in `_pkgdown.yml`.
 
 ---
 

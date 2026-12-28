@@ -9,7 +9,7 @@ body:
         `man/` is generated — edit the roxygen
         comments above the function and run `devtools::document()`. 
 
-        For a whole new worked analysis, use the *Vignette* template instead.
+        For a new vignette or article, use the *Vignette or article* template instead.
 
   - type: dropdown
     id: where

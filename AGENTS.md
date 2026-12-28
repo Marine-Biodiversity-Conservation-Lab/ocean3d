@@ -137,7 +137,8 @@ exported function rather than deleting them.
 - roxygen2 docs on every changed exported function. Run
   `devtools::document()`; never edit `man/` or `NAMESPACE` by hand.
 - Follow the CONTRIBUTING.md "Coding conventions", "Testing" and
-  "Documentation and vignettes" sections; they aren't repeated here.
+  "Documentation and vignettes" sections; they aren't repeated here. Read
+  "Vignette or article?" there before adding a page to `vignettes/`.
 
 ## Workflow
 
