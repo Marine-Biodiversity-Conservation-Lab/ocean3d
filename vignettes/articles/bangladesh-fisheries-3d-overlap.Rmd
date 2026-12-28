@@ -45,7 +45,7 @@ built. The output and figures shown are from a run on 28 December 2026.
 
 | Input | Where to get it |
 |---|---|
-| Species ranges | Range polygons for the class Chondrichthyes (sharks, rays and chimaeras), requested as a GeoPackage from a search on the [IUCN Red List website](https://www.iucnredlist.org/search) (free account) |
+| Species ranges | Range polygons for the class Chondrichthyes (sharks, rays and chimaeras), requested as a GeoPackage with the advanced search on the [IUCN Red List website](https://www.iucnredlist.org/search) (free account) |
 | Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) (optional) |
 | Seafloor depth | The global GEBCO 2025 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) |
 | Study area | World EEZ v12, as a shapefile, from [Marine Regions](https://www.marineregions.org/downloads.php) |
