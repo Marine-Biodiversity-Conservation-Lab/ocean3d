@@ -1217,7 +1217,7 @@ Because these workflows involve downloading external data or require API
 credentials, they are available on the package website rather than
 installed with the package.
 
-**[Extracting 3D Environmental Data for a Single
+**[Extracting 3D Temperature Data for a Single
 Species](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/woa-environmental-extraction-single-species.html)**
 
 Learn how to combine an IUCN species distribution with World Ocean Atlas

@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Extracting 3D Environmental Data for a Single Species • ocean3d</title>
+<title>Extracting 3D Temperature Data for a Single Species • ocean3d</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Extracting 3D Environmental Data for a Single Species">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Extracting 3D Temperature Data for a Single Species">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -41,7 +41,7 @@
     <li><a class="dropdown-item" href="../articles/depth-levels.html">Depth levels and the slabs they stand for</a></li>
     <li><a class="dropdown-item" href="../articles/gfw-fishing-effort-3d.html">Depth-Stratified Fishing Effort from Global Fishing Watch</a></li>
     <li><a class="dropdown-item" href="../articles/working-with-woa.html">Working with World Ocean Atlas data</a></li>
-    <li><a class="dropdown-item" href="../articles/woa-environmental-extraction-single-species.html">Extracting 3D Environmental Data for a Single Species</a></li>
+    <li><a class="dropdown-item" href="../articles/woa-environmental-extraction-single-species.html">Extracting 3D Temperature Data for a Single Species</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -64,7 +64,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Extracting 3D Environmental Data for a Single Species</h1>
+      <h1>Extracting 3D Temperature Data for a Single Species</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/main/vignettes/articles/woa-environmental-extraction-single-species.Rmd" class="external-link"><code>vignettes/articles/woa-environmental-extraction-single-species.Rmd</code></a></small>
@@ -73,102 +73,174 @@
 
     
     
+<p>This article summarises World Ocean Atlas (WOA) temperature across
+the 3D habitat of one shark, the Banded Wobbegong (<em>Orectolobus
+halei</em>): the water inside its geographic range, between its upper
+and lower depth limits and above the seafloor. WOA gives temperature on
+a grid, at fixed depth levels. A grid cell counts as habitat if the
+range polygon touches it, and a level counts wherever the slab of water
+it stands for reaches into that depth range. So the habitat can extend a
+little past the edge of the range, and a little below the lower limit or
+the seafloor.</p>
+<p>New to ocean3d? Start with <a href="ocean3d.html">Getting started
+with ocean3d</a>.</p>
 <div class="section level2">
-<h2 id="extracting-3d-environmental-data-for-sharks-and-rays-species">Extracting 3D Environmental Data for Sharks and Rays Species<a class="anchor" aria-label="anchor" href="#extracting-3d-environmental-data-for-sharks-and-rays-species"></a>
+<h2 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
 </h2>
-<p>This vignette demonstrates the World Ocean Atlas (WOA) environmental
-extraction analysis, which summarises temperature and dissolved oxygen
-conditions across the 3D habitat of shark and ray species. Here we
-implement this workflow using <code>ocean3d</code> package
-functions.</p>
-<div class="section level3">
-<h3 id="overview">Overview<a class="anchor" aria-label="anchor" href="#overview"></a>
-</h3>
-<p>The goal is to produce a single summary table with one row per
-species, containing statistics (min, max, mean, range) for temperature
-and dissolved oxygen across each species’ geographic range and depth
-limits. The workflow has five steps:</p>
+<p>The water in this species’ 3D habitat averages 17.8 °C over the year,
+and ranges from 11.6 °C to 24.9 °C. The article shows how to get that
+row of statistics (mean, standard deviation, minimum, maximum, range and
+the number of values), the mean at each depth level, and two figures
+that map temperature through the habitat. The workflow has five
+steps:</p>
 <ol style="list-style-type: decimal">
 <li>
-<strong>Fetch species depth limits</strong> from the IUCN Red List
-API</li>
-<li><strong>Load species range polygons</strong></li>
+<strong>Get the species’ depth limits</strong> from the IUCN Red
+List API, or enter them by hand</li>
+<li><strong>Load the species’ range polygon</strong></li>
 <li>
-<strong>Prepare WOA rasters and the study grid</strong> (download,
-annual means, align to grid)</li>
+<strong>Read WOA temperature and seafloor depth</strong> for the
+area around the range</li>
 <li>
-<strong>Extract and summarise</strong> environmental conditions per
-species</li>
+<strong>Build the species’ envelope</strong> (the 3D habitat
+described above) and keep the temperatures inside it</li>
+<li>
+<strong>Summarise</strong> temperature across the envelope</li>
 </ol>
-<p>This vignette is a scoped-down version of the full WOA environmental
-extraction workflow that runs for <strong>one example species</strong>
-instead of every shark and ray.</p>
-<p>The example species is the Banded Wobbegong (<em>Orectolobus
-halei</em>).</p>
+<p>Steps 4 and 5 use the package’s three analysis steps: build
+(<code><a href="../reference/vect_to_envelope.html">vect_to_envelope()</a></code>), intersect (<code><a href="https://rspatial.github.io/terra/reference/mask.html" class="external-link">mask()</a></code>) and
+summarise (<code><a href="../reference/summarise_3d.html">summarise_3d()</a></code>).</p>
 </div>
-<div class="section level3">
-<h3 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
-</h3>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d" class="external-link">ocean3d</a></span><span class="op">)</span></span>
+<div class="section level2">
+<h2 id="get-the-data">Get the data<a class="anchor" aria-label="anchor" href="#get-the-data"></a>
+</h2>
+<p>The article uses real data from three providers. The files are too
+large to come with the package, so the code isn’t run when this page is
+built. The output and figures shown are from a run on 28 December
+2026.</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Input</th>
+<th>Where to get it</th>
+<th>Size</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Depth limits</td>
+<td>IUCN Red List API, with a free <a href="https://api.iucnredlist.org/" class="external-link">API key</a> (optional)</td>
+<td>Fetched in Step 1</td>
+</tr>
+<tr class="even">
+<td>Range polygons</td>
+<td>Range data for the class Chondrichthyes, requested as a GeoPackage
+with the advanced search on the <a href="https://www.iucnredlist.org/search" class="external-link">IUCN Red List website</a>
+(free account)</td>
+<td>0.8 GB unzipped</td>
+</tr>
+<tr class="odd">
+<td>Seafloor depth</td>
+<td>The global GEBCO 2026 sub-ice grid, in netCDF format, from <a href="https://www.gebco.net/data-products/gridded-bathymetry-data" class="external-link">GEBCO</a>
+</td>
+<td>4.4 GB zipped, 7.5 GB unzipped</td>
+</tr>
+<tr class="even">
+<td>Temperature</td>
+<td>WOA 2023, downloaded by <code><a href="../reference/woa_download.html">woa_download()</a></code> in Step 3</td>
+<td>1.1 GB</td>
+</tr>
+</tbody>
+</table>
+<p>The class Chondrichthyes is the sharks, rays and chimaeras. A
+GeoPackage is a single map file ending in <code>.gpkg</code>. You can
+use the ready-made “Sharks, rays and chimaeras” shapefile from the <a href="https://www.iucnredlist.org/resources/spatial-data-download" class="external-link">IUCN
+spatial data page</a> instead: in Setup, set <code>iucn_file</code> to
+the path of its <code>.shp</code> file.</p>
+<p>IUCN updates the range polygons from time to time, and a different
+release can give different results. The GeoPackage doesn’t name its
+release, so note the release and the date when you download it. <a href="#data-sources">Data sources</a> describes the file used here.</p>
+<p>The API key is optional: Step 1 also gives the depth limits to enter
+by hand. If you have a key, save it in your <code>.Renviron</code> file,
+which <code>usethis::edit_r_environ()</code> opens, then restart R:</p>
+<pre><code><span><span class="va">IUCN_REDLIST_KEY</span><span class="op">=</span><span class="st">"your_iucn_api_key_here"</span></span></code></pre>
+<p>Unzip the range polygons and the GEBCO grid, and set the paths to
+them in the next chunk. After that, you only need to change the code if
+you have no API key (Step 1). Once all the files were downloaded, the
+code took about a minute on a laptop.</p>
+</div>
+<div class="section level2">
+<h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
+</h2>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># install.packages(c("dplyr", "sf", "stringr", "terra", "ggplot2", "tidyr",</span></span>
+<span><span class="co">#                    "tidyterra", "gganimate", "gifski", "patchwork"))</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d" class="external-link">ocean3d</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dplyr.tidyverse.org" class="external-link">dplyr</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://r-spatial.github.io/sf/" class="external-link">sf</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://stringr.tidyverse.org" class="external-link">stringr</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://rspatial.org/" class="external-link">terra</a></span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://here.r-lib.org/" class="external-link">here</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://ggplot2.tidyverse.org" class="external-link">ggplot2</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tidyr.tidyverse.org" class="external-link">tidyr</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://dieghernan.github.io/tidyterra/" class="external-link">tidyterra</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://gganimate.com" class="external-link">gganimate</a></span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://patchwork.data-imaginist.com" class="external-link">patchwork</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># The single example species.</span></span>
-<span><span class="va">sp_name</span> <span class="op">&lt;-</span> <span class="st">"Orectolobus halei"</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="step-1-fetch-depth-limits-for-the-example-species">Step 1: Fetch depth limits for the example species<a class="anchor" aria-label="anchor" href="#step-1-fetch-depth-limits-for-the-example-species"></a>
-</h3>
-<p>Fetching by <code>species_names</code> returns just this one species’
-assessment, so there is no 30-minute group download.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">api_key</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"IUCN_REDLIST_KEY"</span><span class="op">)</span></span>
+<span><span class="va">sp_name</span> <span class="op">&lt;-</span> <span class="st">"Orectolobus halei"</span></span>
 <span></span>
-<span><span class="co"># Use IUCN Red List API to get the species depth ranges</span></span>
-<span><span class="va">depth_table</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetch_species_assessments.html">fetch_species_assessments</a></span><span class="op">(</span></span>
-<span>  api_key <span class="op">=</span> <span class="va">api_key</span>,</span>
+<span><span class="co"># Change these two paths to where you saved the files.</span></span>
+<span><span class="va">iucn_file</span> <span class="op">&lt;-</span> <span class="st">"data/spatial_data.gpkg"</span></span>
+<span><span class="va">gebco_file</span> <span class="op">&lt;-</span> <span class="st">"data/GEBCO_2026_sub_ice.nc"</span></span>
+<span></span>
+<span><span class="co"># Figures 1 and 2 are saved in this folder.</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/files2.html" class="external-link">dir.create</a></span><span class="op">(</span><span class="st">"figures"</span>, showWarnings <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="step-1-fetch-depth-limits-for-the-example-species">Step 1: Fetch depth limits for the example species<a class="anchor" aria-label="anchor" href="#step-1-fetch-depth-limits-for-the-example-species"></a>
+</h2>
+<p><code><a href="../reference/fetch_species_assessments.html">fetch_species_assessments()</a></code> gets the species’ latest Red
+List assessment, which includes its depth limits in metres and its ID in
+the IUCN range file.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">assessment</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fetch_species_assessments.html">fetch_species_assessments</a></span><span class="op">(</span></span>
+<span>  api_key <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Sys.getenv.html" class="external-link">Sys.getenv</a></span><span class="op">(</span><span class="st">"IUCN_REDLIST_KEY"</span><span class="op">)</span>,</span>
 <span>  species_names <span class="op">=</span> <span class="va">sp_name</span></span>
 <span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Fill missing depths</span></span>
-<span><span class="va">depth_table_complete</span> <span class="op">&lt;-</span> <span class="va">depth_table</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="../reference/fill_missing_depths.html">fill_missing_depths</a></span><span class="op">(</span><span class="va">upper_depth_limit</span>, <span class="va">lower_depth_limit</span>, <span class="va">genus_name</span><span class="op">)</span></span>
-<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">upper_depth</span><span class="op">)</span>, <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">lower_depth</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Get the Orectolobus halei depth range</span></span>
-<span><span class="va">sp_depths</span> <span class="op">&lt;-</span> <span class="va">depth_table_complete</span><span class="op">[</span></span>
-<span>  <span class="va">depth_table_complete</span><span class="op">$</span><span class="va">scientific_name</span> <span class="op">==</span> <span class="va">sp_name</span>, <span class="op">]</span></span>
-<span><span class="va">sp_id</span> <span class="op">&lt;-</span> <span class="va">sp_depths</span><span class="op">$</span><span class="va">sis_id</span></span></code></pre></div>
+<span><span class="va">sp_id</span> <span class="op">&lt;-</span> <span class="va">assessment</span><span class="op">$</span><span class="va">sis_id</span></span>
+<span><span class="va">sp_depths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  upper_depth <span class="op">=</span> <span class="va">assessment</span><span class="op">$</span><span class="va">upper_depth_limit</span>,</span>
+<span>  lower_depth <span class="op">=</span> <span class="va">assessment</span><span class="op">$</span><span class="va">lower_depth_limit</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">sp_depths</span></span></code></pre></div>
+<pre><code><span><span class="co">#&gt;   upper_depth lower_depth</span></span>
+<span><span class="co">#&gt; 1           0         195</span></span></code></pre>
+<p>The limits, 0 to 195 m, come from the species’ 2026 assessment (Grant
+et al. 2026, see <a href="#data-sources">Data sources</a>). To follow
+along without an API key, run this instead of the code above:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">sp_depths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>upper_depth <span class="op">=</span> <span class="fl">0</span>, lower_depth <span class="op">=</span> <span class="fl">195</span><span class="op">)</span></span>
+<span><span class="va">sp_id</span> <span class="op">&lt;-</span> <span class="fl">161709</span></span></code></pre></div>
+<p>Some assessments have no depth limits.
+<code><a href="../reference/fill_missing_depths.html">fill_missing_depths()</a></code> fills them with the mean of other
+species in the same genus, so fetch those species too.</p>
 </div>
-<div class="section level3">
-<h3 id="step-2-load-the-species-range-polygon">Step 2: Load the species range polygon<a class="anchor" aria-label="anchor" href="#step-2-load-the-species-range-polygon"></a>
-</h3>
-<p>The IUCN Red List shapefiles have to be downloaded yourself, from
-this link: <a href="https://www.iucnredlist.org/resources/spatial-data-download" class="external-link uri">https://www.iucnredlist.org/resources/spatial-data-download</a></p>
-<p>Only the one species is read out of the IUCN shapefile via SQL
-filtering.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Download the IUCN Red List shapefiles from</span></span>
-<span><span class="co"># https://www.iucnredlist.org/resources/spatial-data-download</span></span>
-<span><span class="co"># Modify the path to your local save location for the shapefile</span></span>
-<span><span class="va">iucn_shp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://here.r-lib.org/reference/here.html" class="external-link">here</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span></span>
-<span>  <span class="st">"EXAMPLE_DIRECTORY/SHARKS_RAYS_CHIMAERAS/"</span>,</span>
-<span>  <span class="st">"SHARKS_RAYS_CHIMAERAS.shp"</span></span>
-<span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">layer_name</span> <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_layers.html" class="external-link">st_layers</a></span><span class="op">(</span><span class="va">iucn_shp</span><span class="op">)</span><span class="op">$</span><span class="va">name</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
+<div class="section level2">
+<h2 id="step-2-load-the-species-range-polygon">Step 2: Load the species range polygon<a class="anchor" aria-label="anchor" href="#step-2-load-the-species-range-polygon"></a>
+</h2>
+<p>The range file holds the ranges of all the sharks, rays and chimaeras
+that IUCN has mapped. The code reads only this species, and only the
+parts of its range where it is extant, native or reintroduced, and
+resident or seasonal.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">layer_name</span> <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_layers.html" class="external-link">st_layers</a></span><span class="op">(</span><span class="va">iucn_file</span><span class="op">)</span><span class="op">$</span><span class="va">name</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
 <span></span>
 <span><span class="co"># Read in just Orectolobus halei</span></span>
 <span><span class="va">sp_range</span> <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_read.html" class="external-link">st_read</a></span><span class="op">(</span></span>
-<span>  <span class="va">iucn_shp</span>,</span>
+<span>  <span class="va">iucn_file</span>,</span>
 <span>  query <span class="op">=</span> <span class="fu"><a href="https://stringr.tidyverse.org/reference/str_glue.html" class="external-link">str_glue</a></span><span class="op">(</span></span>
 <span>    <span class="st">"SELECT * FROM \"{layer_name}\" "</span>,</span>
 <span>    <span class="st">"WHERE id_no = {sp_id} "</span>,</span>
@@ -177,10 +249,14 @@ filtering.</p>
 <span>  quiet <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="step-3-prepare-the-woa-temperature-raster-and-study-grid">Step 3: Prepare the WOA temperature raster and study grid<a class="anchor" aria-label="anchor" href="#step-3-prepare-the-woa-temperature-raster-and-study-grid"></a>
-</h3>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="step-3-read-woa-temperature-and-seafloor-depth">Step 3: Read WOA temperature and seafloor depth<a class="anchor" aria-label="anchor" href="#step-3-read-woa-temperature-and-seafloor-depth"></a>
+</h2>
+<p><code><a href="../reference/woa_download.html">woa_download()</a></code> saves the file in a cache folder, so it
+downloads only once. Run it in the R console the first time: you’re
+asked for permission to write there, and type <code>y</code> to agree.
+To use another folder, pass <code>output_dir</code>.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Annual mean temperature (0.25 deg) is both the environmental raster and the</span></span>
 <span><span class="co"># canonical study grid.</span></span>
 <span><span class="va">t_annual_path</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/woa_download.html">woa_download</a></span><span class="op">(</span><span class="st">"temperature"</span>, period <span class="op">=</span> <span class="st">"annual"</span>,</span>
@@ -203,29 +279,25 @@ filtering.</p>
 <span><span class="co"># Derive the study grid from the cropped raster so the envelope and the voxel</span></span>
 <span><span class="co"># stay on the same grid.</span></span>
 <span><span class="va">study_grid</span> <span class="op">&lt;-</span> <span class="va">t_annual</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Bathymetry -&gt; positive depth, aligned to the study grid.</span></span>
 <span><span class="co"># Project before negating: negating first forces an eager pass over the full</span></span>
 <span><span class="co"># global 15 arc-second grid, which terra otherwise avoids by reading only the</span></span>
 <span><span class="co"># window the target grid needs.</span></span>
-<span></span>
-<span><span class="co"># Download the GEBCO bathymetry data from</span></span>
-<span><span class="co"># https://www.gebco.net/data-products/gridded-bathymetry-data</span></span>
-<span><span class="va">bathy</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_gebco_bathymetry.html">load_gebco_bathymetry</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span></span>
-<span>  <span class="st">"EXAMPLE_DIRECTORY/gebco_2025_sub_ice_topo/"</span>,</span>
-<span>  <span class="st">"GEBCO_2025_sub_ice.nc"</span></span>
-<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">bathy</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_gebco_bathymetry.html">load_gebco_bathymetry</a></span><span class="op">(</span><span class="va">gebco_file</span><span class="op">)</span></span>
 <span><span class="va">seafloor</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/project.html" class="external-link">project</a></span><span class="op">(</span><span class="va">bathy</span>, <span class="va">study_grid</span><span class="op">)</span> <span class="op">*</span> <span class="op">-</span><span class="fl">1</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/clamp.html" class="external-link">clamp</a></span><span class="op">(</span>lower <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="step-4-build-the-species-depth-envelope">Step 4: Build the species’ depth envelope<a class="anchor" aria-label="anchor" href="#step-4-build-the-species-depth-envelope"></a>
-</h3>
-<p><code><a href="../reference/vect_to_envelope.html">vect_to_envelope()</a></code> builds the per-cell depth window. The
-seafloor goes in as one more <code>depth_max</code> constraint, so the
-species’ nominal lower limit is clamped to the bed wherever the bed is
-shallower; per cell the shallowest <code>depth_max</code> wins.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="step-4-build-the-envelope-and-keep-the-temperatures-inside-it">Step 4: Build the envelope and keep the temperatures inside it<a class="anchor" aria-label="anchor" href="#step-4-build-the-envelope-and-keep-the-temperatures-inside-it"></a>
+</h2>
+<p><code><a href="../reference/vect_to_envelope.html">vect_to_envelope()</a></code> builds the depth range for each cell.
+The seafloor is passed as a second maximum depth, and in each cell the
+shallower of the two is used, so the envelope stops at the seafloor
+where that is shallower than the species’ lower limit.
+<code><a href="https://rspatial.github.io/terra/reference/mask.html" class="external-link">mask()</a></code> then keeps each WOA level whose slab of water
+reaches into that range.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">range_rast</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/vect_to_envelope.html">vect_to_envelope</a></span><span class="op">(</span></span>
 <span>  polygon <span class="op">=</span> <span class="va">sp_range</span>,</span>
 <span>  template <span class="op">=</span> <span class="va">study_grid</span>,</span>
@@ -240,13 +312,52 @@ shallower; per cell the shallowest <code>depth_max</code> wins.</p>
 <span><span class="co"># cropping is needed.</span></span>
 <span><span class="va">masked</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/mask.html" class="external-link">mask</a></span><span class="op">(</span><span class="va">t_annual</span>, <span class="va">range_rast</span><span class="op">)</span></span></code></pre></div>
 </div>
-<div class="section level3">
-<h3 id="figure-1-animated-gif-across-all-depths">Figure 1: Animated GIF across all depths<a class="anchor" aria-label="anchor" href="#figure-1-animated-gif-across-all-depths"></a>
-</h3>
-<p>Each frame is one depth layer, from the surface down to the deepest
-layer the species occupies. The colour scale is locked to the global
-temperature range so colours are comparable across frames.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="section level2">
+<h2 id="step-5-summarise-temperature-across-the-envelope">Step 5: Summarise temperature across the envelope<a class="anchor" aria-label="anchor" href="#step-5-summarise-temperature-across-the-envelope"></a>
+</h2>
+<p><code><a href="../reference/summarise_3d.html">summarise_3d()</a></code> summarises every temperature value left
+in <code>masked</code>, across all its cells and depth levels at once.
+Each value is weighted by the volume of water it stands for: deep depth
+levels are thicker than those near the surface, and cells get smaller
+towards the poles. <code>n</code> is the number of values in each row. A
+second call with <code>by = "depth"</code> gives the mean at each depth
+level. Figure 2 shows three of those levels.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">temp_summary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/summarise_3d.html">summarise_3d</a></span><span class="op">(</span></span>
+<span>  <span class="va">masked</span>, statistic <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"sd"</span>, <span class="st">"min"</span>, <span class="st">"max"</span><span class="op">)</span></span>
+<span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>range <span class="op">=</span> <span class="va">max</span> <span class="op">-</span> <span class="va">min</span>, .after <span class="op">=</span> <span class="va">max</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>scientific_name <span class="op">=</span> <span class="va">sp_name</span>, .before <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">temp_summary</span></span>
+<span></span>
+<span><span class="co"># The mean and the number of values (`n`) at each depth level. WOA goes down</span></span>
+<span><span class="co"># to 5500 m, so keep only the levels with values in the envelope.</span></span>
+<span><span class="va">temp_by_depth</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/summarise_3d.html">summarise_3d</a></span><span class="op">(</span><span class="va">masked</span>, statistic <span class="op">=</span> <span class="st">"mean"</span>, by <span class="op">=</span> <span class="st">"depth"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">n</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span>
+<span><span class="va">temp_by_depth</span></span></code></pre></div>
+<pre><code><span><span class="co">#&gt;     scientific_name time     mean       sd     min      max    range     n</span></span>
+<span><span class="co">#&gt; 1 Orectolobus halei &lt;NA&gt; 17.80956 2.810824 11.5603 24.89569 13.33539 14208</span></span>
+<span><span class="co">#&gt;</span></span>
+<span><span class="co">#&gt;    time depth     mean   n</span></span>
+<span><span class="co">#&gt; 1  &lt;NA&gt;     0 18.71700 952</span></span>
+<span><span class="co">#&gt; 2  &lt;NA&gt;     5 18.68158 946</span></span>
+<span><span class="co">#&gt; 3  &lt;NA&gt;    10 18.63286 932</span></span>
+<span><span class="co">#&gt; ...</span></span>
+<span><span class="co">#&gt; 21 &lt;NA&gt;   100 17.19101 314</span></span>
+<span><span class="co">#&gt; 22 &lt;NA&gt;   125 16.99623 206</span></span>
+<span><span class="co">#&gt; 23 &lt;NA&gt;   150 16.49770 165</span></span>
+<span><span class="co">#&gt; 24 &lt;NA&gt;   175 15.86965 137</span></span>
+<span><span class="co">#&gt; 25 &lt;NA&gt;   200 15.22647 128</span></span></code></pre>
+<p><code>time</code> is <code>NA</code> because a WOA file is a
+long-term average, not one date.</p>
+</div>
+<div class="section level2">
+<h2 id="figure-1-animated-gif-across-all-depths">Figure 1: Animated GIF across all depths<a class="anchor" aria-label="anchor" href="#figure-1-animated-gif-across-all-depths"></a>
+</h2>
+<p>Each frame is one depth level, from the shallowest to the deepest
+level the species occupies. The colour scale is the same in every frame,
+so colours can be compared between depths.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Each layer's depth, looked up by layer name: depths() reads them from the</span></span>
 <span><span class="co"># voxel.</span></span>
 <span><span class="va">layer_depth</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="fu"><a href="../reference/depths.html">depths</a></span><span class="op">(</span><span class="va">masked</span><span class="op">)</span>, <span class="fu"><a href="https://rspatial.github.io/terra/reference/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">masked</span><span class="op">)</span><span class="op">)</span></span>
@@ -287,103 +398,57 @@ temperature range so colours are comparable across frames.</p>
 <span>  renderer <span class="op">=</span> <span class="fu">gifski_renderer</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">anim_save</span><span class="op">(</span><span class="fu"><a href="https://here.r-lib.org/reference/here.html" class="external-link">here</a></span><span class="op">(</span><span class="st">"figures/single_species_depth_animation.gif"</span><span class="op">)</span>, <span class="va">anim</span><span class="op">)</span></span>
+<span><span class="fu">anim_save</span><span class="op">(</span><span class="st">"figures/single_species_depth_animation.gif"</span>, <span class="va">anim</span><span class="op">)</span></span>
 <span><span class="va">anim</span></span></code></pre></div>
+<p><img src="woa-single-species/depth-animation.gif" style="width:100.0%"></p>
 <p><strong>Figure 1.</strong> Annual mean sea temperature (World Ocean
-Atlas) within the geographic range of the Banded Wobbegong
-(<em>Orectolobus halei</em>), animated through every standard depth
-layer the species occupies. Each frame maps one depth, from the sea
-surface (0 m) down to the deepest layer within the species’
-bathymetry-clamped depth limits; the black outline is the IUCN range
-polygon. The colour scale is fixed across all frames, so warming or
-cooling with depth is directly comparable frame to frame.</p>
+Atlas) in the habitat of the Banded Wobbegong (<em>Orectolobus
+halei</em>). Each frame maps one depth, from the shallowest to the
+deepest level in the envelope (the species’ depth limits, cut off at the
+seafloor). The black outline is the IUCN range polygon. Colour extends
+past it because every grid cell that the polygon touches is included.
+The colour scale is the same in every frame, so colours can be compared
+between depths.</p>
 </div>
-<div class="section level3">
-<h3 id="figure-2-three-panel-static-figure-surface-halfway-deepest">Figure 2: Three-panel static figure (surface / halfway /
-deepest)<a class="anchor" aria-label="anchor" href="#figure-2-three-panel-static-figure-surface-halfway-deepest"></a>
-</h3>
-<p>We pick three depths from the layers the species actually occupies:
-the surface (0 m), the standard WOA depth closest to the halfway point,
-and the deepest layer with data inside the range.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Depths of each masked layer, and which layers hold any data for this species.</span></span>
-<span><span class="va">layer_depths</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/depths.html">depths</a></span><span class="op">(</span><span class="va">masked</span><span class="op">)</span></span>
-<span><span class="va">has_data</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/dimensions.html" class="external-link">nlyr</a></span><span class="op">(</span><span class="va">masked</span><span class="op">)</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/all.html" class="external-link">all</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">masked</span><span class="op">[[</span><span class="va">i</span><span class="op">]</span><span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span>, <span class="fu"><a href="https://rdrr.io/r/base/logical.html" class="external-link">logical</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">occupied_depths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/sort.html" class="external-link">sort</a></span><span class="op">(</span><span class="va">layer_depths</span><span class="op">[</span><span class="va">has_data</span><span class="op">]</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">surface_depth</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
-<span><span class="va">deepest_depth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">occupied_depths</span><span class="op">)</span></span>
-<span><span class="co"># Standard depth closest to the midpoint between surface and deepest occupied.</span></span>
-<span><span class="va">halfway_target</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="va">surface_depth</span> <span class="op">+</span> <span class="va">deepest_depth</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span></span>
+<div class="section level2">
+<h2 id="figure-2-three-panel-static-figure-shallowest-halfway-deepest">Figure 2: Three-panel static figure (shallowest / halfway /
+deepest)<a class="anchor" aria-label="anchor" href="#figure-2-three-panel-static-figure-shallowest-halfway-deepest"></a>
+</h2>
+<p>We pick three of the depth levels in the envelope: the shallowest,
+the one closest to halfway, and the deepest.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">occupied_depths</span> <span class="op">&lt;-</span> <span class="va">temp_by_depth</span><span class="op">$</span><span class="va">depth</span></span>
+<span><span class="va">halfway_target</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/summarize-generics.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">occupied_depths</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">halfway_depth</span> <span class="op">&lt;-</span> <span class="va">occupied_depths</span><span class="op">[</span></span>
 <span>  <span class="fu"><a href="https://rspatial.github.io/terra/reference/summarize-generics.html" class="external-link">which.min</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">occupied_depths</span> <span class="op">-</span> <span class="va">halfway_target</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">]</span></span>
+<span><span class="va">panel_depths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">occupied_depths</span><span class="op">)</span>, <span class="va">halfway_depth</span>, <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">occupied_depths</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">panel_depths</span></span></code></pre></div>
+<pre><code><span><span class="co">#&gt; [1]   0 100 200</span></span></code></pre>
+<p>Each panel maps the temperatures inside the envelope at one of these
+depths, the same values that Step 5 summarises. The three panels share
+one colour scale, so they can be compared.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">panel_layers</span> <span class="op">&lt;-</span> <span class="va">masked</span><span class="op">[[</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/match.html" class="external-link">match</a></span><span class="op">(</span><span class="va">panel_depths</span>, <span class="fu"><a href="../reference/depths.html">depths</a></span><span class="op">(</span><span class="va">masked</span><span class="op">)</span><span class="op">)</span><span class="op">]</span><span class="op">]</span></span>
 <span></span>
-<span><span class="va">panel_depths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">surface_depth</span>, <span class="va">halfway_depth</span>, <span class="va">deepest_depth</span><span class="op">)</span></span></code></pre></div>
-<p>The <code>plot_range_at_depth()</code> helper below is defined in
-this article rather than exported by the package — it is a thin
-<code>ggplot2</code> wrapper that draws one map per depth.
-<code>patchwork</code> stacks them vertically.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Map view of a species range with environmental values at the depth layer</span></span>
-<span><span class="co"># nearest `depth`.</span></span>
-<span><span class="va">plot_range_at_depth</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">species_range</span>, <span class="va">depth</span>, <span class="va">rast_3d</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">layer_depths</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/depths.html">depths</a></span><span class="op">(</span><span class="va">rast_3d</span><span class="op">)</span></span>
-<span>  <span class="va">idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/summarize-generics.html" class="external-link">which.min</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">layer_depths</span> <span class="op">-</span> <span class="va">depth</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">layer</span> <span class="op">&lt;-</span> <span class="va">rast_3d</span><span class="op">[[</span><span class="va">idx</span><span class="op">]</span><span class="op">]</span></span>
-<span>  <span class="va">actual_depth</span> <span class="op">&lt;-</span> <span class="va">layer_depths</span><span class="op">[</span><span class="va">idx</span><span class="op">]</span></span>
-<span></span>
-<span>  <span class="va">range_vect</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">inherits</a></span><span class="op">(</span><span class="va">species_range</span>, <span class="st">"sf"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html" class="external-link">vect</a></span><span class="op">(</span><span class="va">species_range</span><span class="op">)</span></span>
-<span>  <span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
-<span>    <span class="va">species_range</span></span>
-<span>  <span class="op">}</span></span>
-<span>  <span class="kw">if</span> <span class="op">(</span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crs.html" class="external-link">crs</a></span><span class="op">(</span><span class="va">range_vect</span><span class="op">)</span> <span class="op">!=</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crs.html" class="external-link">crs</a></span><span class="op">(</span><span class="va">layer</span><span class="op">)</span> <span class="op">&amp;&amp;</span></span>
-<span>      <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crs.html" class="external-link">crs</a></span><span class="op">(</span><span class="va">range_vect</span><span class="op">)</span> <span class="op">!=</span> <span class="st">""</span><span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="va">range_vect</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/project.html" class="external-link">project</a></span><span class="op">(</span><span class="va">range_vect</span>, <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crs.html" class="external-link">crs</a></span><span class="op">(</span><span class="va">layer</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="op">}</span></span>
-<span></span>
-<span>  <span class="va">cropped</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crop.html" class="external-link">crop</a></span><span class="op">(</span><span class="va">layer</span>, <span class="va">range_vect</span>, mask <span class="op">=</span> <span class="cn">TRUE</span>, touches <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
-<span>  <span class="va">range_sf</span> <span class="op">&lt;-</span> <span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/class.html" class="external-link">inherits</a></span><span class="op">(</span><span class="va">species_range</span>, <span class="st">"sf"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
-<span>    <span class="va">species_range</span></span>
-<span>  <span class="op">}</span> <span class="kw">else</span> <span class="op">{</span></span>
-<span>    <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_as_sf.html" class="external-link">st_as_sf</a></span><span class="op">(</span><span class="va">range_vect</span><span class="op">)</span></span>
-<span>  <span class="op">}</span></span>
-<span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://dieghernan.github.io/tidyterra/reference/geom_spatraster.html" class="external-link">geom_spatraster</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">cropped</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">range_sf</span>, fill <span class="op">=</span> <span class="cn">NA</span>, colour <span class="op">=</span> <span class="st">"black"</span>, linewidth <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span>name <span class="op">=</span> <span class="cn">NULL</span>, na.value <span class="op">=</span> <span class="st">"transparent"</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">coord_sf</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>subtitle <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"Depth: "</span>, <span class="va">actual_depth</span>, <span class="st">" m"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>axis.title <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">}</span></span></code></pre></div>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Shared colour limits across the three panels. Without explicit `limits` each</span></span>
+<span><span class="co"># Shared colour limits across the three panels. Without explicit `limits` each</span></span>
 <span><span class="co"># panel rescales to its own range, so the warm surface and the cold deepest</span></span>
 <span><span class="co"># layer would render in the same colours and the panels would not be</span></span>
-<span><span class="co"># comparable. Mirror plot_range_at_depth()'s own layer pick and crop so the</span></span>
-<span><span class="co"># limits cover exactly the values it draws.</span></span>
-<span><span class="va">panel_layers</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">rast</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">panel_depths</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">t_annual</span><span class="op">[[</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/summarize-generics.html" class="external-link">which.min</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">layer_depths</span> <span class="op">-</span> <span class="va">d</span><span class="op">)</span><span class="op">)</span><span class="op">]</span><span class="op">]</span></span>
-<span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">fill_limits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span></span>
-<span>  <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crop.html" class="external-link">crop</a></span><span class="op">(</span><span class="va">panel_layers</span>, <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html" class="external-link">vect</a></span><span class="op">(</span><span class="va">sp_range</span><span class="op">)</span>,</span>
-<span>                            mask <span class="op">=</span> <span class="cn">TRUE</span>, touches <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>  na.rm <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span><span class="op">)</span></span>
+<span><span class="co"># comparable.</span></span>
+<span><span class="va">fill_limits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">panel_layers</span><span class="op">)</span>, na.rm <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">panels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">panel_depths</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">d</span> <span class="op">&lt;-</span> <span class="va">panel_depths</span><span class="op">[</span><span class="va">i</span><span class="op">]</span></span>
-<span>  <span class="fu">plot_range_at_depth</span><span class="op">(</span>species_range <span class="op">=</span> <span class="va">sp_range</span>, depth <span class="op">=</span> <span class="va">d</span>, rast_3d <span class="op">=</span> <span class="va">t_annual</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://dieghernan.github.io/tidyterra/reference/geom_spatraster.html" class="external-link">geom_spatraster</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">panel_layers</span><span class="op">[[</span><span class="va">i</span><span class="op">]</span><span class="op">]</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">geom_sf</a></span><span class="op">(</span>data <span class="op">=</span> <span class="va">sp_range</span>, fill <span class="op">=</span> <span class="cn">NA</span>, colour <span class="op">=</span> <span class="st">"black"</span>, linewidth <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span> <span class="op">+</span></span>
 <span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_viridis.html" class="external-link">scale_fill_viridis_c</a></span><span class="op">(</span>name <span class="op">=</span> <span class="st">"Temp (°C)"</span>, na.value <span class="op">=</span> <span class="st">"transparent"</span>,</span>
 <span>                         option <span class="op">=</span> <span class="st">"turbo"</span>, limits <span class="op">=</span> <span class="va">fill_limits</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsf.html" class="external-link">coord_sf</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
 <span>    <span class="co"># Fold the panel letter into the subtitle rather than using patchwork's</span></span>
 <span>    <span class="co"># tag_levels, which renders the tag on its own line above this text.</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>subtitle <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">LETTERS</span><span class="op">[</span><span class="va">i</span><span class="op">]</span>, <span class="st">". Depth: "</span>, <span class="va">d</span>, <span class="st">" m"</span><span class="op">)</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>subtitle <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="va">LETTERS</span><span class="op">[</span><span class="va">i</span><span class="op">]</span>, <span class="st">". Depth: "</span>, <span class="va">panel_depths</span><span class="op">[</span><span class="va">i</span><span class="op">]</span>, <span class="st">" m"</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span><span class="op">)</span> <span class="op">+</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>axis.title <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/element.html" class="external-link">element_blank</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">fig2</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="va">panels</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span> <span class="op">/</span> <span class="va">panels</span><span class="op">[[</span><span class="fl">2</span><span class="op">]</span><span class="op">]</span> <span class="op">/</span> <span class="va">panels</span><span class="op">[[</span><span class="fl">3</span><span class="op">]</span><span class="op">]</span><span class="op">)</span> <span class="op">+</span></span>
@@ -393,20 +458,76 @@ this article rather than exported by the package — it is a thin
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu">plot_layout</span><span class="op">(</span>guides <span class="op">=</span> <span class="st">"collect"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsave.html" class="external-link">ggsave</a></span><span class="op">(</span><span class="fu"><a href="https://here.r-lib.org/reference/here.html" class="external-link">here</a></span><span class="op">(</span><span class="st">"figures/single_species_three_panel.png"</span><span class="op">)</span>, <span class="va">fig2</span>,</span>
-<span>       width <span class="op">=</span> <span class="fl">6</span>, height <span class="op">=</span> <span class="fl">12</span>, dpi <span class="op">=</span> <span class="fl">300</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggsave.html" class="external-link">ggsave</a></span><span class="op">(</span><span class="st">"figures/single_species_three_panel.png"</span>, <span class="va">fig2</span>,</span>
+<span>       width <span class="op">=</span> <span class="fl">6</span>, height <span class="op">=</span> <span class="fl">8</span>, dpi <span class="op">=</span> <span class="fl">300</span><span class="op">)</span></span>
 <span><span class="va">fig2</span></span></code></pre></div>
+<p><img src="woa-single-species/three-panel.png" style="width:100.0%"></p>
 <p><strong>Figure 2.</strong> Annual mean sea temperature (World Ocean
-Atlas) within the range of the Banded Wobbegong (<em>Orectolobus
-halei</em>) at three depths, stacked from shallow (top) to deep
-(bottom): <strong>(A)</strong> the sea surface (0 m),
-<strong>(B)</strong> the standard WOA depth nearest the midpoint of the
-species’ occupied depth range, and <strong>(C)</strong> the deepest
-standard depth at which the species occurs (its depth limit clamped to
-the seafloor). Each panel is masked to the IUCN range polygon and shares
-a common temperature colour scale, illustrating how the thermal
-environment available to the species cools with depth.</p>
+Atlas) in the habitat of the Banded Wobbegong (<em>Orectolobus
+halei</em>) at three depths: <strong>(A)</strong> the shallowest level
+in the species’ envelope, <strong>(B)</strong> the level nearest
+halfway, and <strong>(C)</strong> the deepest level. The black outline
+is the IUCN range polygon. In A, the white areas inside it are cells
+near the coast that WOA has no value for. In B and C, they are mostly
+where the seafloor is shallower than that level. Colour extends past the
+outline because every grid cell that the polygon touches is included; in
+C, most of the coloured cells have their centre outside it. All panels
+share one colour scale, so temperatures can be compared between
+depths.</p>
 </div>
+<div class="section level2">
+<h2 id="summary">Summary<a class="anchor" aria-label="anchor" href="#summary"></a>
+</h2>
+<p>The water within the Banded Wobbegong’s range and depth limits
+averages 17.8 °C over the year, and ranges from 11.6 °C to 24.9 °C. The
+warmest water is at the northern ends of the range, on both the west and
+east coasts of Australia (Figure 2).</p>
+<p>The mean falls from 18.7 °C at the surface to 15.2 °C at 200 m, but
+these two means cover different areas. The habitat shrinks from 952 grid
+cells at the surface to 128 at 200 m, because most of the range lies
+over shallower seafloor. In the 128 cells that reach 200 m, the surface
+mean is 19.8 °C, so the water does get colder with depth in the same
+places.</p>
+<p>The 200 m values come mostly from the edge of the range: only 5 of
+the 128 cells have their centre inside the range polygon. The others are
+included because the polygon touches them, so the 200 m mean mostly
+describes water just outside the mapped range.</p>
+<p>In <code>temp_summary</code>, <code>min</code> and <code>max</code>
+are the coldest and warmest single values, and <code>range</code> is the
+difference between them. A small <code>n</code> means a small or shallow
+habitat, where each grid cell has more influence on the mean.</p>
+<p>These are long-term annual means on a 0.25° grid. They don’t show
+seasonal extremes or conditions close to shore, and they describe the
+water available to the species, not where it spends its time.</p>
+<p>The same steps work for any shark, ray or chimaera with a range
+polygon and depth limits. Change <code>sp_name</code> and, if you enter
+the depth limits by hand, <code>sp_depths</code> and <code>sp_id</code>
+too. For several species, run all of Steps 1 to 5 for each one, because
+every step uses that species’ own data, then bind the rows of
+<code>temp_summary</code>.</p>
+</div>
+<div class="section level2">
+<h2 id="data-sources">Data sources<a class="anchor" aria-label="anchor" href="#data-sources"></a>
+</h2>
+<ul>
+<li>
+<strong>Depth limits:</strong> Grant, M.I., Huveneers, C. &amp;
+Armstrong, A.O. 2026. <em>Orectolobus halei</em>. The IUCN Red List of
+Threatened Species 2026: e.T161709A124531644. <a href="https://dx.doi.org/10.83278/IUCN.UK.2026-2.RLTS.T161709A124531644" class="external-link uri">https://dx.doi.org/10.83278/IUCN.UK.2026-2.RLTS.T161709A124531644</a>.
+Accessed on 28 December 2026.</li>
+<li>
+<strong>Range polygon:</strong> IUCN SSC Shark Specialist Group
+2025. <em>Orectolobus halei</em>. The IUCN Red List of Threatened
+Species. Version 2026-2. <a href="https://www.iucnredlist.org" class="external-link uri">https://www.iucnredlist.org</a>. Downloaded in December
+2026. This species’ polygon was compiled in 2025.</li>
+<li>
+<strong>Temperature:</strong> NOAA World Ocean Atlas 2023, annual
+mean at 0.25° (<code>woa23_decav_t00_04.nc</code>, variable
+<code>t_an</code>).</li>
+<li>
+<strong>Seafloor depth:</strong> GEBCO Bathymetric Compilation Group
+2026. The GEBCO 2026 Grid, sub-ice version. <a href="https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa" class="external-link uri">https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa</a>.</li>
+</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

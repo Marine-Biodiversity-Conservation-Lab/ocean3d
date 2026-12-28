@@ -1,99 +1,156 @@
-# Extracting 3D Environmental Data for a Single Species
+# Extracting 3D Temperature Data for a Single Species
 
-## Extracting 3D Environmental Data for Sharks and Rays Species
+This article summarises World Ocean Atlas (WOA) temperature across the
+3D habitat of one shark, the Banded Wobbegong (*Orectolobus halei*): the
+water inside its geographic range, between its upper and lower depth
+limits and above the seafloor. WOA gives temperature on a grid, at fixed
+depth levels. A grid cell counts as habitat if the range polygon touches
+it, and a level counts wherever the slab of water it stands for reaches
+into that depth range. So the habitat can extend a little past the edge
+of the range, and a little below the lower limit or the seafloor.
 
-This vignette demonstrates the World Ocean Atlas (WOA) environmental
-extraction analysis, which summarises temperature and dissolved oxygen
-conditions across the 3D habitat of shark and ray species. Here we
-implement this workflow using `ocean3d` package functions.
+New to ocean3d? Start with [Getting started with
+ocean3d](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/ocean3d.md).
 
-### Overview
+## Overview
 
-The goal is to produce a single summary table with one row per species,
-containing statistics (min, max, mean, range) for temperature and
-dissolved oxygen across each species’ geographic range and depth limits.
-The workflow has five steps:
+The water in this species’ 3D habitat averages 17.8 °C over the year,
+and ranges from 11.6 °C to 24.9 °C. The article shows how to get that
+row of statistics (mean, standard deviation, minimum, maximum, range and
+the number of values), the mean at each depth level, and two figures
+that map temperature through the habitat. The workflow has five steps:
 
-1.  **Fetch species depth limits** from the IUCN Red List API
-2.  **Load species range polygons**
-3.  **Prepare WOA rasters and the study grid** (download, annual means,
-    align to grid)
-4.  **Extract and summarise** environmental conditions per species
+1.  **Get the species’ depth limits** from the IUCN Red List API, or
+    enter them by hand
+2.  **Load the species’ range polygon**
+3.  **Read WOA temperature and seafloor depth** for the area around the
+    range
+4.  **Build the species’ envelope** (the 3D habitat described above) and
+    keep the temperatures inside it
+5.  **Summarise** temperature across the envelope
 
-This vignette is a scoped-down version of the full WOA environmental
-extraction workflow that runs for **one example species** instead of
-every shark and ray.
+Steps 4 and 5 use the package’s three analysis steps: build
+([`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md)),
+intersect
+([`mask()`](https://rspatial.github.io/terra/reference/mask.html)) and
+summarise
+([`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)).
 
-The example species is the Banded Wobbegong (*Orectolobus halei*).
+## Get the data
 
-### Setup
+The article uses real data from three providers. The files are too large
+to come with the package, so the code isn’t run when this page is built.
+The output and figures shown are from a run on 28 December 2026.
+
+| Input | Where to get it | Size |
+|----|----|----|
+| Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) (optional) | Fetched in Step 1 |
+| Range polygons | Range data for the class Chondrichthyes, requested as a GeoPackage with the advanced search on the [IUCN Red List website](https://www.iucnredlist.org/search) (free account) | 0.8 GB unzipped |
+| Seafloor depth | The global GEBCO 2026 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) | 4.4 GB zipped, 7.5 GB unzipped |
+| Temperature | WOA 2023, downloaded by [`woa_download()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/woa_download.md) in Step 3 | 1.1 GB |
+
+The class Chondrichthyes is the sharks, rays and chimaeras. A GeoPackage
+is a single map file ending in `.gpkg`. You can use the ready-made
+“Sharks, rays and chimaeras” shapefile from the [IUCN spatial data
+page](https://www.iucnredlist.org/resources/spatial-data-download)
+instead: in Setup, set `iucn_file` to the path of its `.shp` file.
+
+IUCN updates the range polygons from time to time, and a different
+release can give different results. The GeoPackage doesn’t name its
+release, so note the release and the date when you download it. [Data
+sources](#data-sources) describes the file used here.
+
+The API key is optional: Step 1 also gives the depth limits to enter by
+hand. If you have a key, save it in your `.Renviron` file, which
+`usethis::edit_r_environ()` opens, then restart R:
+
+    IUCN_REDLIST_KEY="your_iucn_api_key_here"
+
+Unzip the range polygons and the GEBCO grid, and set the paths to them
+in the next chunk. After that, you only need to change the code if you
+have no API key (Step 1). Once all the files were downloaded, the code
+took about a minute on a laptop.
+
+## Setup
 
 ``` r
 
+# install.packages(c("dplyr", "sf", "stringr", "terra", "ggplot2", "tidyr",
+#                    "tidyterra", "gganimate", "gifski", "patchwork"))
 library(ocean3d)
 library(dplyr)
 library(sf)
 library(stringr)
 library(terra)
-library(here)
 library(ggplot2)
 library(tidyr)
 library(tidyterra)
+library(gganimate)
+library(patchwork)
 
 # The single example species.
 sp_name <- "Orectolobus halei"
+
+# Change these two paths to where you saved the files.
+iucn_file <- "data/spatial_data.gpkg"
+gebco_file <- "data/GEBCO_2026_sub_ice.nc"
+
+# Figures 1 and 2 are saved in this folder.
+dir.create("figures", showWarnings = FALSE)
 ```
 
-### Step 1: Fetch depth limits for the example species
+## Step 1: Fetch depth limits for the example species
 
-Fetching by `species_names` returns just this one species’ assessment,
-so there is no 30-minute group download.
+[`fetch_species_assessments()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/fetch_species_assessments.md)
+gets the species’ latest Red List assessment, which includes its depth
+limits in metres and its ID in the IUCN range file.
 
 ``` r
 
-api_key <- Sys.getenv("IUCN_REDLIST_KEY")
-
-# Use IUCN Red List API to get the species depth ranges
-depth_table <- fetch_species_assessments(
-  api_key = api_key,
+assessment <- fetch_species_assessments(
+  api_key = Sys.getenv("IUCN_REDLIST_KEY"),
   species_names = sp_name
 )
-
-# Fill missing depths
-depth_table_complete <- depth_table |>
-  mutate(
-    fill_missing_depths(upper_depth_limit, lower_depth_limit, genus_name)
-  ) |>
-  filter(!is.na(upper_depth), !is.na(lower_depth))
-
-# Get the Orectolobus halei depth range
-sp_depths <- depth_table_complete[
-  depth_table_complete$scientific_name == sp_name, ]
-sp_id <- sp_depths$sis_id
+sp_id <- assessment$sis_id
+sp_depths <- data.frame(
+  upper_depth = assessment$upper_depth_limit,
+  lower_depth = assessment$lower_depth_limit
+)
+sp_depths
 ```
 
-### Step 2: Load the species range polygon
+    #>   upper_depth lower_depth
+    #> 1           0         195
 
-The IUCN Red List shapefiles have to be downloaded yourself, from this
-link: <https://www.iucnredlist.org/resources/spatial-data-download>
-
-Only the one species is read out of the IUCN shapefile via SQL
-filtering.
+The limits, 0 to 195 m, come from the species’ 2026 assessment (Grant et
+al. 2026, see [Data sources](#data-sources)). To follow along without an
+API key, run this instead of the code above:
 
 ``` r
 
-# Download the IUCN Red List shapefiles from
-# https://www.iucnredlist.org/resources/spatial-data-download
-# Modify the path to your local save location for the shapefile
-iucn_shp <- here(paste0(
-  "EXAMPLE_DIRECTORY/SHARKS_RAYS_CHIMAERAS/",
-  "SHARKS_RAYS_CHIMAERAS.shp"
-))
-layer_name <- sf::st_layers(iucn_shp)$name[1]
+sp_depths <- data.frame(upper_depth = 0, lower_depth = 195)
+sp_id <- 161709
+```
+
+Some assessments have no depth limits.
+[`fill_missing_depths()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/fill_missing_depths.md)
+fills them with the mean of other species in the same genus, so fetch
+those species too.
+
+## Step 2: Load the species range polygon
+
+The range file holds the ranges of all the sharks, rays and chimaeras
+that IUCN has mapped. The code reads only this species, and only the
+parts of its range where it is extant, native or reintroduced, and
+resident or seasonal.
+
+``` r
+
+layer_name <- sf::st_layers(iucn_file)$name[1]
 
 # Read in just Orectolobus halei
 sp_range <- sf::st_read(
-  iucn_shp,
+  iucn_file,
   query = str_glue(
     "SELECT * FROM \"{layer_name}\" ",
     "WHERE id_no = {sp_id} ",
@@ -103,7 +160,12 @@ sp_range <- sf::st_read(
 )
 ```
 
-### Step 3: Prepare the WOA temperature raster and study grid
+## Step 3: Read WOA temperature and seafloor depth
+
+[`woa_download()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/woa_download.md)
+saves the file in a cache folder, so it downloads only once. Run it in
+the R console the first time: you’re asked for permission to write
+there, and type `y` to agree. To use another folder, pass `output_dir`.
 
 ``` r
 
@@ -137,24 +199,20 @@ study_grid <- t_annual[[1]]
 # Project before negating: negating first forces an eager pass over the full
 # global 15 arc-second grid, which terra otherwise avoids by reading only the
 # window the target grid needs.
-
-# Download the GEBCO bathymetry data from
-# https://www.gebco.net/data-products/gridded-bathymetry-data
-bathy <- load_gebco_bathymetry(paste0(
-  "EXAMPLE_DIRECTORY/gebco_2025_sub_ice_topo/",
-  "GEBCO_2025_sub_ice.nc"
-))
+bathy <- load_gebco_bathymetry(gebco_file)
 seafloor <- (terra::project(bathy, study_grid) * -1) |>
   terra::clamp(lower = 0)
 ```
 
-### Step 4: Build the species’ depth envelope
+## Step 4: Build the envelope and keep the temperatures inside it
 
 [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md)
-builds the per-cell depth window. The seafloor goes in as one more
-`depth_max` constraint, so the species’ nominal lower limit is clamped
-to the bed wherever the bed is shallower; per cell the shallowest
-`depth_max` wins.
+builds the depth range for each cell. The seafloor is passed as a second
+maximum depth, and in each cell the shallower of the two is used, so the
+envelope stops at the seafloor where that is shallower than the species’
+lower limit.
+[`mask()`](https://rspatial.github.io/terra/reference/mask.html) then
+keeps each WOA level whose slab of water reaches into that range.
 
 ``` r
 
@@ -173,11 +231,53 @@ range_rast <- vect_to_envelope(
 masked <- mask(t_annual, range_rast)
 ```
 
-### Figure 1: Animated GIF across all depths
+## Step 5: Summarise temperature across the envelope
 
-Each frame is one depth layer, from the surface down to the deepest
-layer the species occupies. The colour scale is locked to the global
-temperature range so colours are comparable across frames.
+[`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)
+summarises every temperature value left in `masked`, across all its
+cells and depth levels at once. Each value is weighted by the volume of
+water it stands for: deep depth levels are thicker than those near the
+surface, and cells get smaller towards the poles. `n` is the number of
+values in each row. A second call with `by = "depth"` gives the mean at
+each depth level. Figure 2 shows three of those levels.
+
+``` r
+
+temp_summary <- summarise_3d(
+  masked, statistic = c("mean", "sd", "min", "max")
+) |>
+  mutate(range = max - min, .after = max) |>
+  mutate(scientific_name = sp_name, .before = 1)
+temp_summary
+
+# The mean and the number of values (`n`) at each depth level. WOA goes down
+# to 5500 m, so keep only the levels with values in the envelope.
+temp_by_depth <- summarise_3d(masked, statistic = "mean", by = "depth") |>
+  filter(n > 0)
+temp_by_depth
+```
+
+    #>     scientific_name time     mean       sd     min      max    range     n
+    #> 1 Orectolobus halei <NA> 17.80956 2.810824 11.5603 24.89569 13.33539 14208
+    #>
+    #>    time depth     mean   n
+    #> 1  <NA>     0 18.71700 952
+    #> 2  <NA>     5 18.68158 946
+    #> 3  <NA>    10 18.63286 932
+    #> ...
+    #> 21 <NA>   100 17.19101 314
+    #> 22 <NA>   125 16.99623 206
+    #> 23 <NA>   150 16.49770 165
+    #> 24 <NA>   175 15.86965 137
+    #> 25 <NA>   200 15.22647 128
+
+`time` is `NA` because a WOA file is a long-term average, not one date.
+
+## Figure 1: Animated GIF across all depths
+
+Each frame is one depth level, from the shallowest to the deepest level
+the species occupies. The colour scale is the same in every frame, so
+colours can be compared between depths.
 
 ``` r
 
@@ -221,110 +321,64 @@ anim <- animate(
   renderer = gifski_renderer()
 )
 
-anim_save(here("figures/single_species_depth_animation.gif"), anim)
+anim_save("figures/single_species_depth_animation.gif", anim)
 anim
 ```
 
-**Figure 1.** Annual mean sea temperature (World Ocean Atlas) within the
-geographic range of the Banded Wobbegong (*Orectolobus halei*), animated
-through every standard depth layer the species occupies. Each frame maps
-one depth, from the sea surface (0 m) down to the deepest layer within
-the species’ bathymetry-clamped depth limits; the black outline is the
-IUCN range polygon. The colour scale is fixed across all frames, so
-warming or cooling with depth is directly comparable frame to frame.
+![](woa-single-species/depth-animation.gif)
 
-### Figure 2: Three-panel static figure (surface / halfway / deepest)
+**Figure 1.** Annual mean sea temperature (World Ocean Atlas) in the
+habitat of the Banded Wobbegong (*Orectolobus halei*). Each frame maps
+one depth, from the shallowest to the deepest level in the envelope (the
+species’ depth limits, cut off at the seafloor). The black outline is
+the IUCN range polygon. Colour extends past it because every grid cell
+that the polygon touches is included. The colour scale is the same in
+every frame, so colours can be compared between depths.
 
-We pick three depths from the layers the species actually occupies: the
-surface (0 m), the standard WOA depth closest to the halfway point, and
-the deepest layer with data inside the range.
+## Figure 2: Three-panel static figure (shallowest / halfway / deepest)
+
+We pick three of the depth levels in the envelope: the shallowest, the
+one closest to halfway, and the deepest.
 
 ``` r
 
-# Depths of each masked layer, and which layers hold any data for this species.
-layer_depths <- depths(masked)
-has_data <- vapply(seq_len(terra::nlyr(masked)), function(i) {
-  !all(is.na(terra::values(masked[[i]])))
-}, logical(1))
-occupied_depths <- sort(layer_depths[has_data])
-
-surface_depth <- 0
-deepest_depth <- max(occupied_depths)
-# Standard depth closest to the midpoint between surface and deepest occupied.
-halfway_target <- (surface_depth + deepest_depth) / 2
+occupied_depths <- temp_by_depth$depth
+halfway_target <- mean(range(occupied_depths))
 halfway_depth <- occupied_depths[
   which.min(abs(occupied_depths - halfway_target))
 ]
-
-panel_depths <- c(surface_depth, halfway_depth, deepest_depth)
+panel_depths <- c(min(occupied_depths), halfway_depth, max(occupied_depths))
+panel_depths
 ```
 
-The `plot_range_at_depth()` helper below is defined in this article
-rather than exported by the package — it is a thin `ggplot2` wrapper
-that draws one map per depth. `patchwork` stacks them vertically.
+    #> [1]   0 100 200
+
+Each panel maps the temperatures inside the envelope at one of these
+depths, the same values that Step 5 summarises. The three panels share
+one colour scale, so they can be compared.
 
 ``` r
 
-# Map view of a species range with environmental values at the depth layer
-# nearest `depth`.
-plot_range_at_depth <- function(species_range, depth, rast_3d) {
-  layer_depths <- depths(rast_3d)
-  idx <- which.min(abs(layer_depths - depth))
-  layer <- rast_3d[[idx]]
-  actual_depth <- layer_depths[idx]
-
-  range_vect <- if (inherits(species_range, "sf")) {
-    terra::vect(species_range)
-  } else {
-    species_range
-  }
-  if (terra::crs(range_vect) != terra::crs(layer) &&
-      terra::crs(range_vect) != "") {
-    range_vect <- terra::project(range_vect, terra::crs(layer))
-  }
-
-  cropped <- terra::crop(layer, range_vect, mask = TRUE, touches = TRUE)
-  range_sf <- if (inherits(species_range, "sf")) {
-    species_range
-  } else {
-    sf::st_as_sf(range_vect)
-  }
-
-  ggplot() +
-    geom_spatraster(data = cropped) +
-    geom_sf(data = range_sf, fill = NA, colour = "black", linewidth = 0.3) +
-    scale_fill_viridis_c(name = NULL, na.value = "transparent") +
-    coord_sf() +
-    labs(subtitle = paste0("Depth: ", actual_depth, " m")) +
-    theme_minimal() +
-    theme(axis.title = element_blank())
-}
-```
-
-``` r
+panel_layers <- masked[[match(panel_depths, depths(masked))]]
 
 # Shared colour limits across the three panels. Without explicit `limits` each
 # panel rescales to its own range, so the warm surface and the cold deepest
 # layer would render in the same colours and the panels would not be
-# comparable. Mirror plot_range_at_depth()'s own layer pick and crop so the
-# limits cover exactly the values it draws.
-panel_layers <- terra::rast(lapply(panel_depths, function(d) {
-  t_annual[[which.min(abs(layer_depths - d))]]
-}))
-fill_limits <- range(
-  terra::values(terra::crop(panel_layers, terra::vect(sp_range),
-                            mask = TRUE, touches = TRUE)),
-  na.rm = TRUE
-)
+# comparable.
+fill_limits <- range(terra::values(panel_layers), na.rm = TRUE)
 
 panels <- lapply(seq_along(panel_depths), function(i) {
-  d <- panel_depths[i]
-  plot_range_at_depth(species_range = sp_range, depth = d, rast_3d = t_annual) +
+  ggplot() +
+    geom_spatraster(data = panel_layers[[i]]) +
+    geom_sf(data = sp_range, fill = NA, colour = "black", linewidth = 0.3) +
     scale_fill_viridis_c(name = "Temp (°C)", na.value = "transparent",
                          option = "turbo", limits = fill_limits) +
+    coord_sf() +
     # Fold the panel letter into the subtitle rather than using patchwork's
     # tag_levels, which renders the tag on its own line above this text.
-    labs(subtitle = paste0(LETTERS[i], ". Depth: ", d, " m"))
+    labs(subtitle = paste0(LETTERS[i], ". Depth: ", panel_depths[i], " m")) +
+    theme_minimal() +
+    theme(axis.title = element_blank())
 })
 
 fig2 <- (panels[[1]] / panels[[2]] / panels[[3]]) +
@@ -334,17 +388,71 @@ fig2 <- (panels[[1]] / panels[[2]] / panels[[3]]) +
   ) +
   plot_layout(guides = "collect")
 
-ggsave(here("figures/single_species_three_panel.png"), fig2,
-       width = 6, height = 12, dpi = 300)
+ggsave("figures/single_species_three_panel.png", fig2,
+       width = 6, height = 8, dpi = 300)
 fig2
 ```
 
-**Figure 2.** Annual mean sea temperature (World Ocean Atlas) within the
-range of the Banded Wobbegong (*Orectolobus halei*) at three depths,
-stacked from shallow (top) to deep (bottom): **(A)** the sea surface (0
-m), **(B)** the standard WOA depth nearest the midpoint of the species’
-occupied depth range, and **(C)** the deepest standard depth at which
-the species occurs (its depth limit clamped to the seafloor). Each panel
-is masked to the IUCN range polygon and shares a common temperature
-colour scale, illustrating how the thermal environment available to the
-species cools with depth.
+![](woa-single-species/three-panel.png)
+
+**Figure 2.** Annual mean sea temperature (World Ocean Atlas) in the
+habitat of the Banded Wobbegong (*Orectolobus halei*) at three depths:
+**(A)** the shallowest level in the species’ envelope, **(B)** the level
+nearest halfway, and **(C)** the deepest level. The black outline is the
+IUCN range polygon. In A, the white areas inside it are cells near the
+coast that WOA has no value for. In B and C, they are mostly where the
+seafloor is shallower than that level. Colour extends past the outline
+because every grid cell that the polygon touches is included; in C, most
+of the coloured cells have their centre outside it. All panels share one
+colour scale, so temperatures can be compared between depths.
+
+## Summary
+
+The water within the Banded Wobbegong’s range and depth limits averages
+17.8 °C over the year, and ranges from 11.6 °C to 24.9 °C. The warmest
+water is at the northern ends of the range, on both the west and east
+coasts of Australia (Figure 2).
+
+The mean falls from 18.7 °C at the surface to 15.2 °C at 200 m, but
+these two means cover different areas. The habitat shrinks from 952 grid
+cells at the surface to 128 at 200 m, because most of the range lies
+over shallower seafloor. In the 128 cells that reach 200 m, the surface
+mean is 19.8 °C, so the water does get colder with depth in the same
+places.
+
+The 200 m values come mostly from the edge of the range: only 5 of the
+128 cells have their centre inside the range polygon. The others are
+included because the polygon touches them, so the 200 m mean mostly
+describes water just outside the mapped range.
+
+In `temp_summary`, `min` and `max` are the coldest and warmest single
+values, and `range` is the difference between them. A small `n` means a
+small or shallow habitat, where each grid cell has more influence on the
+mean.
+
+These are long-term annual means on a 0.25° grid. They don’t show
+seasonal extremes or conditions close to shore, and they describe the
+water available to the species, not where it spends its time.
+
+The same steps work for any shark, ray or chimaera with a range polygon
+and depth limits. Change `sp_name` and, if you enter the depth limits by
+hand, `sp_depths` and `sp_id` too. For several species, run all of Steps
+1 to 5 for each one, because every step uses that species’ own data,
+then bind the rows of `temp_summary`.
+
+## Data sources
+
+- **Depth limits:** Grant, M.I., Huveneers, C. & Armstrong, A.O. 2026.
+  *Orectolobus halei*. The IUCN Red List of Threatened Species 2026:
+  e.T161709A124531644.
+  <https://dx.doi.org/10.83278/IUCN.UK.2026-2.RLTS.T161709A124531644>.
+  Accessed on 28 December 2026.
+- **Range polygon:** IUCN SSC Shark Specialist Group 2025. *Orectolobus
+  halei*. The IUCN Red List of Threatened Species. Version 2026-2.
+  <https://www.iucnredlist.org>. Downloaded in December 2026. This
+  species’ polygon was compiled in 2025.
+- **Temperature:** NOAA World Ocean Atlas 2023, annual mean at 0.25°
+  (`woa23_decav_t00_04.nc`, variable `t_an`).
+- **Seafloor depth:** GEBCO Bathymetric Compilation Group 2026. The
+  GEBCO 2026 Grid, sub-ice version.
+  <https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa>.

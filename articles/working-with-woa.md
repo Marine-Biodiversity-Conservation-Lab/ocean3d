@@ -345,9 +345,9 @@ The volume is in km³. With the voxel’s own bounds,
 
 ## Where next
 
-- [Extracting 3D environmental data for a single
+- [Extracting 3D temperature data for a single
   species](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/woa-environmental-extraction-single-species.md)
-  uses WOA temperature and oxygen within a species’ 3D range.
+  uses WOA temperature within a species’ 3D range.
 - [`woa_download()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/woa_download.md)
   lists the variable and field codes, and
   [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md)
