@@ -16,11 +16,12 @@ knitr::opts_chunk$set(
 ```
 
 [Getting started with ocean3d](ocean3d.html) finds the temperatures inside a
-species' 3D range. This tutorial turns the question around: **at which depths is
-the water warm enough?**
+species' 3D range. This tutorial turns the question around: **at which depths of
+the 3D range is the water above 20 °C?**
 
 The answer is an envelope: a minimum and maximum depth for each cell of the map.
-At the end, we use it to find how much of a fishery is in warm water.
+At the end, we use it to find how much of a fishery overlaps this warm part of the
+3D range.
 
 ## Make the data
 
@@ -54,8 +55,8 @@ in_range <- terra::mask(temperature, range_env)
 
 ## Find the warm depths
 
-Say that the species needs water above 20 °C. We write this condition as a small
-function, which `voxel_to_envelope()` applies to every temperature `x`:
+Say that the species breeds only in water above 20 °C. We write this condition as
+a small function, which `voxel_to_envelope()` applies to every temperature `x`:
 
 ```{r warm}
 warm <- voxel_to_envelope(in_range, fun = function(x) x > 20)
@@ -63,8 +64,8 @@ warm
 ```
 
 In each cell, `depth_min` is the shallowest depth level above 20 °C, and
-`depth_max` the deepest. Cells with no warm level are `NA`, and are white on the
-map:
+`depth_max` the deepest. Cells outside the 3D range, or with no warm level, are
+`NA`, and are white on the map:
 
 ```{r warm-plot, fig.width=9, fig.height=5, out.width='100%'}
 terra::plot(warm,
@@ -126,8 +127,8 @@ warm_slabs <- voxel_to_envelope(in_range_slabs, fun = function(x) x > 20)
 terra::extract(warm_slabs, one_cell)
 ```
 
-The envelope now goes down to 75 m, the bottom of the 50 m slab. This makes a
-large difference to the volume of warm water, in km³:
+The envelope now goes down to 75 m, the bottom of the 50 m slab. The volume of warm
+water rises from about 103,000 km³ to 169,000 km³:
 
 ```{r volumes}
 volume(warm)
@@ -138,8 +139,8 @@ Use the version with slabs to measure volumes or overlaps. A voxel read from a
 file with `as_proxy()` already stores its slabs, so you can skip this step
 ([Reading ocean data from a netCDF file](reading-ocean-data.html)).
 
-With slabs, an envelope can reach below the seafloor.
-`intersect_3d(warm_slabs, range_env)` cuts it off there.
+With slabs, an envelope can reach below the seafloor. It doesn't here, but with
+your own data, `intersect_3d(warm_slabs, range_env)` cuts it off at the seafloor.
 
 ## Watch out for gaps
 
@@ -155,14 +156,14 @@ terra::values(voxel_to_envelope(gap, fun = function(x) x > 20))
 ```
 
 The envelope goes from 0 to 200 m, although the water at 100 m is only 18 °C. If
-gaps matter, use `occupied()` with the same condition. It returns a voxel that
-marks each level separately:
+gaps matter, use `occupied()` with the same condition. It returns a voxel with `1` at
+each warm level, and `NA` at the others:
 
 ```{r gap-voxel}
 terra::values(occupied(gap, fun = function(x) x > 20))
 ```
 
-## Use the result: how much of a fishery is in warm water?
+## Use the result: how much of a fishery overlaps the warm part of the 3D range?
 
 A made-up fishery uses nets from the surface down to 100 m, or to the seafloor:
 
@@ -195,10 +196,12 @@ terra::lines(fishing_area, col = "blue", lwd = 2)
 ```
 
 *The water shared by the made-up fishery (blue outline) and the warm part of the
-species' 3D range (red outline).*
+species' 3D range (red outline). It reaches from the surface to 25 m in the
+north, and to 100 m, the depth of the nets, in the south.*
 
 ## Next steps
 
-- [Depth levels and the slabs they stand for](depth-levels.html)
+- [Depth levels and the slabs they stand for](depth-levels.html): more on slabs,
+  and how to set their edges.
 - [3D Volume Overlap Between Species and Fisheries](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/bangladesh-fisheries-3d-overlap.html):
-  overlaps measured with real data.
+  overlaps between real shark ranges and made-up fisheries.

@@ -232,9 +232,9 @@ This is the voxel, with each layer drawn at its depth:
 *The made-up temperatures at the five depth levels. Darker red is warmer. The
 drawing labels depths with negative numbers: -200 is the 200 m level.*
 
-**With real data:** ocean data usually comes in a file. `as_proxy()` describes
-the file without reading its values, so that you can read only the part you need.
-[Reading ocean data from a netCDF file](reading-ocean-data.html) shows how.
+**With real data:** ocean data usually comes in netCDF files, which end in `.nc`.
+[Reading ocean data from a netCDF file](reading-ocean-data.html) shows how to
+read only the part you need.
 
 ## Step 3 (build): Create the species' 3D range
 
@@ -291,9 +291,10 @@ been seen, or how many there are.
 
 **With real data:** the IUCN Red List has
 [range maps](https://www.iucnredlist.org/resources/spatial-data-download) for
-many species, which `terra::vect()` can read. `fetch_species_assessments()` gets
-their depth limits; it needs an API key, a free personal code from the
-[IUCN Red List API](https://api.iucnredlist.org/). As the `template`, use one
+many species, which `terra::vect()` can read. One file can hold many species, so
+first keep only the rows for yours: `vect_to_envelope()` combines all the polygons
+you give it. `fetch_species_assessments()` gets the depth limits; it needs an API
+key, a free personal code from the [IUCN Red List API](https://api.iucnredlist.org/). As the `template`, use one
 layer of your ocean data, such as `t_annual[[1]]` (the first layer), so that both
 have the same grid.
 
@@ -408,7 +409,9 @@ summarise_3d(in_range, statistic = c("mean", "sd", "min", "max"))
 This answers our question: the water in the species' 3D range averages about
 15.8 °C, with values from 6.4 °C to 25 °C. This is an estimate from five depth
 levels, from the surface to 500 m. The species also lives between 500 m and
-600 m, where we have no temperatures. The columns are:
+600 m, where we have no temperatures.
+
+The columns are:
 
 - `time`: the date of the data. It is `NA` because our data has no date.
 - `mean`, `sd`, `min` and `max`: the mean, standard deviation, lowest and
@@ -504,7 +507,8 @@ and ggplot2 for figures.
 - [Depth-Stratified Fishing Effort from Global Fishing Watch](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/gfw-fishing-effort-3d.html):
   fishing effort by gear and depth, and its overlap with a species' 3D range.
 - [3D Volume Overlap Between Species and Fisheries](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/bangladesh-fisheries-3d-overlap.html):
-  how much of a species' 3D range is shared with fisheries.
+  how much of a species' 3D range is shared with fisheries, for real shark ranges
+  and made-up fisheries.
 
 ## Feedback and contributing
 

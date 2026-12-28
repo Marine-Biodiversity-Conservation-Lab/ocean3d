@@ -29,7 +29,8 @@ You don't need to download anything. We make a file with the same made-up
 temperatures as in "Getting started", for January, and 1 °C warmer for July. It
 also holds a second variable, salinity.
 
-You can skip the details of this code: with real data, you already have the file.
+Run this code, but don't worry about its details: with real data, you already have
+the file.
 
 ```{r make-file}
 library(ocean3d)
@@ -82,12 +83,15 @@ temp_proxy
 Check this before you go on:
 
 - `variable`: the name, and the units in brackets.
-- `lon` and `lat`: the area the file covers. They give the centres of the first
-  and last cells.
-- `depth`: the shallowest and deepest levels. `edges inferred` means that the
-  file doesn't say how much water each level stands for. We come back to this
-  below.
+- `lon` and `lat`: the area the file covers, as the centres of the first and last
+  cells.
+- `depth`: the shallowest and deepest levels.
 - `time`: the first and last dates, and the number of dates (`steps`).
+
+`edges inferred` means that the file gives only the centre of each cell, or the
+depth of each level, so `as_proxy()` works out where they start and end. For
+depth, this can change your results, as we show below. You can ignore the other
+details.
 
 ## Read the part you need
 
@@ -95,39 +99,31 @@ First, cut the proxy down to your study area with `terra::crop()`. This still
 doesn't read any temperatures:
 
 ```{r crop}
-# West, east, south and north edges, in degrees.
+# West, east, south and north edges, in degrees: the species' range in "Getting
+# started", plus one degree on each side.
 study_area <- terra::ext(3, 17, 1, 19)
 
 small_proxy <- terra::crop(temp_proxy, study_area)
 ```
 
-Then read one date with `as_voxel()`. If the file has no data for that exact
-date, you get the nearest one, so check `time` in the output:
+Then read one date with `as_voxel()`. If the file has no data for that date, you
+get the nearest one, even if it is years away, so check `time` in the output:
 
 ```{r read}
 january <- as_voxel(small_proxy, time = "2020-01-15")
 january
 ```
 
-The result is a voxel in R's memory, with one layer for each depth level:
+The result is a voxel, with one layer for each depth level.
 
-```{r plot, fig.width=9, fig.height=6, out.width='100%'}
-terra::plot(
-  january,
-  main = paste("Temperature (°C) at", depths(january), "m"),
-  col = hcl.colors(100, "YlOrRd", rev = TRUE),
-  range = range(terra::minmax(january)),
-  xlab = "Longitude", ylab = "Latitude",
-  mar = c(4, 4, 2, 5)  # space around each map, for its labels
-)
-```
-
-*The made-up January temperatures in the study area, at each depth level.*
+Files of long-term averages, such as those from the World Ocean Atlas, have a
+single time step without a date. Leave `time` out for those.
 
 ## Check how much water each level stands for
 
 Each depth level stands for a slab of water. A voxel read from a file stores the
-top (`lower`) and bottom (`upper`) of each slab, called its **depth edges**:
+top (`lower`) and bottom (`upper`) of each slab, called its **depth edges**. That
+is what `depth edges : from depth_bounds` means in the output above. To see them:
 
 ```{r depth-edges}
 depth_bounds(january)
@@ -138,8 +134,9 @@ If the file gives the edges, `as_proxy()` uses those. Ours doesn't, so
 at the surface, and the last one reaches as far below the deepest level as above
 it: 150 m each way, so from 350 m to 650 m.
 
-The voxel in "Getting started" has no depth edges. Its last slab stops at the
-deepest level, 500 m. All the other slabs are the same.
+The voxel in "Getting started" doesn't store depth edges, so `ocean3d` works out
+the slabs when it needs them. The last slab then stops at the deepest level,
+500 m. The other slabs are the same.
 
 ## Use the voxel with a 3D range
 
@@ -179,11 +176,14 @@ here and 150 m there, and `summarise_3d()` weights each value by its volume of
 water, so the cold 500 m level counts for twice as much. The minimum and maximum
 are the same, because they don't use weights.
 
-Neither mean is exact, as both are estimates from five levels. Before you compare
-results from different datasets, check their depth edges with `depth_bounds()`.
+Neither mean is exact. The species lives down to 600 m, but the slabs stop at
+500 m in "Getting started" and at 650 m here. The true mean of these made-up
+temperatures is about 15.3 °C. Before you compare results from different datasets,
+check their depth edges with `depth_bounds()`.
 
-If you use `envelope_to_voxel()` with a voxel read from a file, give it the edges
-too, with `depth_bounds = depth_bounds(january)`.
+If you use `envelope_to_voxel()`, as in Step 4.3 of "Getting started", give it
+these edges too: `depth_bounds = depth_bounds(january)`. Without them, it works out
+its own slabs, which can differ from the file's.
 
 ## Next steps
 
