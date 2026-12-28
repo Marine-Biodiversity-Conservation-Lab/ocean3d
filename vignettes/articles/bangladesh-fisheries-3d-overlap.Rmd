@@ -21,10 +21,10 @@ much water they share, for three sharks and three made-up fishing gears in the
 waters of Bangladesh. The share of a species' range that a gear overlaps can be
 much smaller in 3D than on the map, and sometimes larger.
 
-> **The fisheries are made up.** The species ranges, depth limits, seafloor and
-> study area are real, but the three gears are invented shapes with invented
-> depths. The overlap numbers and maps show how the method works. They are not
-> findings about these species or about fishing in Bangladesh.
+We generated the fishery polygons and depth ranges for this article, because the
+real fishing grounds are still unpublished. We will update the article with the
+real polygons at a later date, subject to the publication of the manuscript on
+the fishing grounds by Haque et al.
 
 ## Overview
 
