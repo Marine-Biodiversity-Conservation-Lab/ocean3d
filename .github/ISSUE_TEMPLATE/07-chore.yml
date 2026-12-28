@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Branch as `chore/<issue-number>-<slug>`. Dependency changes are the one
+        Branch as `<issue-number>-<slug>`. Dependency changes are the one
         thing to flag loudly — the package is already dependency-heavy.
 
   - type: dropdown

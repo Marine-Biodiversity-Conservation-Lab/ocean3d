@@ -11,7 +11,7 @@ body:
         `tests/testthat/test-volume.R` for the pattern. HTTP-backed tests replay
         `vcr` cassettes from `tests/testthat/_vcr/`.
 
-        Branch as `test/<issue-number>-<slug>`. If you find a bug while writing
+        Branch as `<issue-number>-<slug>`. If you find a bug while writing
         the test, open a separate bug report and link it.
 
   - type: input

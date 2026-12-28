@@ -9,7 +9,7 @@ body:
         `man/` is generated — edit the roxygen
         comments above the function and run `devtools::document()`. 
 
-        For a whole new worked analysis, use the *Vignette* template instead.
+        For a new vignette or article, use the *Vignette or article* template instead.
 
   - type: dropdown
     id: where
@@ -20,7 +20,7 @@ body:
         - README
         - CONTRIBUTING.md
         - SPEC.md — a convention or design decision
-        - Vignette prose (existing vignette)
+        - Text of an existing vignette or article
         - Other
     validations:
       required: true

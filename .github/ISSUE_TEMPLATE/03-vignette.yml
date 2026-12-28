@@ -1,27 +1,40 @@
-name: Vignette / worked analysis
-description: Reproduce an analysis end-to-end as a long-form vignette
+name: Vignette or article
+description: Add a tutorial, how-to guide or worked analysis
 title: "[vignette] "
 labels: ["documentation"]
 body:
   - type: markdown
     attributes:
       value: |
-        Vignettes reproduce real analyses end-to-end. Structure them as:
-        study question → data loading → analysis → figures → interpretation.
-        Branch as `vignette/<issue-number>-<slug>`.
+        A vignette teaches how the package works, using small made-up data.
+        An article covers a particular study, species or data source, or
+        explains a function using real data. If you aren't sure, see
+        [Vignette or article?](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/main/CONTRIBUTING.md#vignette-or-article)
+        Branch as `<issue-number>-<slug>`.
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Vignette or article?
+      options:
+        - Vignette
+        - Article
+        - Not sure
+    validations:
+      required: true
 
   - type: input
     id: analysis
     attributes:
-      label: Which analysis?
-      placeholder: "Short name of the analysis, and the paper or project it comes from"
+      label: What is it about?
+      placeholder: "Short name of the topic or analysis, and the paper or project it comes from, if any"
     validations:
       required: true
 
   - type: textarea
     id: question
     attributes:
-      label: Study question and what the reader should learn
+      label: What the reader should learn, and the study question if there is one
     validations:
       required: true
 
@@ -30,9 +43,8 @@ body:
     attributes:
       label: Which package functions does it exercise?
       description: >
-        Vignettes are our main integration test of the public API. Note any gap
-        where you'd need a function that doesn't exist yet — that's a separate
-        issue, link it here.
+        Note any gap where you'd need a function that doesn't exist yet. That's
+        a separate issue, so link it here.
     validations:
       required: true
 

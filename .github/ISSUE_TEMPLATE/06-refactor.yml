@@ -10,7 +10,7 @@ body:
         those templates so the change is visible in the history.
 
         Only the first field is required — fill in whatever else is useful and
-        leave the rest blank. Branch as `refactor/<issue-number>-<slug>`.
+        leave the rest blank. Branch as `<issue-number>-<slug>`.
 
   - type: textarea
     id: current

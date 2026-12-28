@@ -137,14 +137,14 @@ exported function rather than deleting them.
 - roxygen2 docs on every changed exported function. Run
   `devtools::document()`; never edit `man/` or `NAMESPACE` by hand.
 - Follow the CONTRIBUTING.md "Coding conventions", "Testing" and
-  "Documentation and vignettes" sections; they aren't repeated here.
+  "Documentation and vignettes" sections; they aren't repeated here. Read
+  "Vignette or article?" there before adding a page to `vignettes/`.
 
 ## Workflow
 
 - One agent per issue, on its own branch in its own git worktree, branched
-  from up-to-date `origin/main`. Name branches `<N>-<slug>` or
-  `<type>/<N>-<slug>` (e.g. `74-coordinate-axis-handling`,
-  `docs/59-getting-started-vignette`).
+  from up-to-date `origin/main`. Name branches `<issue-number>-<short-slug>`
+  (e.g. `74-coordinate-axis-handling`), as in CONTRIBUTING.md.
 - Put `Closes #N` in the PR body so the issue closes on merge. `(#N)` in the
   title is not enough.
 - Keep PRs reviewable in one sitting: about 400 changed lines in `R/` and
