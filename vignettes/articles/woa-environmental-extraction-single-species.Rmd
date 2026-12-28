@@ -18,10 +18,11 @@ knitr::opts_chunk$set(
 This article summarises World Ocean Atlas (WOA) temperature across the 3D
 habitat of one shark, the Banded Wobbegong (*Orectolobus halei*): the water
 inside its geographic range, between its upper and lower depth limits and
-above the seafloor. WOA gives temperature on fixed depth levels, and a level
-counts as habitat wherever the slab of water it stands for reaches into that
-depth range, so the deepest level kept can extend a little below the lower
-limit or the seafloor.
+above the seafloor. WOA gives temperature on a grid, at fixed depth levels. A
+grid cell counts as habitat if the range polygon touches it, and a level counts
+wherever the slab of water it stands for reaches into that depth range. So the
+habitat can extend a little past the edge of the range, and a little below the
+lower limit or the seafloor.
 
 ## Overview
 
@@ -55,9 +56,11 @@ output and figures shown are from a run on 28 December 2026.
 | Seafloor depth | The global GEBCO 2026 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) | 4.4 GB zipped, 7.5 GB unzipped |
 | Temperature | WOA 2023, downloaded by `woa_download()` in Step 3 | 1.1 GB |
 
-The class Chondrichthyes is the sharks, rays and chimaeras. The code also reads
-the ready-made "Sharks, rays and chimaeras" shapefile from the
-[IUCN spatial data page](https://www.iucnredlist.org/resources/spatial-data-download).
+The class Chondrichthyes is the sharks, rays and chimaeras. A GeoPackage is a
+single map file ending in `.gpkg`. You can use the ready-made "Sharks, rays and
+chimaeras" shapefile from the
+[IUCN spatial data page](https://www.iucnredlist.org/resources/spatial-data-download)
+instead: in Setup, set `iucn_file` to the path of its `.shp` file.
 
 IUCN updates the range polygons from time to time, and a different release can
 give different results. The GeoPackage doesn't name its release, so note the
@@ -155,8 +158,8 @@ sp_id <- 161709
 
 ## Step 2: Load the species range polygon
 
-The file holds the ranges of all the sharks, rays and chimaeras that IUCN has
-mapped. The code reads only this species, and only the parts of its range
+The range file holds the ranges of all the sharks, rays and chimaeras that IUCN
+has mapped. The code reads only this species, and only the parts of its range
 where it is extant, native or reintroduced, and resident or seasonal.
 
 ```{r load-range}
@@ -246,7 +249,7 @@ all its cells and depth levels at once. Each value is weighted by the volume
 of water it stands for: deep depth levels are thicker than those near the
 surface, and cells get smaller towards the poles. `n` is the number of values
 in each row. A second call with `by = "depth"` gives the mean at each depth
-level, which Figure 2 uses to pick its depths.
+level. Figure 2 shows three of those levels.
 
 ```{r summarise}
 temp_summary <- summarise_3d(
@@ -334,13 +337,13 @@ anim
 
 ![](woa-single-species/depth-animation.gif){width=100%}
 
-**Figure 1.** Annual mean sea temperature (World Ocean Atlas) within the
-geographic range of the Banded Wobbegong (*Orectolobus halei*), animated
-through every standard depth level the species occupies. Each frame maps one
-depth, from the shallowest to the deepest level in the envelope (the species'
-depth limits, cut off at the seafloor); the black outline is the IUCN range
-polygon. The colour scale is fixed across all frames, so colours can be
-compared between frames.
+**Figure 1.** Annual mean sea temperature (World Ocean Atlas) in the habitat of
+the Banded Wobbegong (*Orectolobus halei*). Each frame maps one depth, from the
+shallowest to the deepest level in the envelope (the species' depth limits, cut
+off at the seafloor). The black outline is the IUCN range polygon. Colour
+extends past it because every grid cell that the polygon touches is included.
+The colour scale is the same in every frame, so colours can be compared between
+depths.
 
 ## Figure 2: Three-panel static figure (shallowest / halfway / deepest)
 
@@ -406,10 +409,12 @@ fig2
 the Banded Wobbegong (*Orectolobus halei*) at three depths: **(A)** the
 shallowest level in the species' envelope, **(B)** the level nearest halfway,
 and **(C)** the deepest level. The black outline is the IUCN range polygon.
-White areas inside it are cells near the coast that WOA has no value for (A), or
-mostly where the seafloor is shallower than that level (B and C). Colour extends
-past it because every grid cell that the polygon touches is included. All panels share one colour scale, so temperatures can be compared
-between depths.
+In A, the white areas inside it are cells near the coast that WOA has no value
+for. In B and C, they are mostly where the seafloor is shallower than that
+level. Colour extends past the outline because every grid cell that the polygon
+touches is included; in C, most of the coloured cells have their centre outside
+it. All panels share one colour scale, so temperatures can be compared between
+depths.
 
 ## Summary
 
@@ -424,10 +429,10 @@ surface to 128 at 200 m, because most of the range lies over shallower
 seafloor. In the 128 cells that reach 200 m, the surface mean is 19.8 °C, so
 the water does get colder with depth in the same places.
 
-The values at the deepest levels are mostly from the edge of the range. At
-200 m, only 5 of the 128 cells have their centre inside the range polygon. The
-others are included because the polygon touches them, so their temperatures
-describe water on both sides of the range's outer edge.
+The 200 m values come mostly from the edge of the range: only 5 of the 128
+cells have their centre inside the range polygon. The others are included
+because the polygon touches them, so the 200 m mean mostly describes water just
+outside the mapped range.
 
 In `temp_summary`, `min` and `max` are the coldest and warmest single values,
 and `range` is the difference between them. A small `n` means a small or
@@ -452,8 +457,8 @@ each one, because every step uses that species' own data, then bind the rows of
   Accessed on 28 December 2026.
 - **Range polygon:** IUCN SSC Shark Specialist Group 2025. *Orectolobus halei*.
   The IUCN Red List of Threatened Species. Version 2026-2.
-  <https://www.iucnredlist.org>. Downloaded on 28 December 2026. The year is
-  when this species' polygon was compiled.
+  <https://www.iucnredlist.org>. Downloaded in December 2026. This species'
+  polygon was compiled in 2025.
 - **Temperature:** NOAA World Ocean Atlas 2023, annual mean at 0.25°
   (`woa23_decav_t00_04.nc`, variable `t_an`).
 - **Seafloor depth:** GEBCO Bathymetric Compilation Group 2026. The GEBCO 2026
