@@ -25,7 +25,7 @@ limit or the seafloor.
 
 ## Overview
 
-The water in this species' 3D habitat averages 17.4 °C over the year, and
+The water in this species' 3D habitat averages 17.8 °C over the year, and
 ranges from 11.6 °C to 24.9 °C. The article shows how to get that row of
 statistics (mean, standard deviation, minimum, maximum, range and the number of
 values), the mean at each depth level, and two figures that map temperature
@@ -46,18 +46,23 @@ Steps 4 and 5 use the package's three analysis steps: build
 
 The article uses real data from three providers. The files are too large to
 come with the package, so the code isn't run when this page is built. The
-output and figures shown are from a run on 24 December 2026.
+output and figures shown are from a run on 28 December 2026.
 
 | Input | Where to get it | Size |
 |---|---|---|
 | Depth limits | IUCN Red List API, with a free [API key](https://api.iucnredlist.org/) (optional) | Fetched in Step 1 |
-| Range polygons | "Sharks, rays and chimaeras" from the [IUCN spatial data page](https://www.iucnredlist.org/resources/spatial-data-download) (free account) | 0.7 GB unzipped |
+| Range polygons | Range data for the class Chondrichthyes, requested as a GeoPackage from a search on the [IUCN Red List website](https://www.iucnredlist.org/) (free account) | 0.8 GB unzipped |
 | Seafloor depth | The global GEBCO 2026 sub-ice grid, in netCDF format, from [GEBCO](https://www.gebco.net/data-products/gridded-bathymetry-data) | 4.4 GB zipped, 7.5 GB unzipped |
 | Temperature | WOA 2023, downloaded by `woa_download()` in Step 3 | 1.1 GB |
 
+The class Chondrichthyes is the sharks, rays and chimaeras. The code also reads
+the ready-made "Sharks, rays and chimaeras" shapefile from the
+[IUCN spatial data page](https://www.iucnredlist.org/resources/spatial-data-download).
+
 IUCN updates the range polygons from time to time, and a different release can
-give different results, so note the release and the date when you download them.
-[Data sources](#data-sources) describes the file used here.
+give different results. The GeoPackage doesn't name its release, so note the
+release and the date when you download it. [Data sources](#data-sources)
+describes the file used here.
 
 The API key is optional: Step 1 also gives the depth limits to enter by hand.
 If you have a key, save it in your `.Renviron` file, which
@@ -92,7 +97,7 @@ library(patchwork)
 sp_name <- "Orectolobus halei"
 
 # Change these two paths to where you saved the files.
-iucn_shp <- "data/SHARKS_RAYS_CHIMAERAS/SHARKS_RAYS_CHIMAERAS.shp"
+iucn_file <- "data/spatial_data.gpkg"
 gebco_file <- "data/GEBCO_2026_sub_ice.nc"
 
 # Figures 1 and 2 are saved in this folder.
@@ -150,16 +155,16 @@ sp_id <- 161709
 
 ## Step 2: Load the species range polygon
 
-The shapefile holds the ranges of all the sharks, rays and chimaeras that IUCN
-has mapped. The code reads only this species, and only the parts of its range
+The file holds the ranges of all the sharks, rays and chimaeras that IUCN has
+mapped. The code reads only this species, and only the parts of its range
 where it is extant, native or reintroduced, and resident or seasonal.
 
 ```{r load-range}
-layer_name <- sf::st_layers(iucn_shp)$name[1]
+layer_name <- sf::st_layers(iucn_file)$name[1]
 
 # Read in just Orectolobus halei
 sp_range <- sf::st_read(
-  iucn_shp,
+  iucn_file,
   query = str_glue(
     "SELECT * FROM \"{layer_name}\" ",
     "WHERE id_no = {sp_id} ",
@@ -260,18 +265,18 @@ temp_by_depth
 
 ```
 #>     scientific_name time     mean       sd     min      max    range     n
-#> 1 Orectolobus halei <NA> 17.35887 2.901925 11.5603 24.90009 13.33979 25654
+#> 1 Orectolobus halei <NA> 17.80956 2.810824 11.5603 24.89569 13.33539 14208
 #>
-#>    time depth     mean    n
-#> 1  <NA>     0 18.91739 1410
-#> 2  <NA>     5 18.88656 1404
-#> 3  <NA>    10 18.84709 1390
+#>    time depth     mean   n
+#> 1  <NA>     0 18.71700 952
+#> 2  <NA>     5 18.68158 946
+#> 3  <NA>    10 18.63286 932
 #> ...
-#> 21 <NA>   100 17.05868  772
-#> 22 <NA>   125 16.54093  663
-#> 23 <NA>   150 15.98566  622
-#> 24 <NA>   175 15.41504  594
-#> 25 <NA>   200 14.85157  585
+#> 21 <NA>   100 17.19101 314
+#> 22 <NA>   125 16.99623 206
+#> 23 <NA>   150 16.49770 165
+#> 24 <NA>   175 15.86965 137
+#> 25 <NA>   200 15.22647 128
 ```
 
 `time` is `NA` because a WOA file is a long-term average, not one date.
@@ -401,23 +406,28 @@ fig2
 the Banded Wobbegong (*Orectolobus halei*) at three depths: **(A)** the
 shallowest level in the species' envelope, **(B)** the level nearest halfway,
 and **(C)** the deepest level. The black outline is the IUCN range polygon.
-White areas inside it are mostly where the seafloor is shallower than that
-level. Colour extends past it because every grid cell that the polygon touches
-is included. All panels share one colour scale, so temperatures can be compared
+White areas inside it are cells near the coast that WOA has no value for (A), or
+mostly where the seafloor is shallower than that level (B and C). Colour extends
+past it because every grid cell that the polygon touches is included. All panels share one colour scale, so temperatures can be compared
 between depths.
 
 ## Summary
 
-The water within the Banded Wobbegong's range and depth limits averages 17.4 °C
+The water within the Banded Wobbegong's range and depth limits averages 17.8 °C
 over the year, and ranges from 11.6 °C to 24.9 °C. The warmest water is at the
 northern ends of the range, on both the west and east coasts of Australia
 (Figure 2).
 
-The mean falls from 18.9 °C at the surface to 14.9 °C at 200 m, but these two
-means cover different areas. The habitat shrinks from 1410 grid cells at the
-surface to 585 at 200 m, because much of the range lies over shallower
-seafloor. In the 585 cells that reach 200 m, the surface mean is 19.4 °C, so
+The mean falls from 18.7 °C at the surface to 15.2 °C at 200 m, but these two
+means cover different areas. The habitat shrinks from 952 grid cells at the
+surface to 128 at 200 m, because most of the range lies over shallower
+seafloor. In the 128 cells that reach 200 m, the surface mean is 19.8 °C, so
 the water does get colder with depth in the same places.
+
+The values at the deepest levels are mostly from the edge of the range. At
+200 m, only 5 of the 128 cells have their centre inside the range polygon. The
+others are included because the polygon touches them, so their temperatures
+describe water on both sides of the range's outer edge.
 
 In `temp_summary`, `min` and `max` are the coldest and warmest single values,
 and `range` is the difference between them. A small `n` means a small or
@@ -439,11 +449,11 @@ each one, because every step uses that species' own data, then bind the rows of
   *Orectolobus halei*. The IUCN Red List of Threatened Species 2026:
   e.T161709A124531644.
   <https://dx.doi.org/10.83278/IUCN.UK.2026-2.RLTS.T161709A124531644>.
-  Accessed on 24 December 2026.
-- **Range polygon:** IUCN Shark Specialist Group, in the IUCN Red List of
-  Threatened Species spatial data, "Sharks, rays and chimaeras" shapefile. The
-  file's metadata gives a creation date of 20 March 2025, and this species'
-  polygon was compiled in 2015.
+  Accessed on 28 December 2026.
+- **Range polygon:** IUCN SSC Shark Specialist Group 2025. *Orectolobus halei*.
+  The IUCN Red List of Threatened Species. Version 2026-2.
+  <https://www.iucnredlist.org>. Downloaded on 28 December 2026. The year is
+  when this species' polygon was compiled.
 - **Temperature:** NOAA World Ocean Atlas 2023, annual mean at 0.25°
   (`woa23_decav_t00_04.nc`, variable `t_an`).
 - **Seafloor depth:** GEBCO Bathymetric Compilation Group 2026. The GEBCO 2026
