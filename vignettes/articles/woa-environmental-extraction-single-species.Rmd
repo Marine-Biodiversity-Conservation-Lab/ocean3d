@@ -111,38 +111,25 @@ dir.create("figures", showWarnings = FALSE)
 
 ## Step 1: Fetch depth limits for the example species
 
-Fetching by `species_names` returns this species' assessment only.
-`fill_missing_depths()` swaps upper and lower limits that were entered the
-wrong way round, and fills missing limits with the genus mean. With one
-species in the table there is no genus mean to fill from, so a species
-missing either depth limit is dropped and `sp_depths` is empty. Enter the
-limits by hand in that case, as shown below.
+`fetch_species_assessments()` gets the species' latest Red List assessment, which
+includes its depth limits in metres and its ID in the IUCN range file.
 
 ```{r fetch-depths}
-api_key <- Sys.getenv("IUCN_REDLIST_KEY")
-
-# Use IUCN Red List API to get the species depth ranges
-depth_table <- fetch_species_assessments(
-  api_key = api_key,
+assessment <- fetch_species_assessments(
+  api_key = Sys.getenv("IUCN_REDLIST_KEY"),
   species_names = sp_name
 )
-
-# Fix swapped depth limits and fill missing ones from the genus mean
-depth_table_complete <- depth_table |>
-  mutate(
-    fill_missing_depths(upper_depth_limit, lower_depth_limit, genus_name)
-  ) |>
-  filter(!is.na(upper_depth), !is.na(lower_depth))
-
-# Get the Orectolobus halei depth range
-sp_depths <- filter(depth_table_complete, scientific_name == sp_name)
-sp_id <- sp_depths$sis_id
-sp_depths[c("scientific_name", "sis_id", "upper_depth", "lower_depth")]
+sp_id <- assessment$sis_id
+sp_depths <- data.frame(
+  upper_depth = assessment$upper_depth_limit,
+  lower_depth = assessment$lower_depth_limit
+)
+sp_depths
 ```
 
 ```
-#>     scientific_name sis_id upper_depth lower_depth
-#> 1 Orectolobus halei 161709           0         195
+#>   upper_depth lower_depth
+#> 1           0         195
 ```
 
 The limits, 0 to 195 m, come from the species' 2026 assessment (Grant et al.
@@ -153,6 +140,9 @@ run this instead of the code above:
 sp_depths <- data.frame(upper_depth = 0, lower_depth = 195)
 sp_id <- 161709
 ```
+
+Some assessments have no depth limits. `fill_missing_depths()` fills them with
+the mean of other species in the same genus, so fetch those species too.
 
 ## Step 2: Load the species range polygon
 
