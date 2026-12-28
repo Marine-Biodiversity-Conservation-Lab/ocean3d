@@ -2,10 +2,10 @@
 
 The five PNG files are Figures 1 to 5 of
 `../bangladesh-fisheries-3d-overlap.Rmd`. They were made by running the
-article's code on 27 December 2026. The species ranges, depth limits, seafloor
-and study area are real; the three fishing gears are made up, so the overlap
-shown is not a finding. The article's "Data sources" section lists the files
-used.
+article's code on 27 December 2026. Figure 5 was redrawn from the same data on
+28 December 2026. The species ranges, depth limits, seafloor and study area are
+real; the three fishing gears are made up, so the overlap shown is not a
+finding. The article's "Data sources" section lists the files used.
 
 Only images are kept here. IUCN doesn't allow its range polygons to be shared
 again, so don't commit the shapefile, cropped polygons, or rasters made from

@@ -721,7 +721,7 @@ fig5 <- ggplot() +
   scale_fill_manual(values = category_colours, name = NULL) +
   scale_x_reverse(expand = c(0, 0)) +
   scale_y_reverse(expand = c(0, 0)) +
-  coord_cartesian(xlim = c(200, -60), ylim = c(800, 0)) +
+  coord_cartesian(xlim = c(200, -60), ylim = c(600, 0)) +
   labs(x = "Distance north of 20°N (km), coast on the left", y = "Depth (m)",
        caption = "The gears are made up. These profiles are not findings.") +
   theme_minimal() +
@@ -729,7 +729,7 @@ fig5 <- ggplot() +
         strip.text = element_text(size = 10),
         panel.spacing = unit(24, "pt"),
         plot.margin = margin(4, 14, 4, 4))
-ggsave("figures/pair-profiles.png", fig5, width = 7, height = 4, dpi = 170,
+ggsave("figures/pair-profiles.png", fig5, width = 7, height = 5, dpi = 170,
        bg = "white")
 fig5
 ```
@@ -739,7 +739,7 @@ alt="Three depth profiles of a shark and a made-up gear above the seafloor"}
 
 **Figure 5.** Depth profiles along the dashed line in Figure 4, for two real
 species ranges and made-up gears. The seafloor is grey. The profiles stop at
-800 m, but the Whale Shark's range goes down to 1928 m.
+600 m, but the Whale Shark's range goes down to 1928 m.
 
 ## Data sources
 
