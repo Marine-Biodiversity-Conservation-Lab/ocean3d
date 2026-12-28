@@ -165,8 +165,8 @@ Parameterise the hard-coded species lists, study areas, and file paths, and make
 | `tests/testthat/` | One test file per `R/` file (`test-volume.R` ↔ `R/volume.R`) |
 | `tests/testthat/_vcr/` | Recorded HTTP fixtures (cassettes) for API tests |
 | `man/` | roxygen2-generated docs — **never edit by hand** |
-| `vignettes` | Shorter examples or tutorials; these are easy to follow directions for using the package. Included in package build |
-| `vignettes/articles` | Long-form worked analyses; these are the reproductions of the source papers. Not included in package build |
+| `vignettes/` | Vignettes: short tutorials that use small made-up data and are part of the package. See [Vignette or article?](#vignette-or-article) |
+| `vignettes/articles/` | Articles: longer guides and worked analyses, often with real data, shown only on the website |
 | `SPEC.md` | Why the package works the way it does, decisions taken, and specs for work not yet built. |
 | `renv.lock` | Pinned dependency versions |
 
@@ -214,7 +214,7 @@ not CRAN.
 
 ### 3. API keys
 
-Several functions and vignettes need credentials. Put them in `~/.Renviron`
+Several functions and articles need credentials. Put them in `~/.Renviron`
 (`usethis::edit_r_environ()`) — **never** commit them:
 
 ```
@@ -248,7 +248,6 @@ pkgcheck::pkgcheck()          # pkgcheck for rOpenSci submission
 | Marine Regions World EEZ v12 | Study-area clipping | <https://www.marineregions.org/downloads.php> |
 | World Ocean Atlas 2023 | Environmental covariates | Downloaded automatically by `woa_download()` into a cache dir; see `woa_cache_dir()` |
 | Global Fishing Watch effort | Fisheries effort | Fetched via `gfwr` with `GFW_TOKEN` |
-| Bangladesh participatory-mapping fishery footprints | `bangladesh-fisheries-3d-overlap` vignette | Not public — contact the maintainer |
 
 ## Coding conventions
 
@@ -300,9 +299,75 @@ pkgcheck::pkgcheck()          # pkgcheck for rOpenSci submission
 - Regenerate docs with `devtools::document()`; never hand-edit `man/`.
 - `README.md` is generated from `README.Rmd` — edit the `.Rmd` and knit with
   `devtools::build_readme()`.
-- Vignettes reproduce real analyses end-to-end. Keep chunks `eval = FALSE`
-  unless the analysis can run from data the package can fetch itself. Structure
-  them as: study question → data loading → analysis → figures → interpretation.
+
+### Vignette or article?
+
+Both are `.Rmd` files, and the package website lists both under "Articles". The
+difference is what they teach and what they need to run:
+
+- A **vignette** teaches how the package works. It uses small made-up data, so
+  readers can run it without finding any data.
+- An **article** covers a particular study, species or data source, or explains
+  a function using real data.
+
+| | Vignette | Article |
+| --- | --- | --- |
+| **Folder** | `vignettes/` | `vignettes/articles/` |
+| **Where people read it** | On the website, and in R with `vignette()` if installed with `build_vignettes = TRUE` | On the website only |
+| **Data** | Small and made up in the code | Usually real, sometimes with made-up examples |
+| **Needs a download, account or API key** | Never | Sometimes |
+| **Does the code run when the page is built?** | Always | Only if all its data is in the repository |
+| **Example** | [Depth levels](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/depth-levels.html) | [Working with World Ocean Atlas data](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/working-with-woa.html) |
+
+**To decide where your work goes,** ask: could someone run all of it straight
+after installing ocean3d and its suggested packages, with no data files,
+downloads, accounts or API keys?
+
+- **No:** write an article.
+- **Yes, and it explains how part of the package works:** write a vignette.
+- **Yes, but it's about one particular study, species or data source:** write an
+  article.
+
+If you're still not sure, start with an article. It can become a vignette later.
+
+**Writing a vignette**
+
+- Set `eval = TRUE` in the setup chunk, so the code is tested when the website is
+  built for each pull request. Turn it off only for chunks that shouldn't run,
+  such as installing the package.
+- Create the data in the code, and keep it small enough to build in seconds.
+- Use only packages listed in `DESCRIPTION` under `Imports` or `Suggests`.
+
+**Writing an article**
+
+- For a worked analysis, use this order: study question, data loading, analysis,
+  figures, interpretation.
+- If the data can go in the repository, put it in a folder beside the article
+  with a README giving its source and licence, and set `eval = TRUE`.
+- If the data is too large, needs an account or can't be shared, set
+  `eval = FALSE` in the setup chunk. Then:
+  - say where to get the data;
+  - run the article yourself and paste in the printed output;
+  - save the figures in a folder beside the article, with a README on how to
+    update them.
+- Don't include data you don't have permission to share, or unpublished results.
+  This covers printed output and figures as well as data files.
+- If the code runs when the website is built and needs a package that isn't in
+  `DESCRIPTION`, add it to `Config/Needs/website` there.
+
+**For both**
+
+- Write the code out step by step, so that readers new to R can follow it.
+- If any data is made up, say so in the text and in the figure captions.
+- Add the page to the `articles` list in `_pkgdown.yml`: `my-page` for a vignette,
+  `articles/my-page` for an article.
+- Preview it with the code below, which saves the page in `docs/articles/`. For
+  an article, use `"articles/my-page"`.
+
+  ```r
+  devtools::load_all()
+  pkgdown::build_article("my-page", new_process = FALSE)
+  ```
 
 ---
 
@@ -312,8 +377,8 @@ pkgcheck::pkgcheck()          # pkgcheck for rOpenSci submission
   [GitHub Discussion](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/discussions).
 - For bugs or feature/function work, open a
   [GitHub issue](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues).
-- For access to non-public data (the Bangladesh fishery footprints), contact
-  the maintainer directly: Jay Matsushiba <hello@jmatsushiba.com>.
+- For anything else, contact the maintainer directly: Jay Matsushiba
+  <hello@jmatsushiba.com>.
 
 ## Attribution
 
