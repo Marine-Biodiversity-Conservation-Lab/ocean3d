@@ -24,6 +24,8 @@ wherever the slab of water it stands for reaches into that depth range. So the
 habitat can extend a little past the edge of the range, and a little below the
 lower limit or the seafloor.
 
+New to ocean3d? Start with [Getting started with ocean3d](ocean3d.html).
+
 ## Overview
 
 The water in this species' 3D habitat averages 17.8 °C over the year, and
