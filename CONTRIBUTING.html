@@ -207,10 +207,11 @@
 </tr><tr><td><code>man/</code></td>
 <td>roxygen2-generated docs — <strong>never edit by hand</strong>
 </td>
-</tr><tr><td><code>vignettes</code></td>
-<td>Shorter examples or tutorials; these are easy to follow directions for using the package. Included in package build</td>
-</tr><tr><td><code>vignettes/articles</code></td>
-<td>Long-form worked analyses; these are the reproductions of the source papers. Not included in package build</td>
+</tr><tr><td><code>vignettes/</code></td>
+<td>Vignettes: short tutorials that use small made-up data and are part of the package. See <a href="#vignette-or-article">Vignette or article?</a>
+</td>
+</tr><tr><td><code>vignettes/articles/</code></td>
+<td>Articles: longer guides and worked analyses, often with real data, shown only on the website</td>
 </tr><tr><td><code>SPEC.md</code></td>
 <td>Why the package works the way it does, decisions taken, and specs for work not yet built.</td>
 </tr><tr><td><code>renv.lock</code></td>
@@ -242,7 +243,7 @@
 </div>
 <div class="section level3">
 <h3 id="id_3-api-keys">3. API keys<a class="anchor" aria-label="anchor" href="#id_3-api-keys"></a></h3>
-<p>Several functions and vignettes need credentials. Put them in <code>~/.Renviron</code> (<code>usethis::edit_r_environ()</code>) — <strong>never</strong> commit them:</p>
+<p>Several functions and articles need credentials. Put them in <code>~/.Renviron</code> (<code>usethis::edit_r_environ()</code>) — <strong>never</strong> commit them:</p>
 <pre><code><span><span class="va">IUCN_REDLIST_KEY</span><span class="op">=</span><span class="st">"..."</span>   <span class="co"># https://api.iucnredlist.org/  — fetch_species_assessments()</span></span>
 <span><span class="va">GFW_TOKEN</span><span class="op">=</span><span class="st">"..."</span>          <span class="co"># https://globalfishingwatch.org/our-apis/tokens — gfwr::gfw_auth()</span></span></code></pre>
 <p>Code and tests must degrade gracefully without these: use <code>testthat::skip_if(identical(Sys.getenv("IUCN_REDLIST_KEY"), ""))</code> or a recorded <code>vcr</code> cassette rather than assuming a key exists.</p>
@@ -315,8 +316,67 @@
 <li>Regenerate docs with <code>devtools::document()</code>; never hand-edit <code>man/</code>.</li>
 <li>
 <code>README.md</code> is generated from <code>README.Rmd</code> — edit the <code>.Rmd</code> and knit with <code>devtools::build_readme()</code>.</li>
-<li>Vignettes reproduce real analyses end-to-end. Keep chunks <code>eval = FALSE</code> unless the analysis can run from data the package can fetch itself. Structure them as: study question → data loading → analysis → figures → interpretation.</li>
+</ul><div class="section level3">
+<h3 id="vignette-or-article">Vignette or article?<a class="anchor" aria-label="anchor" href="#vignette-or-article"></a></h3>
+<p>Both are <code>.Rmd</code> files, and the package website lists both under “Articles”. The difference is what they teach and what they need to run:</p>
+<ul><li>A <strong>vignette</strong> teaches how the package works. It uses small made-up data, so readers can run it without finding any data.</li>
+<li>An <strong>article</strong> covers a particular study, species or data source, or explains a function using real data.</li>
+</ul><table class="table"><colgroup><col width="33%"><col width="33%"><col width="33%"></colgroup><thead><tr><th></th>
+<th>Vignette</th>
+<th>Article</th>
+</tr></thead><tbody><tr><td><strong>Folder</strong></td>
+<td><code>vignettes/</code></td>
+<td><code>vignettes/articles/</code></td>
+</tr><tr><td><strong>Where people read it</strong></td>
+<td>On the website, and in R with <code><a href="https://rdrr.io/r/utils/vignette.html" class="external-link">vignette()</a></code> if installed with <code>build_vignettes = TRUE</code>
+</td>
+<td>On the website only</td>
+</tr><tr><td><strong>Data</strong></td>
+<td>Small and made up in the code</td>
+<td>Usually real, sometimes with made-up examples</td>
+</tr><tr><td><strong>Needs a download, account or API key</strong></td>
+<td>Never</td>
+<td>Sometimes</td>
+</tr><tr><td><strong>Does the code run when the page is built?</strong></td>
+<td>Always</td>
+<td>Only if all its data is in the repository</td>
+</tr><tr><td><strong>Example</strong></td>
+<td><a href="https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/depth-levels.html">Depth levels</a></td>
+<td><a href="https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/working-with-woa.html">Working with World Ocean Atlas data</a></td>
+</tr></tbody></table><p><strong>To decide where your work goes,</strong> ask: could someone run all of it straight after installing ocean3d and its suggested packages, with no data files, downloads, accounts or API keys?</p>
+<ul><li>
+<strong>No:</strong> write an article.</li>
+<li>
+<strong>Yes, and it explains how part of the package works:</strong> write a vignette.</li>
+<li>
+<strong>Yes, but it’s about one particular study, species or data source:</strong> write an article.</li>
+</ul><p>If you’re still not sure, start with an article. It can become a vignette later.</p>
+<p><strong>Writing a vignette</strong></p>
+<ul><li>Set <code>eval = TRUE</code> in the setup chunk, so the code is tested when the website is built for each pull request. Turn it off only for chunks that shouldn’t run, such as installing the package.</li>
+<li>Create the data in the code, and keep it small enough to build in seconds.</li>
+<li>Use only packages listed in <code>DESCRIPTION</code> under <code>Imports</code> or <code>Suggests</code>.</li>
+</ul><p><strong>Writing an article</strong></p>
+<ul><li>For a worked analysis, use this order: study question, data loading, analysis, figures, interpretation.</li>
+<li>If the data can go in the repository, put it in a folder beside the article with a README giving its source and licence, and set <code>eval = TRUE</code>.</li>
+<li>If the data is too large, needs an account or can’t be shared, set <code>eval = FALSE</code> in the setup chunk. Then:
+<ul><li>say where to get the data;</li>
+<li>run the article yourself and paste in the printed output;</li>
+<li>save the figures in a folder beside the article, with a README on how to update them.</li>
+</ul></li>
+<li>Don’t include data you don’t have permission to share, or unpublished results. This covers printed output and figures as well as data files.</li>
+<li>If the code runs when the website is built and needs a package that isn’t in <code>DESCRIPTION</code>, add it to <code>Config/Needs/website</code> there.</li>
+</ul><p><strong>For both</strong></p>
+<ul><li><p>Write the code out step by step, so that readers new to R can follow it.</p></li>
+<li><p>If any data is made up, say so in the text and in the figure captions.</p></li>
+<li><p>Add the page to the <code>articles</code> list in <code>_pkgdown.yml</code>: <code>my-page</code> for a vignette, <code>articles/my-page</code> for an article.</p></li>
+<li>
+<p>Preview it with the code below, which saves the page in <code>docs/articles/</code>. For an article, use <code>"articles/my-page"</code>.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu">devtools</span><span class="fu">::</span><span class="fu">load_all</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="fu">pkgdown</span><span class="fu">::</span><span class="fu"><a href="https://pkgdown.r-lib.org/reference/build_articles.html" class="external-link">build_article</a></span><span class="op">(</span><span class="st">"my-page"</span>, new_process <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
+</li>
 </ul><hr></div>
+</div>
 <div class="section level2">
 <h2 id="questions-and-how-to-get-help">Questions, and how to get help<a class="anchor" aria-label="anchor" href="#questions-and-how-to-get-help"></a></h2>
 <ul><li>For usage, methods, or interpretation questions, open a <a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/discussions" class="external-link">GitHub Discussion</a>.</li>

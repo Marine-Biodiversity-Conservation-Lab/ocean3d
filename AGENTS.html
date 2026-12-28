@@ -107,11 +107,11 @@
 <div class="section level2">
 <h2 id="docs">Docs<a class="anchor" aria-label="anchor" href="#docs"></a></h2>
 <ul><li>roxygen2 docs on every changed exported function. Run <code>devtools::document()</code>; never edit <code>man/</code> or <code>NAMESPACE</code> by hand.</li>
-<li>Follow the CONTRIBUTING.md “Coding conventions”, “Testing” and “Documentation and vignettes” sections; they aren’t repeated here.</li>
+<li>Follow the CONTRIBUTING.md “Coding conventions”, “Testing” and “Documentation and vignettes” sections; they aren’t repeated here. Read “Vignette or article?” there before adding a page to <code>vignettes/</code>.</li>
 </ul></div>
 <div class="section level2">
 <h2 id="workflow">Workflow<a class="anchor" aria-label="anchor" href="#workflow"></a></h2>
-<ul><li><p>One agent per issue, on its own branch in its own git worktree, branched from up-to-date <code>origin/main</code>. Name branches <code>&lt;N&gt;-&lt;slug&gt;</code> or <code>&lt;type&gt;/&lt;N&gt;-&lt;slug&gt;</code> (e.g. <code>74-coordinate-axis-handling</code>, <code>docs/59-getting-started-vignette</code>).</p></li>
+<ul><li><p>One agent per issue, on its own branch in its own git worktree, branched from up-to-date <code>origin/main</code>. Name branches <code>&lt;issue-number&gt;-&lt;short-slug&gt;</code> (e.g. <code>74-coordinate-axis-handling</code>), as in CONTRIBUTING.md.</p></li>
 <li><p>Put <code>Closes #N</code> in the PR body so the issue closes on merge. <code>(#N)</code> in the title is not enough.</p></li>
 <li><p>Keep PRs reviewable in one sitting: about 400 changed lines in <code>R/</code> and 1000 in total. Generated files (<code>man/</code>, <code>NAMESPACE</code>, <code>renv.lock</code>, rendered articles) don’t count. Split bigger work into PRs that each branch from <code>main</code>, do one thing and pass <code>devtools::check()</code>. Open the next one after the previous one merges (e.g. shared helpers, then the function, then articles). #83 (a 2100-line <code>extract_to_buffer.R</code>) is the example to avoid.</p></li>
 <li><p>Don’t stack PRs (a PR whose base is another open PR’s branch). Every change to a lower PR has to be merged into and re-reviewed in each PR above it, which multiplies review work. Branch from <code>main</code>, and wait for the PR your work depends on to merge.</p></li>

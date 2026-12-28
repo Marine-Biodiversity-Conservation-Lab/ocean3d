@@ -10,7 +10,7 @@ Closes
 - `fix` — bug fix
 - `test` — tests only
 - `docs` — documentation
-- `vignette` — worked analysis
+- `vignette` — vignette or article
 - `refactor` / `chore`
 
 ## Checklist
