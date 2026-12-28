@@ -454,99 +454,6 @@ different areas. The cells missing at 200 m and 500 m are in the north, where th
 water is cooler, so the means there are higher than they would be over the whole
 rectangle.
 
-## Step 6 (EXTRA - come back and check it out): Converting our results back into a `SpatEnvelope`
-
-So far, we have used `terra::mask()` to keep the temperatures
-inside our species' potential distribution, and `summarise_3d()`
-to summarise them.
-
-But what if we want to identify the minimum and maximum
-depths at which a particular environmental condition occurs?
-
-We can do this using `voxel_to_envelope()`, which converts
-a `SpatVoxel` back into a `SpatEnvelope`.
-
-### 6.1. Identifying suitable temperature ranges
-
-Let's imagine that we are interested in identifying
-the depths within our species' potential distribution
-where temperature exceeds 20 °C.
-
-We can use `voxel_to_envelope()` with a condition
-that selects only temperature values above this
-threshold.
-
-```{r collapse}
-# Identify the depth range where temperature exceeds 20 °C
-# within our species' potential distribution.
-warm <- voxel_to_envelope(in_range,  fun = function(x) x > 20)
-
-# Examine the maximum depth of these warmer conditions.
-range(terra::values(warm[["depth_max"]]),  na.rm = TRUE)
-```
-
-The resulting `SpatEnvelope` contains two raster
-layers: `depth_min` and `depth_max`.
-
-For each geographical cell, these layers describe
-the shallowest and deepest sampled depth levels
-where temperature exceeds 20 °C within our species'
-potential distribution.
-
-Notice that we are no longer representing temperature
-values at individual depth levels. Instead, we are
-summarising the vertical extent of the selected
-environmental condition.
-
-Let's visualise the resulting `SpatEnvelope` to see how
-the vertical extent of warmer conditions varies
-across our species' potential distribution.
-
-```{r warm-envelope-plot, fig.width=9, fig.height=5, out.width='100%'}
-terra::plot(warm,
-  main = c("Minimum depth (m)", "Maximum depth (m)"),
-  xlab = "Longitude",  ylab = "Latitude")
-```
-
-The first map represents the shallowest
-depth level satisfying our temperature
-condition, while the second represents
-the deepest. Together, they define the vertical envelope
-of warmer conditions within our species'
-potential distribution.
-
-
-![](figures/VoxelConstructionFromTemp.png){width=100%}
-**Figure 4.** Conceptual representation of the identification of warmer waters (>20 °C) within a species' potential three-dimensional distribution. **(1)** Temperature at five predefined depth levels. **(2)** Minimum and maximum depths at which temperature exceeds 20 °C, summarised as a `SpatEnvelope`. **(3)** Three-dimensional representation of the selected voxels. **(4)** Illustrative vertical temperature profiles showing how the depth range satisfying the threshold varies between locations. This figure is schematic and does not represent the exact numerical outputs of the tutorial.
-
-
-### 6.2. Understanding the limitations of this conversion
-
-There is one important difference between
-`SpatVoxel` and `SpatEnvelope`. A `SpatVoxel` can represent separate occupied
-depth levels, including gaps between them.
-In contrast, a `SpatEnvelope` stores a single
-continuous depth interval for each geographical
-cell. Consequently, converting a `SpatVoxel` into
-a `SpatEnvelope` can result in a loss of information.
-
-For example, imagine that a geographical cell
-satisfies our temperature condition at 0 m and
-200 m, but not at 100 m. The resulting `SpatEnvelope` would store a
-continuous interval from 0 to 200 m, even though
-the condition was not satisfied at every
-intermediate depth (still comes back as `[0, 200]`).
-
-Additionally, the envelope records the original
-depth levels rather than the intervals represented
-by those levels. This means that converting
-the resulting envelope back into a voxel may
-not reproduce the original data exactly.
-
-**If preserving individual depth levels or gaps
-between them is important for your analysis,
-keep your results as a `SpatVoxel`.**
-
 ## Summary
 
 These are the lines that do the analysis, once the data is ready:
@@ -576,6 +483,8 @@ three steps stay the same.
 
 - [Reading ocean data from a netCDF file](reading-ocean-data.html): how to use
   temperatures from a file instead of made-up ones.
+- [Finding the depths where conditions are suitable](suitable-depths.html): the
+  opposite question, such as where the water is above 20 °C.
 - [Depth levels and the slabs they stand for](depth-levels.html): which depth
   levels count as inside a 3D range.
 - [Environmental values inside points, buffers, tracks and areas](workflow-values-in-shapes.html):

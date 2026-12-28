@@ -1,0 +1,204 @@
+---
+title: "Finding the depths where conditions are suitable"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Finding the depths where conditions are suitable}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  eval = TRUE
+)
+```
+
+[Getting started with ocean3d](ocean3d.html) finds the temperatures inside a
+species' 3D range. This tutorial turns the question around: **at which depths is
+the water warm enough?**
+
+The answer is an envelope: a minimum and maximum depth for each cell of the map.
+At the end, we use it to find how much of a fishery is in warm water.
+
+## Make the data
+
+We use the made-up temperatures, seafloor and species from "Getting started".
+This code repeats its Steps 1 to 4:
+
+```{r data}
+library(ocean3d)
+
+# The grid and the seafloor, from 20 m deep in the north to 900 m in the south.
+grid <- terra::rast(nrows = 20, ncols = 20, xmin = 0, xmax = 20,
+                    ymin = 0, ymax = 20, crs = "EPSG:4326")
+seafloor <- terra::rast(grid)
+terra::values(seafloor) <- rep(seq(20, 900, length.out = 20), each = 20)
+
+# Temperatures at five depth levels, as a voxel.
+surface <- 26 - 0.4 * terra::init(grid, "y")
+temperature <- as_voxel(
+  c(surface, surface - 1.5, surface - 3, surface - 6, surface - 15),
+  depths = c(0, 50, 100, 200, 500),
+  varname = "temp"
+)
+
+# The species' 3D range, and the temperatures inside it.
+poly <- terra::vect("POLYGON ((4 2, 16 2, 16 18, 4 18, 4 2))",
+                    crs = "EPSG:4326")
+range_env <- vect_to_envelope(poly, grid, depth_min = 0,
+                              depth_max = list(600, seafloor))
+in_range <- terra::mask(temperature, range_env)
+```
+
+## Find the warm depths
+
+Say that the species needs water above 20 °C. We write this condition as a small
+function, which `voxel_to_envelope()` applies to every temperature `x`:
+
+```{r warm}
+warm <- voxel_to_envelope(in_range, fun = function(x) x > 20)
+warm
+```
+
+In each cell, `depth_min` is the shallowest depth level above 20 °C, and
+`depth_max` the deepest. Cells with no warm level are `NA`, and are white on the
+map:
+
+```{r warm-plot, fig.width=9, fig.height=5, out.width='100%'}
+terra::plot(warm,
+            main = c("Shallowest warm level (m)", "Deepest warm level (m)"),
+            xlab = "Longitude", ylab = "Latitude",
+            mar = c(4, 4, 2, 5))
+```
+
+*The warm depths of the made-up species' 3D range.*
+
+The surface is warm in most of the 3D range. Warm water reaches deeper in the
+south, where the made-up temperatures are higher.
+
+To see where these numbers come from, look at one cell:
+
+```{r one-cell}
+one_cell <- cbind(10.5, 8.5)  # longitude and latitude
+
+cell_temp <- unlist(terra::extract(in_range, one_cell))
+cell_temp
+```
+
+```{r one-cell-plot, fig.width=6, fig.height=5}
+plot(
+  cell_temp, depths(in_range),
+  pch = 19, col = ifelse(cell_temp > 20, "red", "grey50"),
+  ylim = c(500, 0),  # reversed, so that depth increases downwards
+  xlab = "Temperature (°C)", ylab = "Depth (m)",
+  main = "Temperature in one cell"
+)
+abline(v = 20, lty = 2)  # the 20 °C limit
+```
+
+*The made-up temperatures in one cell. Red points are above 20 °C (dashed line).*
+
+The levels at 0 m and 50 m are warm, so the envelope goes from 0 to 50 m here:
+
+```{r one-cell-warm}
+terra::extract(warm, one_cell)
+```
+
+## Include the water around each level
+
+Each depth level stands for a slab of water. The 50 m level stands for the water
+from 25 to 75 m, but the envelope stops at 50 m. In cells where only the surface
+level is warm, it goes from 0 to 0 m, so it holds no water at all.
+
+This happens because our voxel doesn't store its slabs. To include them, add them
+to the voxel first. These are the slabs that "Getting started" uses:
+
+```{r slabs}
+slabs <- cbind(
+  top    = c(0, 25, 75, 150, 350),
+  bottom = c(25, 75, 150, 350, 500)
+)
+in_range_slabs <- as_voxel(in_range, depth_bounds = slabs)
+
+warm_slabs <- voxel_to_envelope(in_range_slabs, fun = function(x) x > 20)
+terra::extract(warm_slabs, one_cell)
+```
+
+The envelope now goes down to 75 m, the bottom of the 50 m slab. This makes a
+large difference to the volume of warm water, in km³:
+
+```{r volumes}
+volume(warm)
+volume(warm_slabs)
+```
+
+Use the version with slabs to measure volumes or overlaps. A voxel read from a
+file with `as_proxy()` already stores its slabs, so you can skip this step
+([Reading ocean data from a netCDF file](reading-ocean-data.html)).
+
+With slabs, an envelope can reach below the seafloor.
+`intersect_3d(warm_slabs, range_env)` cuts it off there.
+
+## Watch out for gaps
+
+An envelope has only one depth range per cell, so it can't store a gap. Here is
+one cell where a cold layer lies between two warm ones:
+
+```{r gap}
+column <- terra::rast(nrows = 1, ncols = 1, nlyrs = 3,
+                      vals = c(22, 18, 21))
+gap <- as_voxel(column, depths = c(0, 100, 200), varname = "temp")
+
+terra::values(voxel_to_envelope(gap, fun = function(x) x > 20))
+```
+
+The envelope goes from 0 to 200 m, although the water at 100 m is only 18 °C. If
+gaps matter, use `occupied()` with the same condition. It returns a voxel that
+marks each level separately:
+
+```{r gap-voxel}
+terra::values(occupied(gap, fun = function(x) x > 20))
+```
+
+## Use the result: how much of a fishery is in warm water?
+
+A made-up fishery uses nets from the surface down to 100 m, or to the seafloor:
+
+```{r fishery}
+fishing_area <- terra::vect("POLYGON ((10 6, 19 6, 19 14, 10 14, 10 6))",
+                            crs = "EPSG:4326")
+fishery <- vect_to_envelope(fishing_area, grid, depth_min = 0,
+                            depth_max = list(100, seafloor))
+```
+
+`intersect_3d()` finds the water that the fishery shares with the warm part of
+the species' 3D range:
+
+```{r shared}
+shared <- intersect_3d(fishery, warm_slabs)
+
+volume(shared) / volume(fishery)
+```
+
+About 40% of the fished water is in the warm part of the 3D range. The rest is
+outside the species' range, or no warmer than 20 °C.
+
+```{r shared-plot, fig.width=6, fig.height=5}
+terra::plot(shared[["depth_max"]],
+            main = "Deepest shared water (m)",
+            xlab = "Longitude", ylab = "Latitude",
+            ext = terra::ext(grid), mar = c(4, 4, 2, 5))
+terra::lines(poly, col = "red", lwd = 2)
+terra::lines(fishing_area, col = "blue", lwd = 2)
+```
+
+*The water shared by the made-up fishery (blue outline) and the warm part of the
+species' 3D range (red outline).*
+
+## Next steps
+
+- [Depth levels and the slabs they stand for](depth-levels.html)
+- [3D Volume Overlap Between Species and Fisheries](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/bangladesh-fisheries-3d-overlap.html):
+  overlaps measured with real data.

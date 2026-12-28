@@ -531,6 +531,10 @@ an exact match and stop otherwise. For the old behaviour, pass
   netCDF file as a voxel with `as_proxy()`, `crop()` and `as_voxel()`, and on
   how the voxel's depth edges affect volume-weighted results.
 
+* New vignette, `vignette("suitable-depths")` (#223), on finding the depths
+  where a condition is met, such as water above 20 °C, with
+  `voxel_to_envelope()`, and on what the resulting envelope leaves out.
+
 * New article, `vignette("workflow-values-in-shapes")` (#105, #115, #116), on
   getting environmental values inside points, buffers, tracks and areas with
   the build, intersect and summarise steps. Its track section samples a route
