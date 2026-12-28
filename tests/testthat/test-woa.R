@@ -1,14 +1,23 @@
-test_that("woa_cache_dir returns a writable path", {
+test_that("woa_cache_dir returns the same writable path on each call", {
+  # A temporary folder, so that the user's own cache isn't touched.
+  old <- Sys.getenv("R_USER_CACHE_DIR", unset = NA)
+  on.exit({
+    if (is.na(old)) {
+      Sys.unsetenv("R_USER_CACHE_DIR")
+    } else {
+      Sys.setenv(R_USER_CACHE_DIR = old)
+    }
+  })
+  root <- tempfile("cache_")
+  Sys.setenv(R_USER_CACHE_DIR = root)
+
   path <- woa_cache_dir()
+  expect_true(startsWith(path, root))
   expect_true(dir.exists(path))
   test_file <- file.path(path, ".write_test")
   writeLines("ok", test_file)
   expect_true(file.exists(test_file))
-  unlink(test_file)
-})
-
-test_that("woa_cache_dir is stable across calls", {
-  expect_identical(woa_cache_dir(), woa_cache_dir())
+  expect_identical(woa_cache_dir(), path)
 })
 
 test_that("woa_download errors on an unknown variable, resolution or period", {
@@ -17,6 +26,10 @@ test_that("woa_download errors on an unknown variable, resolution or period", {
     list(label = "unknown variable",
          args = list("nonsense_variable", period = "annual"),
          pattern = "Unknown variable"),
+    # NCEI has no WOA 2023 density files (#217).
+    list(label = "density",
+         args = list("density"),
+         pattern = "Unknown variable 'density'. Supported: temperature"),
     list(label = "unknown resolution",
          args = list("temperature", resolution = "7"),
          pattern = "Unknown resolution"),
@@ -132,12 +145,10 @@ test_that("woa_download builds the NCEI URL for each resolution", {
 })
 
 test_that("each variable has its own local file when case is ignored", {
-  # Silicate and density (`i` and `I`) only clash with the same decade.
   log <- local_mocked_woa()
   tmp <- tempfile("woa_")
   paths <- vapply(.woa_variables()$name, woa_download, character(1),
-                  resolution = "1", decade = "all", output_dir = tmp,
-                  quiet = TRUE)
+                  resolution = "1", output_dir = tmp, quiet = TRUE)
   expect_identical(anyDuplicated(tolower(paths)), 0L)
   expect_length(log$urls, length(paths))
 
