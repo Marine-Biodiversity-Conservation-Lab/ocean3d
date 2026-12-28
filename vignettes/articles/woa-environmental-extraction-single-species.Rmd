@@ -115,8 +115,8 @@ Fetching by `species_names` returns this species' assessment only.
 `fill_missing_depths()` swaps upper and lower limits that were entered the
 wrong way round, and fills missing limits with the genus mean. With one
 species in the table there is no genus mean to fill from, so a species
-missing either depth limit is dropped, and the article stops. Set the limits
-by hand in that case.
+missing either depth limit is dropped and `sp_depths` is empty. Enter the
+limits by hand in that case, as shown below.
 
 ```{r fetch-depths}
 api_key <- Sys.getenv("IUCN_REDLIST_KEY")
@@ -136,10 +136,6 @@ depth_table_complete <- depth_table |>
 
 # Get the Orectolobus halei depth range
 sp_depths <- filter(depth_table_complete, scientific_name == sp_name)
-if (nrow(sp_depths) != 1) {
-  stop(sp_name, " has no complete depth limits in its IUCN assessment; ",
-       "set them by hand.")
-}
 sp_id <- sp_depths$sis_id
 sp_depths[c("scientific_name", "sis_id", "upper_depth", "lower_depth")]
 ```
