@@ -10,7 +10,7 @@ body:
         An article covers a particular study, species or data source, or
         explains a function using real data. If you aren't sure, see
         [Vignette or article?](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/main/CONTRIBUTING.md#vignette-or-article)
-        Branch as `vignette/<issue-number>-<slug>`.
+        Branch as `<issue-number>-<slug>`.
 
   - type: dropdown
     id: kind
