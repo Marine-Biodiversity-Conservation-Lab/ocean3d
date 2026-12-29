@@ -26,7 +26,13 @@ At the end, we use it to find how much of a fishery overlaps this warm part of t
 ## Make the data
 
 We use the made-up temperatures, seafloor and species from "Getting started".
-This code repeats its Steps 1 to 4:
+This code repeats its Steps 1 to 4, with one addition: the slabs.
+
+Each depth level stands for a slab of water, as "Getting started" explains. For
+example, the 50 m level stands for the water from 25 to 75 m. Here, we store the
+top and bottom of each slab in the voxel with `depth_bounds`. A voxel read from a
+file with `as_proxy()` already has them
+([Reading ocean data from a netCDF file](reading-ocean-data.html)).
 
 ```{r data}
 library(ocean3d)
@@ -37,12 +43,19 @@ grid <- terra::rast(nrows = 20, ncols = 20, xmin = 0, xmax = 20,
 seafloor <- terra::rast(grid)
 terra::values(seafloor) <- rep(seq(20, 900, length.out = 20), each = 20)
 
+# The slab of water that each depth level stands for.
+slabs <- cbind(
+  top    = c(0, 25, 75, 150, 350),
+  bottom = c(25, 75, 150, 350, 500)
+)
+
 # Temperatures at five depth levels, as a voxel.
 surface <- 26 - 0.4 * terra::init(grid, "y")
 temperature <- as_voxel(
   c(surface, surface - 1.5, surface - 3, surface - 6, surface - 15),
   depths = c(0, 50, 100, 200, 500),
-  varname = "temp"
+  varname = "temp",
+  depth_bounds = slabs
 )
 
 # The species' 3D range, and the temperatures inside it.
@@ -63,9 +76,9 @@ warm <- voxel_to_envelope(in_range, fun = function(x) x > 20)
 warm
 ```
 
-In each cell, `depth_min` is the shallowest depth level above 20 °C, and
-`depth_max` the deepest. Cells outside the 3D range, or with no warm level, are
-`NA`.
+In each cell, `depth_min` is the top of the shallowest slab above 20 °C, and
+`depth_max` the bottom of the deepest. Cells outside the 3D range, or with no warm
+level, are `NA`.
 
 Here, `depth_min` is 0 m in every cell with a warm level: the warm water always
 starts at the surface. So we only map `depth_max`:
@@ -79,8 +92,8 @@ terra::plot(warm[["depth_max"]],
 terra::lines(poly, col = "red", lwd = 2)
 ```
 
-*The deepest level above 20 °C in each cell. The red outline is the species'
-range; inside it, white cells have no level above 20 °C.*
+*The bottom of the deepest slab above 20 °C in each cell. The red outline is the
+species' range; inside it, white cells have no level above 20 °C.*
 
 Warm water reaches deeper in the south, where the made-up temperatures are higher.
 In the far north of the range, even the surface is no warmer than 20 °C.
@@ -107,46 +120,25 @@ abline(v = 20, lty = 2)  # the 20 °C limit
 
 *The made-up temperatures in one cell. Red points are above 20 °C (dashed line).*
 
-The levels at 0 m and 50 m are warm, so the envelope goes from 0 to 50 m here:
+The levels at 0 m and 50 m are warm. The slab of the 50 m level ends at 75 m, so
+the envelope goes from 0 to 75 m here:
 
 ```{r one-cell-warm}
 terra::extract(warm, one_cell)
 ```
 
-## Include the water around each level
+`volume()` gives the volume of all the warm water, about 169,000 km³:
 
-Each depth level stands for a slab of water. The 50 m level stands for the water
-from 25 to 75 m, but the envelope stops at 50 m. In cells where only the surface
-level is warm, it goes from 0 to 0 m, so it holds no water at all.
-
-This happens because our voxel doesn't store its slabs. To include them, add them
-to the voxel first. These are the slabs that "Getting started" uses:
-
-```{r slabs}
-slabs <- cbind(
-  top    = c(0, 25, 75, 150, 350),
-  bottom = c(25, 75, 150, 350, 500)
-)
-in_range_slabs <- as_voxel(in_range, depth_bounds = slabs)
-
-warm_slabs <- voxel_to_envelope(in_range_slabs, fun = function(x) x > 20)
-terra::extract(warm_slabs, one_cell)
-```
-
-The envelope now goes down to 75 m, the bottom of the 50 m slab. The volume of warm
-water rises from about 103,000 km³ to 169,000 km³:
-
-```{r volumes}
+```{r volume}
 volume(warm)
-volume(warm_slabs)
 ```
 
-Use the version with slabs to measure volumes or overlaps. A voxel read from a
-file with `as_proxy()` already stores its slabs, so you can skip this step
-([Reading ocean data from a netCDF file](reading-ocean-data.html)).
+Two things to check with your own data:
 
-With slabs, an envelope can reach below the seafloor. It doesn't here, but with
-your own data, `intersect_3d(warm_slabs, range_env)` cuts it off at the seafloor.
+- **Slabs:** if your voxel doesn't store them, the envelope stops at the depth
+  levels themselves, here 50 m instead of 75 m, and the volume is too small.
+- **Seafloor:** a slab can reach below the seafloor. It doesn't here, but
+  `intersect_3d(warm, range_env)` cuts the envelope off at the seafloor.
 
 ## Watch out for gaps
 
@@ -161,9 +153,10 @@ gap <- as_voxel(column, depths = c(0, 100, 200), varname = "temp")
 terra::values(voxel_to_envelope(gap, fun = function(x) x > 20))
 ```
 
-The envelope goes from 0 to 200 m, although the water at 100 m is only 18 °C. If
-gaps matter, use `occupied()` with the same condition. It returns a voxel with `1` at
-each warm level, and `NA` at the others:
+This small voxel doesn't store slabs, so the envelope goes from the 0 m level to the
+200 m level, although the water at 100 m is only 18 °C. If gaps matter,
+use `occupied()` with the same condition. It returns a voxel with `1` at each warm
+level, and `NA` at the others:
 
 ```{r gap-voxel}
 terra::values(occupied(gap, fun = function(x) x > 20))
@@ -184,7 +177,7 @@ fishery <- vect_to_envelope(fishing_area, grid, depth_min = 0,
 the species' 3D range:
 
 ```{r shared}
-shared <- intersect_3d(fishery, warm_slabs)
+shared <- intersect_3d(fishery, warm)
 
 volume(shared) / volume(fishery)
 ```
