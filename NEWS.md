@@ -531,6 +531,9 @@ an exact match and stop otherwise. For the old behaviour, pass
   the build, intersect and summarise steps, using `mask()` and `summarise_3d()`
   (#221). Two of its parts are now the vignettes below.
 
+* The vignettes are now numbered, Part 1 to Part 5, in the order we suggest
+  reading them (#221).
+
 * New vignette, `vignette("reading-ocean-data")` (#221), on reading part of a
   netCDF file as a voxel with `as_proxy()`, `crop()` and `as_voxel()`, and on
   how the voxel's depth edges affect volume-weighted results.

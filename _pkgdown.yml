@@ -77,21 +77,27 @@ reference:
   - rast-SpatProxy
 
 articles:
+- title: Learn ocean3d
+  navbar: Learn ocean3d
+  desc: >
+    Tutorials on how the package works, with small made-up data. Start with
+    Part 1; the others build on it.
+  contents:
+  - ocean3d
+  - depth-levels
+  - reading-ocean-data
+  - suitable-depths
+  - workflow-values-in-shapes
 - title: Environmental data extraction
-  navbar: ~
+  navbar: Environmental data extraction
   contents:
   - articles/extracting-environmental-data-at-points
   - articles/extracting-and-weighting-buffer-data
   - articles/extracting-environmental-data-along-tracks
-  - workflow-values-in-shapes
 - title: Other articles
-  navbar: ~
+  navbar: Other articles
   contents:
-  - ocean3d
-  - reading-ocean-data
-  - suitable-depths
   - articles/bangladesh-fisheries-3d-overlap
-  - depth-levels
   - articles/gfw-fishing-effort-3d
   - articles/working-with-woa
   - articles/woa-environmental-extraction-single-species

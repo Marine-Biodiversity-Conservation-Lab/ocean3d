@@ -1,8 +1,8 @@
 ---
-title: "Environmental values inside points, buffers, tracks and areas"
+title: "Part 5: Environmental values inside points, buffers, tracks and areas"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Environmental values inside points, buffers, tracks and areas}
+  %\VignetteIndexEntry{Part 5: Environmental values inside points, buffers, tracks and areas}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -15,7 +15,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-This article shows how to get environmental values inside 3D shapes, such as
+This tutorial shows how to get environmental values inside 3D shapes, such as
 tag detections, buffers around them, a tag's track, or a protected area down to
 a set depth.
 Each example uses the same three steps:
@@ -405,3 +405,8 @@ table, which you can then join back to the observations by ID. In the result,
 results <- do.call(rbind, buffer_rows)
 merge(obs, results, by.x = "tag", by.y = "feature_id")
 ```
+
+## Next steps
+
+This is the last of the five tutorials. For examples with real data, see the
+[articles on the website](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/).

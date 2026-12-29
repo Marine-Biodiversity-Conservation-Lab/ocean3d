@@ -337,6 +337,11 @@ If you're still not sure, start with an article. It can become a vignette later.
   such as installing the package.
 - Create the data in the code, and keep it small enough to build in seconds.
 - Use only packages listed in `DESCRIPTION` under `Imports` or `Suggests`.
+- Give it a part number in the title and in `VignetteIndexEntry`, such as "Part 6:
+  ...", and add it in that order under "Learn ocean3d" in `_pkgdown.yml`. Link to it
+  from the part before it and from "Next steps" in "Getting started". If it belongs
+  between two parts, renumber the later ones, but don't put the number in file
+  names, so that links keep working.
 
 **Writing an article**
 

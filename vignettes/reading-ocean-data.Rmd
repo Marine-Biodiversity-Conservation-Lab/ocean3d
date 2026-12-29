@@ -1,8 +1,8 @@
 ---
-title: "Reading ocean data from a netCDF file"
+title: "Part 3: Reading ocean data from a netCDF file"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Reading ocean data from a netCDF file}
+  %\VignetteIndexEntry{Part 3: Reading ocean data from a netCDF file}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -187,9 +187,7 @@ its own slabs, which can differ from the file's.
 
 ## Next steps
 
-- [Depth levels and the slabs they stand for](depth-levels.html): more on slabs,
-  and how to set the edges yourself.
+- [Part 4: Finding the depths where conditions are suitable](suitable-depths.html):
+  where the water is above 20 °C, for example, and how much of a fishery is there.
 - [Working with World Ocean Atlas data](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/working-with-woa.html):
   the same steps with real files, from the download onwards.
-- [Environmental values inside points, buffers, tracks and areas](workflow-values-in-shapes.html):
-  reading the dates that match your observations.
