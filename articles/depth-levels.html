@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Depth levels and the slabs they stand for • ocean3d</title>
+<title>Part 2: Understanding depth levels • ocean3d</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Depth levels and the slabs they stand for">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Part 2: Understanding depth levels">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -33,12 +33,20 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/extracting-environmental-data-at-points.html">Extracting environmental data at observation points</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Learn ocean3d (Part 1 is under "Get started")</h6></li>
+    <li><a class="dropdown-item" href="../articles/depth-levels.html">Part 2: Understanding depth levels</a></li>
+    <li><a class="dropdown-item" href="../articles/reading-ocean-data.html">Part 3: Reading ocean data from a netCDF file</a></li>
+    <li><a class="dropdown-item" href="../articles/suitable-depths.html">Part 4: Finding the depths where conditions are suitable</a></li>
+    <li><a class="dropdown-item" href="../articles/workflow-values-in-shapes.html">Part 5: Environmental values inside points, buffers, tracks and areas</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Environmental data extraction</h6></li>
+    <li><a class="dropdown-item" href="../articles/extracting-environmental-data-at-points.html">Extracting environmental data at observation points</a></li>
     <li><a class="dropdown-item" href="../articles/extracting-and-weighting-buffer-data.html">Extracting environmental data around observation points</a></li>
     <li><a class="dropdown-item" href="../articles/extracting-environmental-data-along-tracks.html">Extracting environmental data along tracks</a></li>
-    <li><a class="dropdown-item" href="../articles/workflow-values-in-shapes.html">Environmental values inside points, buffers, tracks and areas</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Other articles</h6></li>
     <li><a class="dropdown-item" href="../articles/bangladesh-fisheries-3d-overlap.html">3D Volume Overlap Between Species and Fisheries</a></li>
-    <li><a class="dropdown-item" href="../articles/depth-levels.html">Depth levels and the slabs they stand for</a></li>
     <li><a class="dropdown-item" href="../articles/gfw-fishing-effort-3d.html">Depth-Stratified Fishing Effort from Global Fishing Watch</a></li>
     <li><a class="dropdown-item" href="../articles/working-with-woa.html">Working with World Ocean Atlas data</a></li>
     <li><a class="dropdown-item" href="../articles/woa-environmental-extraction-single-species.html">Extracting 3D Temperature Data for a Single Species</a></li>
@@ -64,7 +72,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Depth levels and the slabs they stand for</h1>
+      <h1>Part 2: Understanding depth levels</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/main/vignettes/depth-levels.Rmd" class="external-link"><code>vignettes/depth-levels.Rmd</code></a></small>
@@ -80,7 +88,9 @@ levels, such as the World Ocean Atlas standard depths. A
 between the two with <code><a href="../reference/envelope_to_voxel.html">envelope_to_voxel()</a></code>, or combining them
 with <code><a href="https://rspatial.github.io/terra/reference/mask.html" class="external-link">terra::mask()</a></code>, <code><a href="../reference/intersect_3d.html">intersect_3d()</a></code>,
 <code><a href="../reference/intersects_3d.html">intersects_3d()</a></code> or <code><a href="../reference/volume.html">volume()</a></code>, needs a rule for
-which levels an interval occupies. This article sets out that rule.</p>
+which levels an interval occupies. This tutorial sets out that rule.</p>
+<p>Each depth level stands for a layer of water, which we call a
+<strong>slab</strong>.</p>
 <p>The examples use a two-cell footprint, so every result can be printed
 in full.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
@@ -138,10 +148,10 @@ themselves and for their voxels, which land on disjoint levels:</p>
 <span><span class="co">#&gt; [2,]      FALSE</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="where-the-slab-edges-fall-bounds">Where the slab edges fall: <code>bounds</code><a class="anchor" aria-label="anchor" href="#where-the-slab-edges-fall-bounds"></a>
+<h2 id="choosing-where-each-layer-starts-and-ends">Choosing where each layer starts and ends<a class="anchor" aria-label="anchor" href="#choosing-where-each-layer-starts-and-ends"></a>
 </h2>
-<p>Where the slab edges fall is a property of the dataset the levels
-came from, so <code>bounds</code> selects the convention:</p>
+<p>Where each slab starts and ends depends on the dataset the levels
+came from. Set it with the <code>bounds</code> argument:</p>
 <ul>
 <li>
 <code>"midpoint"</code> (the default) puts the edges halfway between
@@ -203,6 +213,16 @@ above then use these edges and ignore <code>bounds</code>, and
 <p>Here the 0 m level’s slab runs to 65 m, so <code>[60, 70]</code>
 occupies both the 0 m and the 100 m levels, where
 <code>"midpoint"</code> gave only the 100 m level.</p>
+</div>
+<div class="section level2">
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
+</h2>
+<ul>
+<li>
+<a href="reading-ocean-data.html">Part 3: Reading ocean data from a
+netCDF file</a>: how to read part of a file as a voxel, and how its
+slabs can change your results.</li>
+</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

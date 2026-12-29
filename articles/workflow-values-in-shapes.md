@@ -1,6 +1,6 @@
-# Environmental values inside points, buffers, tracks and areas
+# Part 5: Environmental values inside points, buffers, tracks and areas
 
-This article shows how to get environmental values inside 3D shapes,
+This tutorial shows how to get environmental values inside 3D shapes,
 such as tag detections, buffers around them, a tag’s track, or a
 protected area down to a set depth. Each example uses the same three
 steps:
@@ -66,7 +66,7 @@ only the cells and time steps it needs, at every depth level.
 proxy <- as_proxy(path)
 proxy
 #> class      : SpatProxy
-#> source     : file225f66684ec4.nc
+#> source     : file25ec2c2ade7e.nc
 #> variable   : temp (degC)
 #> dimensions : 20 x 20 x 6 x 5 (lon x lat x depth x time)
 #> lon        : 150.025 to 150.975, 20 cells, edges inferred
@@ -566,3 +566,9 @@ merge(obs, results, by.x = "tag", by.y = "feature_id")
 #> 7   C 150.80 -20.82   140 2020-03-04 2020-03-04 18.52145 3.1053138 12
 #> 8   C 150.80 -20.82   140 2020-03-04 2020-03-05 18.72145 3.1053138 12
 ```
+
+## Next steps
+
+This is the last of the five tutorials. For examples with real data, see
+the [articles on the
+website](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/).

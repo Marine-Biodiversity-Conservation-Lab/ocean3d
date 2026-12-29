@@ -197,8 +197,8 @@ stands for, and its CRS (EPSG:4326). Because it has depth bounds, the
 [`mask()`](https://rspatial.github.io/terra/reference/mask.html) and the
 other 3D functions doesn’t apply to it. WOA’s bounds are halfway between
 its levels, which is what their default, `bounds = "midpoint"`, gives
-anyway (see [Depth levels and the slabs they stand
-for](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/depth-levels.md)).
+anyway (see [Understanding depth
+levels](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/depth-levels.md)).
 
 ## Compare statistical fields
 

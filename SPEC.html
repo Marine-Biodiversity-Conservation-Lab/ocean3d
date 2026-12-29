@@ -19,12 +19,20 @@
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="articles/extracting-environmental-data-at-points.html">Extracting environmental data at observation points</a></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Learn ocean3d (Part 1 is under "Get started")</h6></li>
+    <li><a class="dropdown-item" href="articles/depth-levels.html">Part 2: Understanding depth levels</a></li>
+    <li><a class="dropdown-item" href="articles/reading-ocean-data.html">Part 3: Reading ocean data from a netCDF file</a></li>
+    <li><a class="dropdown-item" href="articles/suitable-depths.html">Part 4: Finding the depths where conditions are suitable</a></li>
+    <li><a class="dropdown-item" href="articles/workflow-values-in-shapes.html">Part 5: Environmental values inside points, buffers, tracks and areas</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Environmental data extraction</h6></li>
+    <li><a class="dropdown-item" href="articles/extracting-environmental-data-at-points.html">Extracting environmental data at observation points</a></li>
     <li><a class="dropdown-item" href="articles/extracting-and-weighting-buffer-data.html">Extracting environmental data around observation points</a></li>
     <li><a class="dropdown-item" href="articles/extracting-environmental-data-along-tracks.html">Extracting environmental data along tracks</a></li>
-    <li><a class="dropdown-item" href="articles/workflow-values-in-shapes.html">Environmental values inside points, buffers, tracks and areas</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Other articles</h6></li>
     <li><a class="dropdown-item" href="articles/bangladesh-fisheries-3d-overlap.html">3D Volume Overlap Between Species and Fisheries</a></li>
-    <li><a class="dropdown-item" href="articles/depth-levels.html">Depth levels and the slabs they stand for</a></li>
     <li><a class="dropdown-item" href="articles/gfw-fishing-effort-3d.html">Depth-Stratified Fishing Effort from Global Fishing Watch</a></li>
     <li><a class="dropdown-item" href="articles/working-with-woa.html">Working with World Ocean Atlas data</a></li>
     <li><a class="dropdown-item" href="articles/woa-environmental-extraction-single-species.html">Extracting 3D Temperature Data for a Single Species</a></li>
@@ -95,7 +103,7 @@
 <code><a href="reference/volume.html">volume()</a></code> (total, per cell, or per cell and depth level with <code>volume(x, per_cell = TRUE, per_level = TRUE)</code>; total only for <code>SpatVector3D</code> polygons), <code><a href="reference/summarise_3d.html">summarise_3d()</a></code> for statistics on the values in a voxel, such as one masked to a shape</td>
 <td></td>
 </tr></tbody></table><p>New functions were added alongside the existing ones, and the intersect functions gained methods for <code>SpatVector3D</code>. Some functions from before the core object were removed, such as <code>woa_load_nc()</code>, whose job <code><a href="reference/as_proxy.html">as_proxy()</a></code> and <code><a href="reference/as_voxel.html">as_voxel()</a></code> now do for any netCDF file (#157); NEWS.md lists each removal under “Breaking changes”. Voxels store depth in <code><a href="https://rspatial.github.io/terra/reference/depth.html" class="external-link">terra::depth()</a></code> rather than in layer names (see <a href="#direction-a-hybrid">Direction</a>).</p>
-<p>The Getting Started vignette follows the three steps: it builds a species’ 3D range with <code><a href="reference/vect_to_envelope.html">vect_to_envelope()</a></code>, keeps the temperatures inside it with <code>mask()</code>, and summarises them per depth with <code><a href="https://rspatial.github.io/terra/reference/global.html" class="external-link">terra::global()</a></code>.</p>
+<p>The Getting Started vignette follows the three steps: it builds a species’ 3D range with <code><a href="reference/vect_to_envelope.html">vect_to_envelope()</a></code>, keeps the temperatures inside it with <code>mask()</code>, and summarises them, over the whole range and per depth level, with <code><a href="reference/summarise_3d.html">summarise_3d()</a></code>.</p>
 <p>Rules:</p>
 <ul><li>The functions for each step are exported, so users can stop after any step, inspect the result, or use their own shapes or statistics.</li>
 <li>Arguments with the same meaning have the same name and default in every step, and input checks are shared (#116).</li>

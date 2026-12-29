@@ -1,4 +1,4 @@
-# Depth levels and the slabs they stand for
+# Part 2: Understanding depth levels
 
 A `SpatVoxel` samples the water column at a set of depth levels, such as
 the World Ocean Atlas standard depths. A `SpatEnvelope` stores a
@@ -11,8 +11,10 @@ or combining them with
 [`intersects_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/intersects_3d.md)
 or
 [`volume()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/volume.md),
-needs a rule for which levels an interval occupies. This article sets
+needs a rule for which levels an interval occupies. This tutorial sets
 out that rule.
+
+Each depth level stands for a layer of water, which we call a **slab**.
 
 The examples use a two-cell footprint, so every result can be printed in
 full.
@@ -81,10 +83,10 @@ terra::values(intersects_3d(
 #> [2,]      FALSE
 ```
 
-## Where the slab edges fall: `bounds`
+## Choosing where each layer starts and ends
 
-Where the slab edges fall is a property of the dataset the levels came
-from, so `bounds` selects the convention:
+Where each slab starts and ends depends on the dataset the levels came
+from. Set it with the `bounds` argument:
 
 - `"midpoint"` (the default) puts the edges halfway between neighbouring
   levels. This matches World Ocean Atlas levels. It is close for model
@@ -163,3 +165,10 @@ depth_bounds(v)
 
 Here the 0 m level’s slab runs to 65 m, so `[60, 70]` occupies both the
 0 m and the 100 m levels, where `"midpoint"` gave only the 100 m level.
+
+## Next steps
+
+- [Part 3: Reading ocean data from a netCDF
+  file](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/reading-ocean-data.md):
+  how to read part of a file as a voxel, and how its slabs can change
+  your results.

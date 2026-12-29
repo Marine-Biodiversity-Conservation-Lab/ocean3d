@@ -89,9 +89,9 @@ rather than in layer names (see [Direction](#direction-a-hybrid)).
 The Getting Started vignette follows the three steps: it builds a
 species’ 3D range with
 [`vect_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/vect_to_envelope.md),
-keeps the temperatures inside it with `mask()`, and summarises them per
-depth with
-[`terra::global()`](https://rspatial.github.io/terra/reference/global.html).
+keeps the temperatures inside it with `mask()`, and summarises them,
+over the whole range and per depth level, with
+[`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md).
 
 Rules:
 

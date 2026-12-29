@@ -9,10 +9,12 @@ articles:
   articles/extracting-environmental-data-at-points: extracting-environmental-data-at-points.html
   articles/gfw-fishing-effort-3d: gfw-fishing-effort-3d.html
   ocean3d: ocean3d.html
+  reading-ocean-data: reading-ocean-data.html
+  suitable-depths: suitable-depths.html
   articles/woa-environmental-extraction-single-species: woa-environmental-extraction-single-species.html
   workflow-values-in-shapes: workflow-values-in-shapes.html
   articles/working-with-woa: working-with-woa.html
-last_built: 2026-12-28T09:31Z
+last_built: 2026-12-29T15:13Z
 urls:
   reference: https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference
   article: https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles

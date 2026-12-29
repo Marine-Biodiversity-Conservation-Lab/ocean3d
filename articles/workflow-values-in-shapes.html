@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Environmental values inside points, buffers, tracks and areas • ocean3d</title>
+<title>Part 5: Environmental values inside points, buffers, tracks and areas • ocean3d</title>
 <script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Environmental values inside points, buffers, tracks and areas">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Part 5: Environmental values inside points, buffers, tracks and areas">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -33,12 +33,20 @@
 <li class="active nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/extracting-environmental-data-at-points.html">Extracting environmental data at observation points</a></li>
+<li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Learn ocean3d (Part 1 is under "Get started")</h6></li>
+    <li><a class="dropdown-item" href="../articles/depth-levels.html">Part 2: Understanding depth levels</a></li>
+    <li><a class="dropdown-item" href="../articles/reading-ocean-data.html">Part 3: Reading ocean data from a netCDF file</a></li>
+    <li><a class="dropdown-item" href="../articles/suitable-depths.html">Part 4: Finding the depths where conditions are suitable</a></li>
+    <li><a class="dropdown-item" href="../articles/workflow-values-in-shapes.html">Part 5: Environmental values inside points, buffers, tracks and areas</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Environmental data extraction</h6></li>
+    <li><a class="dropdown-item" href="../articles/extracting-environmental-data-at-points.html">Extracting environmental data at observation points</a></li>
     <li><a class="dropdown-item" href="../articles/extracting-and-weighting-buffer-data.html">Extracting environmental data around observation points</a></li>
     <li><a class="dropdown-item" href="../articles/extracting-environmental-data-along-tracks.html">Extracting environmental data along tracks</a></li>
-    <li><a class="dropdown-item" href="../articles/workflow-values-in-shapes.html">Environmental values inside points, buffers, tracks and areas</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><h6 class="dropdown-header" data-toc-skip>Other articles</h6></li>
     <li><a class="dropdown-item" href="../articles/bangladesh-fisheries-3d-overlap.html">3D Volume Overlap Between Species and Fisheries</a></li>
-    <li><a class="dropdown-item" href="../articles/depth-levels.html">Depth levels and the slabs they stand for</a></li>
     <li><a class="dropdown-item" href="../articles/gfw-fishing-effort-3d.html">Depth-Stratified Fishing Effort from Global Fishing Watch</a></li>
     <li><a class="dropdown-item" href="../articles/working-with-woa.html">Working with World Ocean Atlas data</a></li>
     <li><a class="dropdown-item" href="../articles/woa-environmental-extraction-single-species.html">Extracting 3D Temperature Data for a Single Species</a></li>
@@ -64,7 +72,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Environmental values inside points, buffers, tracks and areas</h1>
+      <h1>Part 5: Environmental values inside points, buffers, tracks and areas</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/blob/main/vignettes/workflow-values-in-shapes.Rmd" class="external-link"><code>vignettes/workflow-values-in-shapes.Rmd</code></a></small>
@@ -73,7 +81,7 @@
 
     
     
-<p>This article shows how to get environmental values inside 3D shapes,
+<p>This tutorial shows how to get environmental values inside 3D shapes,
 such as tag detections, buffers around them, a tag’s track, or a
 protected area down to a set depth. Each example uses the same three
 steps:</p>
@@ -131,7 +139,7 @@ every depth level.</p>
 <code class="sourceCode R"><span><span class="va">proxy</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_proxy.html">as_proxy</a></span><span class="op">(</span><span class="va">path</span><span class="op">)</span></span>
 <span><span class="va">proxy</span></span>
 <span><span class="co">#&gt; class      : SpatProxy</span></span>
-<span><span class="co">#&gt; source     : file225f66684ec4.nc</span></span>
+<span><span class="co">#&gt; source     : file25ec2c2ade7e.nc</span></span>
 <span><span class="co">#&gt; variable   : temp (degC)</span></span>
 <span><span class="co">#&gt; dimensions : 20 x 20 x 6 x 5 (lon x lat x depth x time)</span></span>
 <span><span class="co">#&gt; lon        : 150.025 to 150.975, 20 cells, edges inferred</span></span>
@@ -540,6 +548,13 @@ time step the values come from:</p>
 <span><span class="co">#&gt; 6   C 150.80 -20.82   140 2020-03-04 2020-03-03 18.32145 3.1053138 12</span></span>
 <span><span class="co">#&gt; 7   C 150.80 -20.82   140 2020-03-04 2020-03-04 18.52145 3.1053138 12</span></span>
 <span><span class="co">#&gt; 8   C 150.80 -20.82   140 2020-03-04 2020-03-05 18.72145 3.1053138 12</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>
+</h2>
+<p>This is the last of the five tutorials. For examples with real data,
+see the <a href="https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/">articles
+on the website</a>.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

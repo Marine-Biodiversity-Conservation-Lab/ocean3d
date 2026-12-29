@@ -774,7 +774,37 @@ match, pass `max_time_diff` in days (no cap by default).
   don’t read values, so points there take the level nearest their depth
   even if it has no value, as `method = "nearest_level"` does.
 
-- New article,
+- [`vignette("ocean3d")`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/ocean3d.md),
+  “Getting started with ocean3d”, is shorter and follows the build,
+  intersect and summarise steps, using
+  [`mask()`](https://rspatial.github.io/terra/reference/mask.html) and
+  [`summarise_3d()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/summarise_3d.md)
+  ([\#221](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/221)).
+  Two of its sections are now separate vignettes, `reading-ocean-data`
+  and `suitable-depths`.
+
+- The vignettes are now numbered, Part 1 to Part 5, in the order we
+  suggest reading them
+  ([\#221](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/221)).
+
+- New vignette,
+  [`vignette("reading-ocean-data")`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/reading-ocean-data.md)
+  ([\#221](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/221)),
+  on reading part of a netCDF file as a voxel with
+  [`as_proxy()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_proxy.md),
+  [`crop()`](https://rspatial.github.io/terra/reference/crop.html) and
+  [`as_voxel()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/as_voxel.md),
+  and on how the voxel’s depth edges affect volume-weighted results.
+
+- New vignette,
+  [`vignette("suitable-depths")`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/suitable-depths.md)
+  ([\#223](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/223)),
+  on finding the depths where a condition is met, such as water above 20
+  °C, with
+  [`voxel_to_envelope()`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/reference/voxel_to_envelope.md),
+  and on how depth slabs and gaps affect the result.
+
+- New vignette,
   [`vignette("workflow-values-in-shapes")`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/workflow-values-in-shapes.md)
   ([\#105](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/105),
   [\#115](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/115),
