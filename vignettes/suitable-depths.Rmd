@@ -127,7 +127,7 @@ the envelope goes from 0 to 75 m here:
 terra::extract(warm, one_cell)
 ```
 
-`volume()` gives the volume of all the warm water, about 169,000 km³:
+`volume()` gives the volume of the warm water in the 3D range, about 169,000 km³:
 
 ```{r volume}
 volume(warm)
@@ -135,8 +135,10 @@ volume(warm)
 
 Two things to check with your own data:
 
-- **Slabs:** if your voxel doesn't store them, the envelope stops at the depth
-  levels themselves, here 50 m instead of 75 m, and the volume is too small.
+- **Slabs:** unlike `mask()` and `summarise_3d()`, `voxel_to_envelope()` doesn't work
+  out slabs that your voxel doesn't store. The envelope would then stop at the depth
+  level itself (50 m instead of 75 m in the cell above), and the volume would be too
+  small. Add the slabs first, with `as_voxel(your_voxel, depth_bounds = slabs)`.
 - **Seafloor:** a slab can reach below the seafloor. It doesn't here, but
   `intersect_3d(warm, range_env)` cuts the envelope off at the seafloor.
 
@@ -201,6 +203,7 @@ north, and to 100 m, the depth of the nets, in the south.*
 ## Next steps
 
 - [Part 5: Environmental values inside points, buffers, tracks and areas](workflow-values-in-shapes.html):
-  the same steps for tag detections, tracks and protected areas.
+  the build, intersect and summarise steps from Part 1, for tag detections, tracks
+  and protected areas.
 - [3D Volume Overlap Between Species and Fisheries](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/bangladesh-fisheries-3d-overlap.html):
   overlaps between real shark ranges and made-up fisheries.

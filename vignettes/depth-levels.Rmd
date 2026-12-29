@@ -124,4 +124,4 @@ and the 100 m levels, where `"midpoint"` gave only the 100 m level.
 ## Next steps
 
 - [Part 3: Reading ocean data from a netCDF file](reading-ocean-data.html): how to
-  read a voxel from a file, with the file's own depth edges.
+  read part of a file as a voxel, and how its slabs can change your results.

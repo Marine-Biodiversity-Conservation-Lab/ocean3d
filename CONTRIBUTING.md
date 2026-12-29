@@ -339,9 +339,11 @@ If you're still not sure, start with an article. It can become a vignette later.
 - Use only packages listed in `DESCRIPTION` under `Imports` or `Suggests`.
 - Give it a part number in the title and in `VignetteIndexEntry`, such as "Part 6:
   ...", and add it in that order under "Learn ocean3d" in `_pkgdown.yml`. Link to it
-  from the part before it and from "Next steps" in "Getting started". If it belongs
-  between two parts, renumber the later ones, but don't put the number in file
-  names, so that links keep working.
+  from the part before it and from "Next steps" in "Getting started". Update the
+  number of tutorials there and at the end of the last part.
+- If it belongs between two parts, renumber the later ones, in their titles and in
+  the text of links to them. Don't put the number in file names, so that links keep
+  working.
 
 **Writing an article**
 

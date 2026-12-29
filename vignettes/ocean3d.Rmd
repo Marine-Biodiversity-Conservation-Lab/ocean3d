@@ -487,8 +487,9 @@ three steps stay the same.
 This was Part 1 of five tutorials. The others all build on it. We suggest reading
 them in this order, but you can skip to the one you need.
 
-- [Part 2: Depth levels and the slabs they stand for](depth-levels.html): which
-  depth levels count as inside a 3D range.
+- [Part 2: Depth levels and the slabs they stand for](depth-levels.html): the rules
+  from Step 4.2 in detail. It is more technical, and you can go on to Part 3 without
+  it.
 - [Part 3: Reading ocean data from a netCDF file](reading-ocean-data.html): how to
   use temperatures from a file instead of made-up ones.
 - [Part 4: Finding the depths where conditions are suitable](suitable-depths.html):

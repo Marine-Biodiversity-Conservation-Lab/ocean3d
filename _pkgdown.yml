@@ -78,7 +78,7 @@ reference:
 
 articles:
 - title: Learn ocean3d
-  navbar: Learn ocean3d
+  navbar: Learn ocean3d (Part 1 is under "Get started")
   desc: >
     Tutorials on how the package works, with small made-up data. Start with
     Part 1; the others build on it.
