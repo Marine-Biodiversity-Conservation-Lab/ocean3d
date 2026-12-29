@@ -1,8 +1,8 @@
 ---
-title: "Part 2: Depth levels and the slabs they stand for"
+title: "Part 2: Understanding depth levels"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Part 2: Depth levels and the slabs they stand for}
+  %\VignetteIndexEntry{Part 2: Understanding depth levels}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -21,6 +21,8 @@ World Ocean Atlas standard depths. A `SpatEnvelope` stores a continuous
 `envelope_to_voxel()`, or combining them with `terra::mask()`,
 `intersect_3d()`, `intersects_3d()` or `volume()`, needs a rule for which
 levels an interval occupies. This tutorial sets out that rule.
+
+Each depth level stands for a layer of water, which we call a **slab**.
 
 The examples use a two-cell footprint, so every result can be printed in full.
 
@@ -71,10 +73,10 @@ terra::values(intersects_3d(
 ))
 ```
 
-## Where the slab edges fall: `bounds`
+## Choosing where each layer starts and ends
 
-Where the slab edges fall is a property of the dataset the levels came from,
-so `bounds` selects the convention:
+Where each slab starts and ends depends on the dataset the levels came from. Set
+it with the `bounds` argument:
 
 - `"midpoint"` (the default) puts the edges halfway between neighbouring
   levels. This matches World Ocean Atlas levels. It is close for model
