@@ -15,113 +15,191 @@ knitr::opts_chunk$set(
 )
 ```
 
-A `SpatVoxel` samples the water column at a set of depth levels, such as the
-World Ocean Atlas standard depths. A `SpatEnvelope` stores a continuous
-`[depth_min, depth_max]` interval per cell. Converting between the two with
-`envelope_to_voxel()`, or combining them with `terra::mask()`,
-`intersect_3d()`, `intersects_3d()` or `volume()`, needs a rule for which
-levels an interval occupies. This tutorial sets out that rule.
+Ocean data gives values at a fixed set of depths, called **depth levels**, such as
+0, 50, 100, 200 and 500 m. A species' depth range rarely starts and ends exactly
+at those levels, so `ocean3d` needs a rule for which levels count as inside it.
 
-Each depth level stands for a layer of water, which we call a **slab**.
+Each depth level stands for a layer of water, which we call a **slab**. The rule
+is: **a level counts if the depth range reaches into any part of its slab.**
 
-The examples use a two-cell footprint, so every result can be printed in full.
+This vignette shows how the rule works, and then how to change where the slabs
+start and end. Most analyses only need the rule.
+
+We use a map with a single grid cell, so that the results are short:
 
 ```{r setup}
 library(ocean3d)
 
-fp <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 2, ymin = 0, ymax = 1)
-terra::values(fp) <- c(1, 1)
+cell <- terra::rast(nrows = 1, ncols = 1, xmin = 0, xmax = 1,
+                    ymin = 0, ymax = 1, vals = 1)
+```
+
+```{r draw-slabs, include = FALSE, purl = FALSE}
+source("figures/draw_slabs.R")
 ```
 
 ## A depth level stands for a slab, not a knife edge
 
-A cell occupies a level when its envelope overlaps the slab that level stands
-for by more than a shared edge. This matters for thin intervals. An envelope
-of `[10, 20]` contains none of `c(0, 100, 200)`, but it is clearly within the
-water the 0 m level represents:
+By default, the slabs meet halfway between neighbouring levels. The 200 m level is
+between 100 m and 500 m, so its slab runs from 150 m to 350 m.
 
-```{r thin-envelope}
-thin <- as_envelope(fp, depth_min = 10, depth_max = 20)
-terra::values(envelope_to_voxel(thin, depths = c(0, 100, 200)))
+Take a species that lives from the surface down to 159 m, as in one cell in
+Step 4.2 of [Getting started with ocean3d](ocean3d.html). `as_envelope()` stores
+its depth range, and `envelope_to_voxel()` finds the levels that count:
+
+```{r reaches-in}
+levels <- c(0, 50, 100, 200, 500)
+
+species <- as_envelope(cell, depth_min = 0, depth_max = 159)
+species_levels <- envelope_to_voxel(species, depths = levels)
+
+terra::values(species_levels)
 ```
+
+Each column is a depth level. `1` means that the level counts, and `NA` that it
+doesn't. The 200 m level counts, although the species doesn't live as deep as
+200 m. Figure 1 shows why:
+
+```{r reaches-in-plot, echo = FALSE, purl = FALSE, fig.width = 7, fig.height = 5.5, out.width = "100%", fig.alt = "The slabs of five depth levels beside a depth range of 0 to 159 m. The range reaches 9 m into the slab of the 200 m level, so the 0, 50, 100 and 200 m levels count. The 500 m level doesn't."}
+# The default edges: halfway between neighbouring levels.
+middle <- (levels[-1] + levels[-5]) / 2
+top <- c(0, middle)
+bottom <- c(middle, 500)
+
+par(mar = c(1, 4, 1, 1))
+draw_slabs(levels, top, bottom, !is.na(terra::values(species_levels)),
+           range = c(0, 159))
+```
+
+*Figure 1. The slab of each depth level, beside the species' depth range (orange).
+Dots mark the depth levels. Blue slabs count, and white ones don't. The range ends
+at the dashed line, 9 m into the slab of the 200 m level.*
+
+The slabs stop at the shallowest and deepest levels. Here, no slab covers the
+water below 500 m.
 
 ## Touching is not overlapping
 
-By default the slab edges fall halfway between neighbouring levels, so with
-levels at 0, 50, 150 and 200 m one edge falls at 100 m. An envelope of
-`[0, 100]` ends exactly where the 150 m slab begins, so it occupies the 0 m
-and 50 m levels and not the 150 m one:
+A level doesn't count if the depth range only touches the edge of its slab. The
+slab of the 200 m level starts at 150 m, so a species that lives down to exactly
+150 m doesn't reach into it:
 
-```{r adjacent-upper}
-levels <- c(0, 50, 150, 200)
-upper <- as_envelope(fp, depth_min = 0, depth_max = 100)
-lower <- as_envelope(fp, depth_min = 100, depth_max = 200)
+```{r touching}
+shallower <- as_envelope(cell, depth_min = 0, depth_max = 150)
+shallower_levels <- envelope_to_voxel(shallower, depths = levels)
 
-terra::values(envelope_to_voxel(upper, depths = levels))
+terra::values(shallower_levels)
 ```
 
-Two envelopes that meet at 100 m therefore do not intersect. `intersects_3d()`
-gives the same answer for the envelopes themselves and for their voxels, which
-land on disjoint levels:
+```{r touching-plot, echo = FALSE, purl = FALSE, fig.width = 10, fig.height = 5.5, out.width = "100%", fig.alt = "Two depth ranges beside the same slabs. The range of 0 to 150 m ends where the slab of the 200 m level starts, so that level doesn't count. The range of 0 to 159 m reaches into the slab, so it counts."}
+par(mfrow = c(1, 2), mar = c(1, 4, 3, 1), cex = 0.9)
+draw_slabs(levels, top, bottom, !is.na(terra::values(shallower_levels)),
+           range = c(0, 150), title = "Only touches the 200 m level's slab")
+draw_slabs(levels, top, bottom, !is.na(terra::values(species_levels)),
+           range = c(0, 159), title = "Reaches into the 200 m level's slab")
+```
 
-```{r adjacent-intersects}
-terra::values(intersects_3d(upper, lower))
+*Figure 2. Touching and overlapping. Left: the range ends exactly where the slab of
+the 200 m level starts, so that level doesn't count. Right: the range from Figure 1
+ends 9 m deeper, so it does.*
 
-terra::values(intersects_3d(
-  envelope_to_voxel(upper, depths = levels),
-  envelope_to_voxel(lower, depths = levels)
-))
+The same rule applies when you compare two depth ranges. A second species that
+lives from 150 m to 300 m only touches the first, so they don't overlap.
+`intersects_3d()` returns `FALSE`:
+
+```{r touching-intersects}
+deeper <- as_envelope(cell, depth_min = 150, depth_max = 300)
+
+terra::values(intersects_3d(shallower, deeper))
 ```
 
 ## Choosing where each layer starts and ends
 
-Where each slab starts and ends depends on the dataset the levels came from. Set
-it with the `bounds` argument:
+The default suits many datasets, but not all. In some, each level is the top of its
+layer instead of the middle. The `bounds` argument sets where the slabs start and
+end:
 
-- `"midpoint"` (the default) puts the edges halfway between neighbouring
-  levels. This matches World Ocean Atlas levels. It is close for model
-  output such as Copernicus Marine, which stores values at the middle of
-  each layer, but it leaves out the water above the shallowest level and
-  below the deepest.
-- `"top"` runs each slab from its level down to the next, so each level is
-  the top of its slab.
+- `"midpoint"` (the default) puts the edges halfway between neighbouring levels.
+  This matches World Ocean Atlas data. It is close for model output such as
+  Copernicus Marine, but leaves out the water above the shallowest level and below
+  the deepest.
+- `"top"` starts each slab at its level, and ends it at the next one.
 
-An interval of `[60, 70]` lands in a different level under each:
+This can change which level counts. Take three levels, and a species that lives
+between 70 m and 80 m:
 
 ```{r bounds}
-shallow <- as_envelope(fp, depth_min = 60, depth_max = 70)
+three_levels <- c(0, 100, 200)
+narrow <- as_envelope(cell, depth_min = 70, depth_max = 80)
 
-terra::values(envelope_to_voxel(shallow, depths = c(0, 100, 200)))
-terra::values(envelope_to_voxel(shallow, depths = c(0, 100, 200),
-                                bounds = "top"))
+by_midpoint <- envelope_to_voxel(narrow, depths = three_levels)
+terra::values(by_midpoint)
+
+by_top <- envelope_to_voxel(narrow, depths = three_levels, bounds = "top")
+terra::values(by_top)
 ```
 
-The same `bounds` argument is accepted by `terra::mask()`, `intersect_3d()`
-and `intersects_3d()` wherever they place an envelope or `SpatVector3D`
-polygons on a voxel's depth levels, by `vector3d_to_voxel()`, and by
-`volume()` to measure a voxel. Use the same value in
-`intersect_3d()` and in `volume()` when measuring its result. See
-`?envelope_to_voxel` for the full rule, including how the shallowest and
-deepest levels are clamped.
+With `"midpoint"`, only the 100 m level counts. With `"top"`, only the 0 m level
+does. Figure 3, below, shows both.
+
+`terra::mask()`, `intersect_3d()`, `intersects_3d()`, `vector3d_to_voxel()` and
+`volume()` also have a `bounds` argument. Use the same value in every step of an
+analysis. `?envelope_to_voxel` gives the full rule.
 
 ## A dataset's own edges: `depth_bounds`
 
-Both conventions work the edges out from the levels. When the dataset gives
-its own edges, for example a netCDF file's depth bounds, a `SpatVoxel` can
-carry them: pass them to `as_voxel()` or `envelope_to_voxel()` as
-`depth_bounds`, a two-column table of top and bottom with one row per level.
-`envelope_to_voxel()` and the functions listed above then use these edges and
-ignore `bounds`, and `depth_bounds()` reads them back:
+Some datasets give the top and bottom of each layer. You can use those edges
+instead of `bounds`. Put them in a table with one row for each level, and pass it
+as `depth_bounds`:
 
 ```{r depth-bounds}
-edges <- cbind(c(0, 65, 150), c(65, 150, 250))
-v <- envelope_to_voxel(shallow, depths = c(0, 100, 200), depth_bounds = edges)
-terra::values(v)
-depth_bounds(v)
+edges <- cbind(
+  top = c(0, 75, 150),
+  bottom = c(75, 150, 250)
+)
+
+by_edges <- envelope_to_voxel(narrow, depths = three_levels,
+                              depth_bounds = edges)
+terra::values(by_edges)
 ```
 
-Here the 0 m level's slab runs to 65 m, so `[60, 70]` occupies both the 0 m
-and the 100 m levels, where `"midpoint"` gave only the 100 m level.
+Now two levels count, because the slabs meet at 75 m, inside the species' depth
+range. Figure 3 compares the three options:
+
+```{r edges-plot, echo = FALSE, purl = FALSE, fig.width = 10, fig.height = 5, out.width = "100%", fig.alt = "The slabs of the 0, 100 and 200 m levels under three options, beside a depth range of 70 to 80 m. With midpoint, the 100 m level counts. With top, the 0 m level counts, and the 200 m level has no slab. With the dataset's own edges, the 0 m and 100 m levels count."}
+par(mfrow = c(1, 3), mar = c(1, 4, 3, 3), cex = 0.9)
+draw_slabs(three_levels, c(0, 50, 150), c(50, 150, 200),
+           !is.na(terra::values(by_midpoint)), range = c(70, 80),
+           title = "\"midpoint\"", deepest = 250, sep = "\n")
+draw_slabs(three_levels, c(0, 100, 200), c(100, 200, 200),
+           !is.na(terra::values(by_top)), range = c(70, 80),
+           title = "\"top\"", deepest = 250, sep = "\n")
+draw_slabs(three_levels, edges[, "top"], edges[, "bottom"],
+           !is.na(terra::values(by_edges)), range = c(70, 80),
+           title = "The dataset's own edges",
+           deepest = 250, sep = "\n")
+```
+
+*Figure 3. The same three depth levels and depth range (orange), with the slab edges
+set in three ways. Dots mark the depth levels, blue slabs count, and dashed lines
+mark the top and bottom of the depth range. With `"top"`, the 200 m level has no
+slab, because there is no deeper level for it to end at.*
+
+`as_voxel()` also takes `depth_bounds`, and stores the edges in the voxel. The
+functions above then use the stored edges and ignore `bounds`. To see a voxel's
+edges, use `depth_bounds()`:
+
+```{r read-edges}
+depth_bounds(by_edges)
+```
+
+`lower` is the top of each slab, and `upper` the bottom.
+
+**A voxel read from a netCDF file** usually has stored edges too. If the file
+doesn't give them, `as_proxy()` works them out from the levels. Its deepest slab
+then reaches below the deepest level, unlike with `"midpoint"`. This can change
+results that are weighted by volume, such as a mean from `summarise_3d()`.
+[Part 3](reading-ocean-data.html) shows an example.
 
 ## Next steps
 
