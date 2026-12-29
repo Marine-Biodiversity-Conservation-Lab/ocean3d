@@ -187,7 +187,7 @@ The voxel keeps WOA's own depth bounds, the slab of water each level stands
 for, and its CRS (EPSG:4326). Because it has depth bounds, the `bounds`
 argument of `volume()`, `mask()` and the other 3D functions doesn't apply to
 it. WOA's bounds are halfway between its levels, which is what their default,
-`bounds = "midpoint"`, gives anyway (see [Depth levels and the slabs they stand for](depth-levels.html)).
+`bounds = "midpoint"`, gives anyway (see [Understanding depth levels](depth-levels.html)).
 
 ## Compare statistical fields
 

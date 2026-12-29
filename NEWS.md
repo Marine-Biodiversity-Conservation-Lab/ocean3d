@@ -527,7 +527,23 @@ an exact match and stop otherwise. For the old behaviour, pass
   take the level nearest their depth even if it has no value, as
   `method = "nearest_level"` does.
 
-* New article, `vignette("workflow-values-in-shapes")` (#105, #115, #116), on
+* `vignette("ocean3d")`, "Getting started with ocean3d", is shorter and follows
+  the build, intersect and summarise steps, using `mask()` and `summarise_3d()`
+  (#221). Two of its sections are now separate vignettes, `reading-ocean-data` and
+  `suitable-depths`.
+
+* The vignettes are now numbered, Part 1 to Part 5, in the order we suggest
+  reading them (#221).
+
+* New vignette, `vignette("reading-ocean-data")` (#221), on reading part of a
+  netCDF file as a voxel with `as_proxy()`, `crop()` and `as_voxel()`, and on
+  how the voxel's depth edges affect volume-weighted results.
+
+* New vignette, `vignette("suitable-depths")` (#223), on finding the depths
+  where a condition is met, such as water above 20 °C, with
+  `voxel_to_envelope()`, and on how depth slabs and gaps affect the result.
+
+* New vignette, `vignette("workflow-values-in-shapes")` (#105, #115, #116), on
   getting environmental values inside points, buffers, tracks and areas with
   the build, intersect and summarise steps. Its track section samples a route
   with `sample_3d()`, buffers each sample, and weights the per-buffer results
