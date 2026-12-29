@@ -16,11 +16,11 @@ draw_slabs <- function(levels, top, bottom, counts, range, title = "",
   # The slabs: blue if the level counts, and white if it doesn't.
   rect(0, bottom, 1, top, col = ifelse(counts, "#b6d5f8", "white"))
   points(rep(0, length(levels)), levels, pch = 19, xpd = NA)
-  label <- paste0(top, " to ", bottom, " m", sep,
-                  ifelse(counts, "counts", "doesn't count"))
-  has_slab <- bottom > top
-  text(0.5, ((top + bottom) / 2)[has_slab], label[has_slab])
-  text(0.5, levels[!has_slab], "no slab", pos = 1)
+  thick <- bottom > top
+  depths <- ifelse(thick, paste0(top, " to ", bottom, " m"), "no thickness")
+  label <- paste0(depths, sep, ifelse(counts, "counts", "doesn't count"))
+  text(0.5, ((top + bottom) / 2)[thick], label[thick])
+  if (any(!thick)) text(0.5, levels[!thick], label[!thick], pos = 1)
 
   # The depth range: an orange bar, with dashed lines across the slabs.
   rect(1.06, range[2], 1.14, range[1], col = "#f47230", border = NA)

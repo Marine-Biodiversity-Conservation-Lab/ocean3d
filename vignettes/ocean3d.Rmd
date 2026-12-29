@@ -380,8 +380,9 @@ draw_slabs(
 ```
 
 *Figure 4. The slab of each depth level, beside the depth range in this cell
-(orange). Dots mark the depth levels. Blue slabs count, and white ones don't. The
-range ends at the dashed line, just inside the slab of the 200 m level.*
+(orange). Dots mark the depth levels. A level counts if its slab is blue. The range
+ends at the dashed line, just inside the slab of the 200 m level, so that level
+counts.*
 
 [Understanding depth levels](depth-levels.html) explains this in
 more detail, including data files that give their own slabs.
