@@ -65,19 +65,25 @@ warm
 
 In each cell, `depth_min` is the shallowest depth level above 20 °C, and
 `depth_max` the deepest. Cells outside the 3D range, or with no warm level, are
-`NA`, and are white on the map:
+`NA`.
 
-```{r warm-plot, fig.width=9, fig.height=5, out.width='100%'}
-terra::plot(warm,
-            main = c("Shallowest warm level (m)", "Deepest warm level (m)"),
+Here, `depth_min` is 0 m in every cell with a warm level: the warm water always
+starts at the surface. So we only map `depth_max`:
+
+```{r warm-plot, fig.width=6, fig.height=5}
+terra::plot(warm[["depth_max"]],
+            main = "How deep the warm water goes",
+            plg = list(title = "Depth (m)"),
             xlab = "Longitude", ylab = "Latitude",
-            mar = c(4, 4, 2, 5))
+            ext = terra::ext(grid), mar = c(4, 4, 2, 6))
+terra::lines(poly, col = "red", lwd = 2)
 ```
 
-*The warm depths of the made-up species' 3D range.*
+*The deepest level above 20 °C in each cell. The red outline is the species'
+range; inside it, white cells have no level above 20 °C.*
 
-The surface is warm in most of the 3D range. Warm water reaches deeper in the
-south, where the made-up temperatures are higher.
+Warm water reaches deeper in the south, where the made-up temperatures are higher.
+In the far north of the range, even the surface is no warmer than 20 °C.
 
 To see where these numbers come from, look at one cell:
 
