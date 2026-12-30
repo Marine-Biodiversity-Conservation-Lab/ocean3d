@@ -435,7 +435,18 @@ terra::extract(in_range, one_cell)
 
 The 200 m level is kept, although the seafloor is shallower than 200 m.
 Its slab starts at 150 m, so the 3D range reaches 9 m into it. The 500 m
-level is `NA`, because its slab starts at 350 m.
+level is `NA`, because its slab starts at 350 m. Figure 4 shows this
+cell:
+
+![The slabs of the five depth levels beside the 3D range in one cell,
+from 0 to 159 m. The range reaches 9 m into the slab of the 200 m level,
+so the 0, 50, 100 and 200 m levels count. The 500 m level
+doesn't.](ocean3d_files/figure-html/one-cell-plot-1.png)
+
+*Figure 4. The slab of each depth level, beside the depth range in this
+cell (orange). Dots mark the depth levels. A level counts if its slab is
+blue. The range ends at the dashed line, just inside the slab of the 200
+m level, so that level counts.*
 
 [Understanding depth
 levels](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/depth-levels.md)
@@ -591,8 +602,8 @@ need.
 
 - [Part 2: Understanding depth
   levels](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/depth-levels.md):
-  the rules from Step 4.2 in detail. It is more technical, and you can
-  go on to Part 3 without it.
+  the rule for depth levels from Step 4.2 in detail, and how to change
+  where the slabs start and end. You can go on to Part 3 without it.
 - [Part 3: Reading ocean data from a netCDF
   file](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/reading-ocean-data.md):
   how to use temperatures from a file instead of made-up ones.

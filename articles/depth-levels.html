@@ -81,138 +81,173 @@
 
     
     
-<p>A <code>SpatVoxel</code> samples the water column at a set of depth
-levels, such as the World Ocean Atlas standard depths. A
-<code>SpatEnvelope</code> stores a continuous
-<code>[depth_min, depth_max]</code> interval per cell. Converting
-between the two with <code><a href="../reference/envelope_to_voxel.html">envelope_to_voxel()</a></code>, or combining them
-with <code><a href="https://rspatial.github.io/terra/reference/mask.html" class="external-link">terra::mask()</a></code>, <code><a href="../reference/intersect_3d.html">intersect_3d()</a></code>,
-<code><a href="../reference/intersects_3d.html">intersects_3d()</a></code> or <code><a href="../reference/volume.html">volume()</a></code>, needs a rule for
-which levels an interval occupies. This tutorial sets out that rule.</p>
+<p>Ocean data gives values at a fixed set of depths, called
+<strong>depth levels</strong>, such as 0, 50, 100, 200 and 500 m. A
+species’ depth range rarely starts and ends exactly at those levels, so
+<code>ocean3d</code> needs a rule for which levels count as inside
+it.</p>
 <p>Each depth level stands for a layer of water, which we call a
-<strong>slab</strong>.</p>
-<p>The examples use a two-cell footprint, so every result can be printed
-in full.</p>
+<strong>slab</strong>. The rule is: <strong>a level counts if the depth
+range reaches into any part of its slab.</strong></p>
+<p>This vignette shows how the rule works, and then how to change where
+the slabs start and end. Most analyses only need the rule.</p>
+<p>We use a map with a single grid cell, so that the results are
+short:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d" class="external-link">ocean3d</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">fp</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">rast</a></span><span class="op">(</span>nrows <span class="op">=</span> <span class="fl">1</span>, ncols <span class="op">=</span> <span class="fl">2</span>, xmin <span class="op">=</span> <span class="fl">0</span>, xmax <span class="op">=</span> <span class="fl">2</span>, ymin <span class="op">=</span> <span class="fl">0</span>, ymax <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
-<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">fp</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">cell</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">rast</a></span><span class="op">(</span>nrows <span class="op">=</span> <span class="fl">1</span>, ncols <span class="op">=</span> <span class="fl">1</span>, xmin <span class="op">=</span> <span class="fl">0</span>, xmax <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>                    ymin <span class="op">=</span> <span class="fl">0</span>, ymax <span class="op">=</span> <span class="fl">1</span>, vals <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="a-depth-level-stands-for-a-slab-not-a-knife-edge">A depth level stands for a slab, not a knife edge<a class="anchor" aria-label="anchor" href="#a-depth-level-stands-for-a-slab-not-a-knife-edge"></a>
 </h2>
-<p>A cell occupies a level when its envelope overlaps the slab that
-level stands for by more than a shared edge. This matters for thin
-intervals. An envelope of <code>[10, 20]</code> contains none of
-<code>c(0, 100, 200)</code>, but it is clearly within the water the 0 m
-level represents:</p>
+<p>By default, the slabs meet halfway between neighbouring levels. The
+200 m level is between 100 m and 500 m, so its slab runs from 150 m to
+350 m.</p>
+<p>Take a species that lives from the surface down to 159 m, as in one
+cell in Step 4.2 of <a href="ocean3d.html">Getting started with
+ocean3d</a>. <code><a href="../reference/as_envelope.html">as_envelope()</a></code> stores its depth range, and
+<code><a href="../reference/envelope_to_voxel.html">envelope_to_voxel()</a></code> finds the levels that count:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">thin</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_envelope.html">as_envelope</a></span><span class="op">(</span><span class="va">fp</span>, depth_min <span class="op">=</span> <span class="fl">10</span>, depth_max <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
-<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">thin</span>, depths <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">100</span>, <span class="fl">200</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;      presence_depth=0 presence_depth=100 presence_depth=200</span></span>
-<span><span class="co">#&gt; [1,]                1                 NA                 NA</span></span>
-<span><span class="co">#&gt; [2,]                1                 NA                 NA</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="va">levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">50</span>, <span class="fl">100</span>, <span class="fl">200</span>, <span class="fl">500</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">species</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_envelope.html">as_envelope</a></span><span class="op">(</span><span class="va">cell</span>, depth_min <span class="op">=</span> <span class="fl">0</span>, depth_max <span class="op">=</span> <span class="fl">159</span><span class="op">)</span></span>
+<span><span class="va">species_levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">species</span>, depths <span class="op">=</span> <span class="va">levels</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">species_levels</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      presence_depth=0 presence_depth=50 presence_depth=100 presence_depth=200</span></span>
+<span><span class="co">#&gt; [1,]                1                 1                  1                  1</span></span>
+<span><span class="co">#&gt;      presence_depth=500</span></span>
+<span><span class="co">#&gt; [1,]                 NA</span></span></code></pre></div>
+<p>Each column is a depth level. <code>1</code> means that the level
+counts, and <code>NA</code> that it doesn’t. The 200 m level counts,
+although the species doesn’t live as deep as 200 m. Figure 1 shows
+why:</p>
+<p><img src="depth-levels_files/figure-html/reaches-in-plot-1.png" class="r-plt" alt="The slabs of five depth levels beside a depth range of 0 to 159 m. The range reaches 9 m into the slab of the 200 m level, so the 0, 50, 100 and 200 m levels count. The 500 m level doesn't." width="100%"></p>
+<p><em>Figure 1. The slab of each depth level, beside the species’ depth
+range (orange). Dots mark the depth levels. A level counts if its slab
+is blue. The range ends at the dashed line, 9 m into the slab of the 200
+m level, so that level counts.</em></p>
+<p>The slabs stop at the shallowest and deepest levels. Here, no slab
+covers the water below 500 m.</p>
 </div>
 <div class="section level2">
 <h2 id="touching-is-not-overlapping">Touching is not overlapping<a class="anchor" aria-label="anchor" href="#touching-is-not-overlapping"></a>
 </h2>
-<p>By default the slab edges fall halfway between neighbouring levels,
-so with levels at 0, 50, 150 and 200 m one edge falls at 100 m. An
-envelope of <code>[0, 100]</code> ends exactly where the 150 m slab
-begins, so it occupies the 0 m and 50 m levels and not the 150 m
-one:</p>
+<p>A level doesn’t count if the depth range only touches the edge of its
+slab. The slab of the 200 m level starts at 150 m, so a species that
+lives down to exactly 150 m doesn’t reach into it:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">50</span>, <span class="fl">150</span>, <span class="fl">200</span><span class="op">)</span></span>
-<span><span class="va">upper</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_envelope.html">as_envelope</a></span><span class="op">(</span><span class="va">fp</span>, depth_min <span class="op">=</span> <span class="fl">0</span>, depth_max <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span>
-<span><span class="va">lower</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_envelope.html">as_envelope</a></span><span class="op">(</span><span class="va">fp</span>, depth_min <span class="op">=</span> <span class="fl">100</span>, depth_max <span class="op">=</span> <span class="fl">200</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">shallower</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_envelope.html">as_envelope</a></span><span class="op">(</span><span class="va">cell</span>, depth_min <span class="op">=</span> <span class="fl">0</span>, depth_max <span class="op">=</span> <span class="fl">150</span><span class="op">)</span></span>
+<span><span class="va">shallower_levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">shallower</span>, depths <span class="op">=</span> <span class="va">levels</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">upper</span>, depths <span class="op">=</span> <span class="va">levels</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;      presence_depth=0 presence_depth=50 presence_depth=150 presence_depth=200</span></span>
-<span><span class="co">#&gt; [1,]                1                 1                 NA                 NA</span></span>
-<span><span class="co">#&gt; [2,]                1                 1                 NA                 NA</span></span></code></pre></div>
-<p>Two envelopes that meet at 100 m therefore do not intersect.
-<code><a href="../reference/intersects_3d.html">intersects_3d()</a></code> gives the same answer for the envelopes
-themselves and for their voxels, which land on disjoint levels:</p>
+<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">shallower_levels</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      presence_depth=0 presence_depth=50 presence_depth=100 presence_depth=200</span></span>
+<span><span class="co">#&gt; [1,]                1                 1                  1                 NA</span></span>
+<span><span class="co">#&gt;      presence_depth=500</span></span>
+<span><span class="co">#&gt; [1,]                 NA</span></span></code></pre></div>
+<p><img src="depth-levels_files/figure-html/touching-plot-1.png" class="r-plt" alt="Two depth ranges beside the same slabs. The range of 0 to 150 m ends where the slab of the 200 m level starts, so that level doesn't count. The range of 0 to 159 m reaches into the slab, so it counts." width="100%"></p>
+<p><em>Figure 2. Left: the range ends exactly where the slab of the 200
+m level starts, so that level doesn’t count. Right: the range from
+Figure 1 ends 9 m deeper, so it does.</em></p>
+<p>The same rule applies when you compare two depth ranges. A species
+that lives from 150 m to 300 m only touches the range of 0 to 150 m, so
+they don’t overlap. <code><a href="../reference/intersects_3d.html">intersects_3d()</a></code> returns
+<code>FALSE</code>:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="fu"><a href="../reference/intersects_3d.html">intersects_3d</a></span><span class="op">(</span><span class="va">upper</span>, <span class="va">lower</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;      intersects</span></span>
-<span><span class="co">#&gt; [1,]      FALSE</span></span>
-<span><span class="co">#&gt; [2,]      FALSE</span></span>
+<code class="sourceCode R"><span><span class="va">deeper</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_envelope.html">as_envelope</a></span><span class="op">(</span><span class="va">cell</span>, depth_min <span class="op">=</span> <span class="fl">150</span>, depth_max <span class="op">=</span> <span class="fl">300</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="fu"><a href="../reference/intersects_3d.html">intersects_3d</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">upper</span>, depths <span class="op">=</span> <span class="va">levels</span><span class="op">)</span>,</span>
-<span>  <span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">lower</span>, depths <span class="op">=</span> <span class="va">levels</span><span class="op">)</span></span>
-<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="fu"><a href="../reference/intersects_3d.html">intersects_3d</a></span><span class="op">(</span><span class="va">shallower</span>, <span class="va">deeper</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      intersects</span></span>
-<span><span class="co">#&gt; [1,]      FALSE</span></span>
-<span><span class="co">#&gt; [2,]      FALSE</span></span></code></pre></div>
+<span><span class="co">#&gt; [1,]      FALSE</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="choosing-where-each-layer-starts-and-ends">Choosing where each layer starts and ends<a class="anchor" aria-label="anchor" href="#choosing-where-each-layer-starts-and-ends"></a>
 </h2>
-<p>Where each slab starts and ends depends on the dataset the levels
-came from. Set it with the <code>bounds</code> argument:</p>
+<p>The default suits many datasets, but not all. In some, each level is
+the top of its layer instead of the middle. The <code>bounds</code>
+argument sets where the slabs start and end:</p>
 <ul>
 <li>
 <code>"midpoint"</code> (the default) puts the edges halfway between
-neighbouring levels. This matches World Ocean Atlas levels. It is close
-for model output such as Copernicus Marine, which stores values at the
-middle of each layer, but it leaves out the water above the shallowest
-level and below the deepest.</li>
+neighbouring levels. This matches World Ocean Atlas data. It is close
+for model output such as Copernicus Marine, but leaves out the water
+above the shallowest level and below the deepest.</li>
 <li>
-<code>"top"</code> runs each slab from its level down to the next,
-so each level is the top of its slab.</li>
+<code>"top"</code> starts each slab at its level, and ends it at the
+next one.</li>
 </ul>
-<p>An interval of <code>[60, 70]</code> lands in a different level under
-each:</p>
+<p>This can change which level counts. Take three levels, and a species
+that lives between 70 m and 80 m:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">shallow</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_envelope.html">as_envelope</a></span><span class="op">(</span><span class="va">fp</span>, depth_min <span class="op">=</span> <span class="fl">60</span>, depth_max <span class="op">=</span> <span class="fl">70</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">three_levels</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">100</span>, <span class="fl">200</span><span class="op">)</span></span>
+<span><span class="va">narrow</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/as_envelope.html">as_envelope</a></span><span class="op">(</span><span class="va">cell</span>, depth_min <span class="op">=</span> <span class="fl">70</span>, depth_max <span class="op">=</span> <span class="fl">80</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">shallow</span>, depths <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">100</span>, <span class="fl">200</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">by_midpoint</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">narrow</span>, depths <span class="op">=</span> <span class="va">three_levels</span><span class="op">)</span></span>
+<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">by_midpoint</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      presence_depth=0 presence_depth=100 presence_depth=200</span></span>
 <span><span class="co">#&gt; [1,]               NA                  1                 NA</span></span>
-<span><span class="co">#&gt; [2,]               NA                  1                 NA</span></span>
-<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">shallow</span>, depths <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">100</span>, <span class="fl">200</span><span class="op">)</span>,</span>
-<span>                                bounds <span class="op">=</span> <span class="st">"top"</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">by_top</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">narrow</span>, depths <span class="op">=</span> <span class="va">three_levels</span>, bounds <span class="op">=</span> <span class="st">"top"</span><span class="op">)</span></span>
+<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">by_top</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      presence_depth=0 presence_depth=100 presence_depth=200</span></span>
-<span><span class="co">#&gt; [1,]                1                 NA                 NA</span></span>
-<span><span class="co">#&gt; [2,]                1                 NA                 NA</span></span></code></pre></div>
-<p>The same <code>bounds</code> argument is accepted by
-<code><a href="https://rspatial.github.io/terra/reference/mask.html" class="external-link">terra::mask()</a></code>, <code><a href="../reference/intersect_3d.html">intersect_3d()</a></code> and
-<code><a href="../reference/intersects_3d.html">intersects_3d()</a></code> wherever they place an envelope or
-<code>SpatVector3D</code> polygons on a voxel’s depth levels, by
-<code><a href="../reference/vector3d_to_voxel.html">vector3d_to_voxel()</a></code>, and by <code><a href="../reference/volume.html">volume()</a></code> to
-measure a voxel. Use the same value in <code><a href="../reference/intersect_3d.html">intersect_3d()</a></code> and
-in <code><a href="../reference/volume.html">volume()</a></code> when measuring its result. See
-<code><a href="../reference/envelope_to_voxel.html">?envelope_to_voxel</a></code> for the full rule, including how the
-shallowest and deepest levels are clamped.</p>
+<span><span class="co">#&gt; [1,]                1                 NA                 NA</span></span></code></pre></div>
+<p>With <code>"midpoint"</code>, the 0 m level’s slab ends at 50 m, so
+only the 100 m level counts. With <code>"top"</code>, it ends at 100 m,
+so only the 0 m level does (see Figure 3, below).</p>
+<p><code><a href="https://rspatial.github.io/terra/reference/mask.html" class="external-link">terra::mask()</a></code>, <code><a href="../reference/intersect_3d.html">intersect_3d()</a></code>,
+<code><a href="../reference/intersects_3d.html">intersects_3d()</a></code>, <code><a href="../reference/vector3d_to_voxel.html">vector3d_to_voxel()</a></code>,
+<code><a href="../reference/extract_to_area.html">extract_to_area()</a></code>, <code><a href="../reference/volume.html">volume()</a></code> and
+<code><a href="../reference/summarise_3d.html">summarise_3d()</a></code> also have a <code>bounds</code> argument.
+Use the same value in every step of an analysis.
+<code><a href="../reference/envelope_to_voxel.html">?envelope_to_voxel</a></code> gives the full rule.</p>
 </div>
 <div class="section level2">
 <h2 id="a-datasets-own-edges-depth_bounds">A dataset’s own edges: <code>depth_bounds</code><a class="anchor" aria-label="anchor" href="#a-datasets-own-edges-depth_bounds"></a>
 </h2>
-<p>Both conventions work the edges out from the levels. When the dataset
-gives its own edges, for example a netCDF file’s depth bounds, a
-<code>SpatVoxel</code> can carry them: pass them to
-<code><a href="../reference/as_voxel.html">as_voxel()</a></code> or <code><a href="../reference/envelope_to_voxel.html">envelope_to_voxel()</a></code> as
-<code>depth_bounds</code>, a two-column table of top and bottom with one
-row per level. <code><a href="../reference/envelope_to_voxel.html">envelope_to_voxel()</a></code> and the functions listed
-above then use these edges and ignore <code>bounds</code>, and
-<code><a href="../reference/depth_bounds.html">depth_bounds()</a></code> reads them back:</p>
+<p>Some datasets give the top and bottom of each layer. You can use
+those edges instead of <code>bounds</code>. Put them in a table with one
+row for each level, and pass it as <code>depth_bounds</code>:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">edges</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">65</span>, <span class="fl">150</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">65</span>, <span class="fl">150</span>, <span class="fl">250</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">v</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">shallow</span>, depths <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">100</span>, <span class="fl">200</span><span class="op">)</span>, depth_bounds <span class="op">=</span> <span class="va">edges</span><span class="op">)</span></span>
-<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">edges</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span>
+<span>  top <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">75</span>, <span class="fl">150</span><span class="op">)</span>,</span>
+<span>  bottom <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">75</span>, <span class="fl">150</span>, <span class="fl">250</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">by_edges</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/envelope_to_voxel.html">envelope_to_voxel</a></span><span class="op">(</span><span class="va">narrow</span>, depths <span class="op">=</span> <span class="va">three_levels</span>,</span>
+<span>                              depth_bounds <span class="op">=</span> <span class="va">edges</span><span class="op">)</span></span>
+<span><span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/values.html" class="external-link">values</a></span><span class="op">(</span><span class="va">by_edges</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      presence_depth=0 presence_depth=100 presence_depth=200</span></span>
-<span><span class="co">#&gt; [1,]                1                  1                 NA</span></span>
-<span><span class="co">#&gt; [2,]                1                  1                 NA</span></span>
-<span><span class="fu"><a href="../reference/depth_bounds.html">depth_bounds</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1,]                1                  1                 NA</span></span></code></pre></div>
+<p>Now two levels count, because the slabs meet at 75 m, inside the
+species’ depth range. Figure 3 compares the three options:</p>
+<p><img src="depth-levels_files/figure-html/edges-plot-1.png" class="r-plt" alt="The slabs of the 0, 100 and 200 m levels under three options, beside a depth range of 70 to 80 m. With midpoint, the 100 m level counts. With top, the 0 m level counts, and the 200 m level's slab has no thickness, so it doesn't. With the dataset's own edges, the 0 m and 100 m levels count." width="100%"></p>
+<p><em>Figure 3. The same three depth levels and depth range, with the
+slab edges set in three ways, drawn as in Figure 1. With
+<code>"top"</code>, each slab starts at its level’s dot. The 200 m level
+has no deeper level to end at, so its slab has no thickness: it counts
+only if the range includes 200 m and goes deeper.</em></p>
+<p><code><a href="../reference/as_voxel.html">as_voxel()</a></code> also takes <code>depth_bounds</code>, and
+stores the edges in the voxel. The functions listed above then use the
+stored edges and ignore <code>bounds</code>.
+<code><a href="../reference/envelope_to_voxel.html">envelope_to_voxel()</a></code> takes only the depths, so give it the
+edges again. To see a voxel’s edges, use
+<code><a href="../reference/depth_bounds.html">depth_bounds()</a></code>:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/depth_bounds.html">depth_bounds</a></span><span class="op">(</span><span class="va">by_edges</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   depth lower upper</span></span>
-<span><span class="co">#&gt; 1     0     0    65</span></span>
-<span><span class="co">#&gt; 2   100    65   150</span></span>
+<span><span class="co">#&gt; 1     0     0    75</span></span>
+<span><span class="co">#&gt; 2   100    75   150</span></span>
 <span><span class="co">#&gt; 3   200   150   250</span></span></code></pre></div>
-<p>Here the 0 m level’s slab runs to 65 m, so <code>[60, 70]</code>
-occupies both the 0 m and the 100 m levels, where
-<code>"midpoint"</code> gave only the 100 m level.</p>
+<p><code>lower</code> is the top of each slab, and <code>upper</code>
+the bottom.</p>
+<p><strong>A voxel read from a netCDF file</strong> usually has stored
+edges too. If the file doesn’t give them, <code><a href="../reference/as_proxy.html">as_proxy()</a></code> works
+them out from the levels. The deepest slab then reaches below the
+deepest level, unlike with <code>"midpoint"</code>. This can change
+results that are weighted by volume, such as a mean from
+<code><a href="../reference/summarise_3d.html">summarise_3d()</a></code>. <a href="reading-ocean-data.html">Part
+3</a> shows an example.</p>
 </div>
 <div class="section level2">
 <h2 id="next-steps">Next steps<a class="anchor" aria-label="anchor" href="#next-steps"></a>

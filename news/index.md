@@ -787,6 +787,13 @@ match, pass `max_time_diff` in days (no cap by default).
   suggest reading them
   ([\#221](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/221)).
 
+- [`vignette("depth-levels")`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/depth-levels.md)
+  starts with the default rule for which depth levels count, and has
+  figures of the slab of water each level stands for
+  ([\#224](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/224)).
+  [`vignette("ocean3d")`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/ocean3d.md)
+  shows one of them for a single cell.
+
 - New vignette,
   [`vignette("reading-ocean-data")`](https://marine-biodiversity-conservation-lab.github.io/ocean3d/articles/reading-ocean-data.md)
   ([\#221](https://github.com/Marine-Biodiversity-Conservation-Lab/ocean3d/issues/221)),
