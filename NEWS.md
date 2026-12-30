@@ -535,6 +535,10 @@ an exact match and stop otherwise. For the old behaviour, pass
 * The vignettes are now numbered, Part 1 to Part 5, in the order we suggest
   reading them (#221).
 
+* `vignette("depth-levels")` starts with the default rule for which depth levels
+  count, and has figures of the slab of water each level stands for (#224).
+  `vignette("ocean3d")` shows one of them for a single cell.
+
 * New vignette, `vignette("reading-ocean-data")` (#221), on reading part of a
   netCDF file as a voxel with `as_proxy()`, `crop()` and `as_voxel()`, and on
   how the voxel's depth edges affect volume-weighted results.

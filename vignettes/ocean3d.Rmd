@@ -365,7 +365,24 @@ terra::extract(in_range, one_cell)
 
 The 200 m level is kept, although the seafloor is shallower than 200 m. Its slab
 starts at 150 m, so the 3D range reaches 9 m into it. The 500 m level is `NA`,
-because its slab starts at 350 m.
+because its slab starts at 350 m. Figure 4 shows this cell:
+
+```{r one-cell-plot, echo = FALSE, purl = FALSE, fig.width = 7, fig.height = 5.5, out.width = "100%", fig.alt = "The slabs of the five depth levels beside the 3D range in one cell, from 0 to 159 m. The range reaches 9 m into the slab of the 200 m level, so the 0, 50, 100 and 200 m levels count. The 500 m level doesn't."}
+source("figures/draw_slabs.R")
+par(mar = c(1, 4, 1, 1))
+draw_slabs(
+  levels = standard_depths,
+  top = c(0, 25, 75, 150, 350),
+  bottom = c(25, 75, 150, 350, 500),
+  counts = !is.na(unlist(terra::extract(in_range, one_cell))),
+  range = round(unlist(terra::extract(range_env, one_cell)))
+)
+```
+
+*Figure 4. The slab of each depth level, beside the depth range in this cell
+(orange). Dots mark the depth levels. A level counts if its slab is blue. The range
+ends at the dashed line, just inside the slab of the 200 m level, so that level
+counts.*
 
 [Understanding depth levels](depth-levels.html) explains this in
 more detail, including data files that give their own slabs.
@@ -487,9 +504,9 @@ three steps stay the same.
 This was Part 1 of five tutorials. The others all build on it. We suggest reading
 them in this order, but you can skip to the one you need.
 
-- [Part 2: Understanding depth levels](depth-levels.html): the rules
-  from Step 4.2 in detail. It is more technical, and you can go on to Part 3 without
-  it.
+- [Part 2: Understanding depth levels](depth-levels.html): the rule
+  for depth levels from Step 4.2 in detail, and how to change where the slabs start
+  and end. You can go on to Part 3 without it.
 - [Part 3: Reading ocean data from a netCDF file](reading-ocean-data.html): how to
   use temperatures from a file instead of made-up ones.
 - [Part 4: Finding the depths where conditions are suitable](suitable-depths.html):

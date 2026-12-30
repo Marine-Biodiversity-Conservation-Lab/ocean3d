@@ -1,2 +1,5 @@
 *.html
 *.R
+
+# The code that draws figures, unlike the scripts knitr makes.
+!/figures/*.R
